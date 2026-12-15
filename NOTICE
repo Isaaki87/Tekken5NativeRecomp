@@ -1,0 +1,21 @@
+Tekken 5 Native Recomp
+
+Copyright 2026 Tekken 5 Native Recomp contributors. Own code licensed under the Apache License,
+Version 2.0 (LICENSE).
+
+Tekken is a trademark and copyrighted work of Bandai Namco Entertainment. This project is not
+affiliated with or endorsed by Bandai Namco or Sony Interactive Entertainment. It contains no game
+data: users supply their own disc image.
+
+Components (pinned in deps.lock.json; fetched, not vendored)
+-----------------------------------------------------------
+
+- ps2-web-recomp (snuri00/ps2-web-recomp @ 36006f70): MIT, Copyright (c) 2026 Samir Nuri. Static
+  recompiler and runtime. runtime/src/ipu/tables.hpp is BSD-2-Clause (Play!). Both notices are in
+  licenses/ and must accompany any binary that includes the runtime.
+- patches/ps2-web-recomp/0002 to 0018: from Tekken 4 Native Recomp (Apache-2.0, same owner), rebased.
+  0019 is new here (Apache-2.0).
+- IronGS 0.2.0 (@ 4d8f68a8), SDL3 and Vulkan-Headers: pinned for later phases, not used by F1.
+
+No GPL code is part of this project: the VU0 kernels of Tekken Tag Native Recomp are not used. No code
+of the unlicensed Rust project "tekken5-recomp" is used.

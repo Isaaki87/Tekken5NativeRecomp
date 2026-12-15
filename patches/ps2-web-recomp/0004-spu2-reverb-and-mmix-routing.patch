@@ -1,0 +1,297 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:39 +0100
+Subject: [PATCH] 0004-spu2-reverb-and-mmix-routing
+
+---
+ runtime/src/iop/spu2.cpp | 188 +++++++++++++++++++++++++++++++--------
+ 1 file changed, 149 insertions(+), 39 deletions(-)
+
+diff --git a/runtime/src/iop/spu2.cpp b/runtime/src/iop/spu2.cpp
+index 913db60..9ffbecc 100644
+--- a/runtime/src/iop/spu2.cpp
++++ b/runtime/src/iop/spu2.cpp
+@@ -30,6 +30,19 @@ static_assert(kRingWords % kBatch == 0, "a batch must not straddle the ring end"
+ 
+ enum Phase { kOff, kAttack, kDecay, kSustain, kRelease };
+ 
++// Reverb runs at half rate (24 kHz) like the PSX SPU it inherits: this 39-tap half-band FIR (taps sum to 0x8000) decimates
++// the wet input and interpolates the zero-stuffed reverb output back to 48 kHz (psx-spx, "SPU Reverb Formula"). Work
++// area offsets are words from ESA, one word per 24 kHz step, wrapping at EEA.
++constexpr unsigned kTaps = 39;
++constexpr std::int32_t kHalfBand[kTaps] = {-0x0001, 0, 0x0002, 0, -0x000A, 0, 0x0023, 0, -0x0067, 0, 0x010A, 0, -0x0268, 0, 0x0534, 0, -0x0B90, 0, 0x2806, 0x4000,
++                                           0x2806,  0, -0x0B90, 0, 0x0534, 0, -0x0268, 0, 0x010A, 0, -0x0067, 0, 0x0023, 0, -0x000A, 0, 0x0002, 0, -0x0001};
++enum ReverbVolume { kIir, kComb1, kComb2, kComb3, kComb4, kWall, kApf1, kApf2, kInL, kInR };
++
++struct Reverb {
++    std::uint32_t pos = 0, head = 0, odd = 0;
++    std::int16_t in[2][kTaps] = {}, out[2][kTaps] = {};
++};
++
+ struct Envelope {
+     int counter = 0;
+     std::int32_t level = 0;
+@@ -73,6 +86,8 @@ struct Core {
+     unsigned input_read = 0, input_count = 0;
+     std::deque<Transfer> transfers;
+     std::uint16_t regs[0x200] = {};
++    std::uint16_t rvol[10] = {};
++    Reverb rev;
+ };
+ 
+ std::vector<std::uint16_t> g_ram(kRamWords);
+@@ -107,7 +122,7 @@ void decode_block(Voice &v, std::int16_t *out) {
+     static const int kFilter[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
+     const std::uint32_t at = v.next & kRamMask;
+     const std::uint16_t header = g_ram[at];
+-    const int shift = header & 0xF, filter = std::min((header >> 4) & 0xF, 4);
++    const int shift = (header & 0xF) > 12 ? 9 : header & 0xF, filter = std::min((header >> 4) & 0xF, 4);
+     const unsigned flags = header >> 8;
+     for (int i = 0; i < 28; ++i) {
+         const std::uint16_t word = g_ram[(at + 1 + i / 4) & kRamMask];
+@@ -176,7 +191,7 @@ std::int32_t volume(std::uint16_t reg, Envelope &e) {
+ 
+ std::int16_t clamp16(std::int32_t v) { return static_cast<std::int16_t>(std::clamp(v, -32768, 32767)); }
+ 
+-void render_voice(Voice &v, std::int32_t (*sum)[2], std::int16_t *raw) {
++void render_voice(Voice &v, std::uint32_t gates, std::int32_t (*dry)[2], std::int32_t (*wet)[2], std::int16_t *raw) {
+     if (v.key_on) key_on(v);
+     const std::uint32_t step = std::min<std::uint32_t>(v.pitch, 0x3FFFu);
+     const bool sweep_l = v.voll & 0x8000u, sweep_r = v.volr & 0x8000u;
+@@ -200,8 +215,11 @@ void render_voice(Voice &v, std::int32_t (*sum)[2], std::int16_t *raw) {
+         update_envelope(v);
+         const std::int32_t out = sample * v.env.level >> 15;
+         if (raw) raw[n] = clamp16(out);
+-        sum[n][0] += out * (sweep_l ? volume(v.voll, v.vol[0]) : fixed_l) >> 15;
+-        sum[n][1] += out * (sweep_r ? volume(v.volr, v.vol[1]) : fixed_r) >> 15;
++        const std::int32_t l = out * (sweep_l ? volume(v.voll, v.vol[0]) : fixed_l) >> 15, r = out * (sweep_r ? volume(v.volr, v.vol[1]) : fixed_r) >> 15;
++        if (gates & 1u) dry[n][0] += l;
++        if (gates & 2u) dry[n][1] += r;
++        if (gates & 4u) wet[n][0] += l;
++        if (gates & 8u) wet[n][1] += r;
+     }
+     v.position = position;
+ }
+@@ -249,6 +267,71 @@ void render_input(int core, std::int32_t &left, std::int32_t &right, std::int16_
+ 
+ std::int32_t master(std::uint16_t reg) { return reg & 0x8000u ? 0x7FFF : static_cast<std::int16_t>(reg << 1); }
+ 
++std::uint32_t reg20(const Core &k, std::uint32_t off) { return ((k.regs[off >> 1] & 0xFu) << 16) | k.regs[(off + 2) >> 1]; }
++
++std::int32_t fir(const std::int16_t *history, std::uint32_t head) {
++    std::int32_t acc = 0;
++    for (unsigned i = 0; i < kTaps; ++i) acc += history[(head + kTaps - i) % kTaps] * kHalfBand[i];
++    return acc;
++}
++
++std::int32_t mul(std::int32_t a, std::int32_t b) { return a * b >> 15; }
++
++// One 48 kHz sample of core k's reverb: takes the wet mix, returns the reverb output before EVOL. The work area is only
++// touched every other sample and only while ATTR bit 7 enables effects; the zero-stuffed output decays to silence after.
++void reverb(Core &k, std::int32_t wet_l, std::int32_t wet_r, std::int32_t &out_l, std::int32_t &out_r) {
++    Reverb &r = k.rev;
++    r.head = (r.head + 1) % kTaps;
++    r.in[0][r.head] = clamp16(wet_l);
++    r.in[1][r.head] = clamp16(wet_r);
++    r.out[0][r.head] = r.out[1][r.head] = 0;
++    const std::uint32_t esa = reg20(k, 0x2E0), eea = ((k.regs[0x33C >> 1] & 0xFu) << 16) | 0xFFFFu;
++    if ((r.odd ^= 1u) && (k.attr & 0x80u) && eea > esa) {
++        const std::uint32_t size = eea - esa + 1;
++        if (r.pos >= size) r.pos = 0;
++        const auto at = [&](std::uint32_t reg, std::uint32_t back) { return esa + ((r.pos + reg20(k, reg) % size) % size + size - back % size) % size; };
++        const auto rd = [&](std::uint32_t reg, std::uint32_t back) {
++            const std::uint32_t a = at(reg, back);
++            check_irq(a, 1);
++            return static_cast<std::int32_t>(static_cast<std::int16_t>(g_ram[a]));
++        };
++        const auto wr = [&](std::uint32_t reg, std::int32_t v) {
++            const std::uint32_t a = at(reg, 0);
++            check_irq(a, 1);
++            g_ram[a] = static_cast<std::uint16_t>(clamp16(v));
++        };
++        const auto vol = [&](int i) { return static_cast<std::int32_t>(static_cast<std::int16_t>(k.rvol[i])); };
++        const std::int32_t in[2] = {mul(clamp16(fir(r.in[0], r.head) >> 15), vol(kInL)), mul(clamp16(fir(r.in[1], r.head) >> 15), vol(kInR))};
++        const auto iir = [&](std::uint32_t m, std::uint32_t d, std::int32_t x) {
++            const std::int32_t prev = rd(m, 1);
++            wr(m, mul(clamp16(x + mul(rd(d, 0), vol(kWall))) - prev, vol(kIir)) + prev);
++        };
++        iir(0x2EC, 0x304, in[0]); // same side: mLSAME from dLSAME, mRSAME from dRSAME
++        iir(0x2F0, 0x308, in[1]);
++        iir(0x30C, 0x328, in[0]); // cross: mLDIFF from dRDIFF, mRDIFF from dLDIFF
++        iir(0x310, 0x324, in[1]);
++        const std::uint32_t apf_delay[2] = {reg20(k, 0x2E4), reg20(k, 0x2E8)};
++        for (int s = 0; s < 2; ++s) {
++            const std::uint32_t o = s * 4u;
++            std::int32_t y = clamp16(mul(vol(kComb1), rd(0x2F4 + o, 0)) + mul(vol(kComb2), rd(0x2FC + o, 0)) + mul(vol(kComb3), rd(0x314 + o, 0)) +
++                                     mul(vol(kComb4), rd(0x31C + o, 0)));
++            for (int a = 0; a < 2; ++a) {
++                const std::uint32_t m = (a ? 0x334u : 0x32Cu) + o;
++                const std::int32_t t = rd(m, apf_delay[a]), g = vol(a ? kApf2 : kApf1);
++                y = clamp16(y - mul(g, t));
++                wr(m, y);
++                y = clamp16(mul(y, g) + t);
++            }
++            r.out[s][r.head] = static_cast<std::int16_t>(y);
++        }
++        r.pos = (r.pos + 1) % size;
++    }
++    out_l = clamp16(fir(r.out[0], r.head) >> 14);
++    out_r = clamp16(fir(r.out[1], r.head) >> 14);
++}
++
++std::uint32_t mask24(const Core &k, std::uint32_t off) { return k.regs[off >> 1] | ((k.regs[(off + 2) >> 1] & 0xFFu) << 16); }
++
+ // Each core streams every sample into fixed rings in SPU RAM, per core c at c*0x800: input L/R (core 1's input is core 0's
+ // output), voice 1, voice 3; at 0x1000+c*0x800: dry L/R, wet L/R. Those writes trip IRQA, and some games (Burnout 3:
+ // IRQA 0x400) use that as their audio clock. One range check per ring per batch keeps it cheap.
+@@ -263,66 +346,84 @@ void write_rings(int core, const std::int16_t (*rings)[kBatch]) {
+ 
+ void tick() {
+     std::int16_t out[kBatch * 2];
+-    std::int32_t sum[2][kBatch][2] = {};
++    std::int32_t dry[2][kBatch][2] = {}, wet[2][kBatch][2] = {}, inp[2][kBatch][2] = {};
+     std::int16_t rings[2][8][kBatch] = {};
+     static const bool count = std::getenv("PS2_SPU2_COUNT") != nullptr;
+     static std::uint64_t ticks = 0, active = 0, phases[5] = {};
+     static const char *const mute = std::getenv("PS2_SPU2_MUTE");
+     static const bool mute_music = mute && std::strcmp(mute, "music") == 0, mute_voices = mute && std::strcmp(mute, "voices") == 0;
+     static const bool levels = std::getenv("PS2_SPU2_LEVELS") != nullptr;
+-    static double voice_energy = 0, music_energy = 0;
+-    static std::uint64_t level_samples = 0;
+-    std::int32_t voices[2][kBatch][2] = {};
++    static double voice_energy = 0, music_energy = 0, reverb_energy = 0;
++    static std::uint64_t level_samples = 0, clipped = 0;
+     for (int c = 0; c < 2; ++c) {
++        Core &k = g_cores[c];
++        const std::uint32_t vl = mask24(k, 0x188), el = mask24(k, 0x18C), vr = mask24(k, 0x190), er = mask24(k, 0x194);
+         for (int i = 0; i < 24; ++i) {
+-            Voice &v = g_cores[c].voices[i];
++            Voice &v = k.voices[i];
+             if (!v.key_on && v.phase == kOff) continue;
+             if (count) {
+                 ++active;
+                 ++phases[v.phase];
+             }
+-            render_voice(v, sum[c], i == 1 ? rings[c][2] : i == 3 ? rings[c][3] : nullptr);
++            const std::uint32_t gates = (vl >> i & 1u) | (vr >> i & 1u) << 1 | (el >> i & 1u) << 2 | (er >> i & 1u) << 3;
++            render_voice(v, gates, dry[c], wet[c], i == 1 ? rings[c][2] : i == 3 ? rings[c][3] : nullptr);
+         }
+-        std::memcpy(voices[c], sum[c], sizeof voices[c]);
+-        // Reverb is not modelled, so the wet rings stay silent.
+         for (unsigned n = 0; n < kBatch; ++n) {
+-            rings[c][4][n] = clamp16(sum[c][n][0]);
+-            rings[c][5][n] = clamp16(sum[c][n][1]);
++            rings[c][4][n] = clamp16(dry[c][n][0]);
++            rings[c][5][n] = clamp16(dry[c][n][1]);
++            rings[c][6][n] = clamp16(wet[c][n][0]);
++            rings[c][7][n] = clamp16(wet[c][n][1]);
+         }
+         std::int16_t unused[2];
+         for (unsigned n = 0; n < kBatch; ++n)
+-            render_input(c, sum[c][n][0], sum[c][n][1], c ? unused[0] : rings[0][0][n], c ? unused[1] : rings[0][1][n]);
+-        for (unsigned n = 0; n < kBatch; ++n)
++            render_input(c, inp[c][n][0], inp[c][n][1], c ? unused[0] : rings[0][0][n], c ? unused[1] : rings[0][1][n]);
++        if (mute_music) std::memset(inp[c], 0, sizeof inp[c]);
++        if (mute_voices) {
++            std::memset(dry[c], 0, sizeof dry[c]);
++            std::memset(wet[c], 0, sizeof wet[c]);
++        }
++    }
++    // MMIX routes, per core and side, voices (bits 11/10 dry, 9/8 wet), the ADMA input (7/6, 5/4) and the other core's
++    // output (3/2, 1/0) into the dry and wet buses; core 0's output, after its MVOL, is core 1's external input and only
++    // core 1 reaches the DAC.
++    for (unsigned n = 0; n < kBatch; ++n) {
++        std::int32_t ext[2] = {};
++        for (int c = 0; c < 2; ++c) {
++            Core &k = g_cores[c];
++            const std::uint32_t mmix = k.regs[0x198 >> 1];
++            std::int32_t td[2], tw[2], rv[2];
+             for (int s = 0; s < 2; ++s) {
+-                const std::int32_t music = sum[c][n][s] - voices[c][n][s], scale = master(g_cores[c].mvol[s]);
++                const unsigned left = s ? 0u : 1u;
++                td[s] = clamp16((mmix & (0x400u << left) ? dry[c][n][s] : 0) + (mmix & (0x40u << left) ? inp[c][n][s] : 0) + (mmix & (0x4u << left) ? ext[s] : 0));
++                tw[s] = clamp16((mmix & (0x100u << left) ? wet[c][n][s] : 0) + (mmix & (0x10u << left) ? inp[c][n][s] : 0) + (mmix & (0x1u << left) ? ext[s] : 0));
++            }
++            reverb(k, tw[0], tw[1], rv[0], rv[1]);
++            for (int s = 0; s < 2; ++s) {
++                const std::int32_t effect = mul(rv[s], static_cast<std::int16_t>(k.evol[s]));
++                const std::int32_t mixed = td[s] + effect;
++                if (c && (mixed > 32767 || mixed < -32768)) ++clipped;
++                const std::int32_t core_out = clamp16(mul(clamp16(mixed), master(k.mvol[s])));
+                 if (levels) {
+-                    const double v = static_cast<double>(voices[c][n][s] * scale >> 15), m = static_cast<double>(music * scale >> 15);
++                    const double v = static_cast<double>(dry[c][n][s]), m = static_cast<double>(inp[c][n][s]), e = static_cast<double>(effect);
+                     voice_energy += v * v;
+                     music_energy += m * m;
++                    reverb_energy += e * e;
+                 }
+-                if (mute_music) sum[c][n][s] = voices[c][n][s];
+-                else if (mute_voices) sum[c][n][s] = music;
++                if (!c) {
++                    rings[1][s][n] = static_cast<std::int16_t>(core_out);
++                    ext[s] = mul(core_out, static_cast<std::int16_t>(g_cores[1].avol[s]));
++                } else out[n * 2 + s] = static_cast<std::int16_t>(core_out);
+             }
++        }
+     }
+     if (levels && (level_samples += kBatch) >= 48000u * 2u) {
+-        std::fprintf(stderr, "[spu2] levels: voices %.0f, music %.0f, mvol core0 %04X/%04X core1 %04X/%04X\n", std::sqrt(voice_energy / static_cast<double>(level_samples * 2)),
+-                     std::sqrt(music_energy / static_cast<double>(level_samples * 2)), g_cores[0].mvol[0], g_cores[0].mvol[1], g_cores[1].mvol[0], g_cores[1].mvol[1]);
+-        voice_energy = music_energy = 0;
+-        level_samples = 0;
+-    }
+-    for (unsigned n = 0; n < kBatch; ++n) {
+-        std::int32_t mix[2] = {};
+-        for (int c = 0; c < 2; ++c) {
+-            const std::int32_t l = sum[c][n][0] * master(g_cores[c].mvol[0]) >> 15, r = sum[c][n][1] * master(g_cores[c].mvol[1]) >> 15;
+-            if (!c) {
+-                rings[1][0][n] = clamp16(l);
+-                rings[1][1][n] = clamp16(r);
+-            }
+-            mix[0] += l;
+-            mix[1] += r;
+-        }
+-        out[n * 2] = clamp16(mix[0]);
+-        out[n * 2 + 1] = clamp16(mix[1]);
++        const double samples = static_cast<double>(level_samples * 4);
++        std::fprintf(stderr, "[spu2] levels: voices %.0f, music %.0f, reverb %.0f, clipped %llu, mvol core0 %04X/%04X core1 %04X/%04X evol %04X/%04X %04X/%04X\n",
++                     std::sqrt(voice_energy / samples), std::sqrt(music_energy / samples), std::sqrt(reverb_energy / samples), static_cast<unsigned long long>(clipped),
++                     g_cores[0].mvol[0], g_cores[0].mvol[1], g_cores[1].mvol[0], g_cores[1].mvol[1], g_cores[0].evol[0], g_cores[0].evol[1], g_cores[1].evol[0],
++                     g_cores[1].evol[1]);
++        voice_energy = music_energy = reverb_energy = 0;
++        level_samples = clipped = 0;
+     }
+     write_rings(0, rings[0]);
+     write_rings(1, rings[1]);
+@@ -495,7 +596,7 @@ std::uint16_t *master_reg(int core, std::uint32_t off) {
+     case 0xA: return &k.avol[1];
+     case 0xC: return &k.bvol[0];
+     case 0xE: return &k.bvol[1];
+-    default: return nullptr;
++    default: return off >= 0x14u && off < 0x28u ? &k.rvol[(off - 0x14u) / 2] : nullptr;
+     }
+ }
+ 
+@@ -557,6 +658,8 @@ void write(std::uint32_t a, std::uint32_t v, unsigned size) {
+     v &= 0xFFFFu;
+     if (off < 0x760u) write_core((off & 0x400u) ? 1 : 0, off & 0x3FEu, v);
+     else if (off < 0x7B0u) {
++        static const bool trace = std::getenv("PS2_TRACE_SPU2") != nullptr;
++        if (trace) std::fprintf(stderr, "[spu2] master 0x%03X = 0x%04X\n", off, v);
+         if (std::uint16_t *reg = master_reg((off - 0x760u) / 0x28, (off - 0x760u) % 0x28)) *reg = static_cast<std::uint16_t>(v);
+     } else write_global(off, v);
+ }
+@@ -637,6 +740,13 @@ void state(ps2::state::Stream &s) {
+             s.pod(t.channel);
+         });
+         s.pod(k.regs);
++        if (s.version() >= 8) {
++            s.pod(k.rvol);
++            s.pod(k.rev);
++        } else if (s.loading()) {
++            std::fill(std::begin(k.rvol), std::end(k.rvol), std::uint16_t{0});
++            k.rev = Reverb{};
++        }
+     }
+     s.pod(g_spdif_out);
+     s.pod(g_spdif_mode);

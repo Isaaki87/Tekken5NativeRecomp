@@ -1,0 +1,115 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:39 +0100
+Subject: [PATCH] 0005-subsystem-wall-times
+
+---
+ runtime/include/ps2/system.hpp | 5 +++++
+ runtime/src/iop/spu2.cpp       | 8 +++++++-
+ runtime/src/system.cpp         | 8 ++++++++
+ runtime/src/vu_micro.cpp       | 5 +++++
+ 4 files changed, 25 insertions(+), 1 deletion(-)
+
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index 4129ceb..961393e 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -127,6 +127,11 @@ const std::string &active_program();
+ double vu_thread_idle_ms();
+ double thread_waited_ms(int role);
+ std::uint64_t vu1_interpreted_calls();
++// Wall time spent in each subsystem, inclusive (SPU2 runs inside the IOP; VU0 microprograms on the EE thread, VU1 ones
++// on the VU thread when it runs), for a host's statistics; it never feeds back into the emulation.
++enum class Subsystem { iop, spu2, vu0_micro, vu1_micro, count };
++void add_subsystem_ns(Subsystem s, std::uint64_t ns);
++double subsystem_ms(Subsystem s);
+ void post_present();
+ enum class Rendered { idle, presented, busy };
+ Rendered render_pending(bool surface, const std::function<void(const std::uint32_t *rgba, std::uint32_t width, std::uint32_t height)> &copy,
+diff --git a/runtime/src/iop/spu2.cpp b/runtime/src/iop/spu2.cpp
+index 9ffbecc..e37f1ba 100644
+--- a/runtime/src/iop/spu2.cpp
++++ b/runtime/src/iop/spu2.cpp
+@@ -5,8 +5,10 @@
+ #include "kernel.hpp"
+ 
+ #include "ps2/state.hpp"
++#include "ps2/system.hpp"
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cmath>
+@@ -622,7 +624,11 @@ void write_global(std::uint32_t off, std::uint32_t value) {
+ }
+ 
+ void reset() {
+-    kernel::register_job(kernel::kJobSpuTick, [](const kernel::Job &) { tick(); });
++    kernel::register_job(kernel::kJobSpuTick, [](const kernel::Job &) {
++        const auto start = std::chrono::steady_clock::now();
++        tick();
++        add_subsystem_ns(Subsystem::spu2, static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()));
++    });
+     std::fill(g_ram.begin(), g_ram.end(), 0);
+     for (Core &k : g_cores) k = Core{};
+     std::memset(g_block_end, 0, sizeof g_block_end);
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index ae4859b..1eb76dd 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -461,14 +461,22 @@ bool load_exec(Cpu &c, const std::string &path, const std::vector<std::string> &
+ }
+ 
+ void sync_iop() {
++    const auto start = std::chrono::steady_clock::now();
+     const std::uint64_t t = now();
+     if (t > g_iop_synced) {
+         iop::run(t - g_iop_synced);
+         g_iop_synced = t;
+     }
+     sif::pump();
++    add_subsystem_ns(Subsystem::iop, static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()));
+ }
+ 
++namespace {
++std::atomic<std::uint64_t> g_subsystem_ns[static_cast<int>(Subsystem::count)];
++}
++void add_subsystem_ns(Subsystem s, std::uint64_t ns) { g_subsystem_ns[static_cast<int>(s)].fetch_add(ns, std::memory_order_relaxed); }
++double subsystem_ms(Subsystem s) { return static_cast<double>(g_subsystem_ns[static_cast<int>(s)].load(std::memory_order_relaxed)) / 1e6; }
++
+ void request_iop_sync() {
+     if (g_cpu.budget > 64) set_budget(g_cpu, 64);
+ }
+diff --git a/runtime/src/vu_micro.cpp b/runtime/src/vu_micro.cpp
+index 1942a9a..70df3ec 100644
+--- a/runtime/src/vu_micro.cpp
++++ b/runtime/src/vu_micro.cpp
+@@ -12,6 +12,7 @@
+ #include "ps2/state.hpp"
+ 
+ #include <atomic>
++#include <chrono>
+ #include <cmath>
+ #include <cstdio>
+ #include <cstdlib>
+@@ -906,8 +907,11 @@ void interpret(int unit, std::uint32_t pc) {
+         *g_capture = pc;
+         return;
+     }
++    const auto start = std::chrono::steady_clock::now();
++    const auto elapsed = [&start] { return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()); };
+     if (unit != 1) {
+         run_entry(unit, pc);
++        add_subsystem_ns(Subsystem::vu0_micro, elapsed());
+         return;
+     }
+     if (g_chaining) {
+@@ -922,6 +926,7 @@ void interpret(int unit, std::uint32_t pc) {
+         g_chained = -1;
+     }
+     g_chaining = false;
++    add_subsystem_ns(Subsystem::vu1_micro, elapsed());
+ }
+ 
+ void run_entry(int unit, std::uint32_t pc) {

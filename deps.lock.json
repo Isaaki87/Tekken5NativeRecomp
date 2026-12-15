@@ -1,0 +1,118 @@
+{
+  "_comment": "Pinned dependencies. tools/fetch_deps.py fetches and verifies those with a dest. Nothing here is game data.",
+  "git": [
+    {
+      "name": "ps2-web-recomp",
+      "url": "https://github.com/snuri00/ps2-web-recomp.git",
+      "commit": "36006f7001ed00bfb3db56916ec21c93274874c9",
+      "dest": "external/ps2-web-recomp",
+      "license": "MIT; runtime/src/ipu/tables.hpp BSD-2-Clause",
+      "patches": [
+        {
+          "file": "patches/ps2-web-recomp/0002-ipu-idec-start-code-after-mbai.patch",
+          "sha256": "d58228534577fcfac56931e54486943011fad9fe529ac9e206c90ee75c91d1ad",
+          "why": "IPU: IDEC ends the slice at a start code"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0003-gs-observer-hook.patch",
+          "sha256": "ee26245bf3e574e9b12d06dbc60120dd79ce0fbe46a2a514c5e459318d112ed6",
+          "why": "GS observer, the IronGS attachment point"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0004-spu2-reverb-and-mmix-routing.patch",
+          "sha256": "0291c97fb6e4d576c0b80c565cbb74aa632b86b283bcefac13e14511b902f06f",
+          "why": "SPU2 reverb and MMIX routing"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0005-subsystem-wall-times.patch",
+          "sha256": "c06f1a5ecf6aec0475f98e149101c0481079944d66f933bd9aed757ffcbcee96",
+          "why": "wall time per subsystem (statistics)"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0006-vu1-aot-differential-check.patch",
+          "sha256": "6a76bde05f5cf584032b5d29867fe8519b646b95f1d20daee955f282573e7702",
+          "why": "differential check of AOT VU1 against the interpreter"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0007-vu1-aot-vector-flags.patch",
+          "sha256": "66aafa55bb9798df2d161a1d39bb7e74c1cbe0f028357108b194cf1a96f66b0c",
+          "why": "VU1 AOT vector flags"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0008-observer-on-render-thread.patch",
+          "sha256": "6318acf334febcaa018d07c2ceac3cda13fc888c6a9ee1d0b5081a9853479a4c",
+          "why": "observer on the render thread"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0009-vu1-aot-lazy-flags.patch",
+          "sha256": "b81ad3d47162402b8d818276dcc8d43aa343a652535fb0ef863104cc809d9109",
+          "why": "VU1 AOT lazy flags"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0010-vu1-aot-vector-lane-writes.patch",
+          "sha256": "ccbf29bc996e0b3c26937f44f0a5b1864982d15ec25539fb57addb32d62eada2",
+          "why": "VU1 AOT vector lane writes"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0011-vu-vfix-float-clamp.patch",
+          "sha256": "1cfda7ee0c75b98f43924e42d9e731f36b78f6757fb094ea36ca724ac204fb3a",
+          "why": "VU clamp, exhaustively tested"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0012-gs-skip-render-walk-with-observer.patch",
+          "sha256": "496e3106ab3606582c205988da01a0f14c6d291c1a9347a861aee26d718b9dd3",
+          "why": "no software GS walk with an observer"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0013-ee-timer-spin-fast-forward.patch",
+          "sha256": "7903e530468839e670127ac3e738dcc07eaaf2971d38f6b81e56c6cbac1f9086",
+          "why": "timer spin fast-forward"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0014-osd-config-language.patch",
+          "sha256": "84ba60f3b4b61e8a718e7735464c51e914f3c06ef0e9c853a437f6e7f55164ca",
+          "why": "OSD language"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0015-spu2-one-shot-end-and-endx.patch",
+          "sha256": "e895e839a1e36431e6241fb24a7697d7497e72615bbaea3e1a4f269daeb08838",
+          "why": "SPU2 one-shot end and ENDX"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0018-probe-host-handler.patch",
+          "sha256": "d639d29408639c3e62907ce030b0dcb4c7564f7cc80c42b9308a104e2fb79f9e",
+          "why": "host handler for probes"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0019-isa-inline-namespaces.patch",
+          "sha256": "0c2c02f35788d1b53d8f8e94c7fafb4aaaf60c6ecc5302f24c1821bb837754d6",
+          "why": "new in this project: one inline namespace per host ISA for generated code"
+        }
+      ]
+    },
+    {
+      "name": "IronGS",
+      "version": "0.2.0",
+      "url": "https://github.com/Isaaki87/IronGS.git",
+      "commit": "4d8f68a8c85178499cd1c766a70abaf154797314",
+      "license": "Apache-2.0, with MIT lineage (its NOTICE)",
+      "note": "private repository, used unmodified; not linked in F1"
+    },
+    {
+      "name": "SDL3",
+      "ref": "release-3.4.22",
+      "url": "https://github.com/libsdl-org/SDL.git",
+      "commit": "4efb4a0d95e8187a77f2574d197e6843e483c5bf",
+      "license": "Zlib",
+      "note": "host only; not used in F1"
+    },
+    {
+      "name": "Vulkan-Headers",
+      "ref": "vulkan-sdk-1.4.363.0",
+      "url": "https://github.com/KhronosGroup/Vulkan-Headers.git",
+      "commit": "6802bb4733b63ed5efd3adb308a6c885ef180ea1",
+      "license": "Apache-2.0 OR MIT",
+      "note": "IronGS build only; not used in F1"
+    }
+  ]
+}

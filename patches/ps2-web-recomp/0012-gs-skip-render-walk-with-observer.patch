@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:41 +0100
+Subject: [PATCH] 0012-gs-skip-render-walk-with-observer
+
+---
+ runtime/src/gs/gif.cpp | 1 +
+ runtime/src/gs/gs.cpp  | 9 +++++++++
+ runtime/src/gs/gs.hpp  | 3 +++
+ 3 files changed, 13 insertions(+)
+
+diff --git a/runtime/src/gs/gif.cpp b/runtime/src/gs/gif.cpp
+index ed9410c..2f72ada 100644
+--- a/runtime/src/gs/gif.cpp
++++ b/runtime/src/gs/gif.cpp
+@@ -242,6 +242,7 @@ void render_reset() {
+ 
+ void render(int path, const std::uint8_t *data, std::uint32_t qwc) {
+     if (gs::Observer *o = gs::observer()) o->gif(path, data, static_cast<std::size_t>(qwc) * 16);
++    if (!gs::render_walk_needed()) return;  // the observer draws and nothing reads this GS's state (gs.cpp)
+     GsSink sink{path};
+     walk(g_paths[path], data, qwc, sink);
+ }
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index a48cf67..d49fde8 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -687,6 +687,15 @@ void vblank() {
+ 
+ }
+ 
++bool render_walk_needed() {
++    // With the rasteriser replaced, the walk only feeds this GS's own state (vertex queue, contexts, CLUT, image
++    // transfers into g_memory: all skipped or unread) and its counters. Signals and transfer keys come from the
++    // emulation side's scan (gif.cpp), the observer gets the raw GIF data, so nothing observable depends on it.
++    static const bool forced = std::getenv("PS2_GS_WALK") != nullptr || std::getenv("PS2_CAPTURE") != nullptr ||
++                               std::getenv("PS2_TRACE_GSSEQ") != nullptr;
++    return forced || cpu_raster();
++}
++
+ void kick(bool draw) {
+     State &s = g_state;
+     const std::uint32_t prim = static_cast<std::uint32_t>(s.prim) & 7u;
+diff --git a/runtime/src/gs/gs.hpp b/runtime/src/gs/gs.hpp
+index 76e248d..c40edcf 100644
+--- a/runtime/src/gs/gs.hpp
++++ b/runtime/src/gs/gs.hpp
+@@ -54,6 +54,9 @@ void write(std::uint32_t reg, std::uint64_t value);
+ void signal(std::uint32_t reg, std::uint64_t value);
+ void note_transfer(std::uint32_t reg, std::uint64_t value);
+ void write_packed(std::uint32_t reg, const Reg128 &q);
++// Whether the render side must walk GIF data through this GS (write, write_packed, write_image): false only when an
++// observer has replaced the rasteriser and neither PS2_CAPTURE nor PS2_TRACE_GSSEQ is set (PS2_GS_WALK=1 forces it).
++bool render_walk_needed();
+ void write_image(const std::uint8_t *data, std::uint32_t qwords);
+ void read_image(std::uint8_t *data, std::uint32_t qwords);
+ void render_read_image(std::uint8_t *data, std::uint32_t qwords);

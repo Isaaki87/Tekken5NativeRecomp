@@ -1,0 +1,173 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:40 +0100
+Subject: [PATCH] 0008-observer-on-render-thread
+
+---
+ runtime/include/ps2/gs_observer.hpp | 10 +++++-
+ runtime/src/gs/gs.cpp               | 49 +++++++++++++++++++++++++----
+ runtime/src/gs/queue.hpp            |  2 +-
+ runtime/src/hw.cpp                  |  2 +-
+ 4 files changed, 54 insertions(+), 9 deletions(-)
+
+diff --git a/runtime/include/ps2/gs_observer.hpp b/runtime/include/ps2/gs_observer.hpp
+index f6bde9c..0120349 100644
+--- a/runtime/include/ps2/gs_observer.hpp
++++ b/runtime/include/ps2/gs_observer.hpp
+@@ -3,7 +3,10 @@
+ // A second GS backend (a hardware renderer, a recorder) that receives the guest's GS traffic in
+ // guest order. The runtime keeps every guest-visible GS behaviour (CSR, SIGNAL/FINISH/LABEL,
+ // interrupts, transfer state); the observer only draws. It runs on the thread that renders the
+-// GIF stream, so a host that installs one runs the emulation single-threaded (no render queue).
++// GIF stream. Without the render queue that is the emulation thread. With it (start_render_thread),
++// every call reaches the observer on the render thread, in guest order: GIF data, privileged
++// writes, SetGsCrt and VBlanks go through the queue, and LOCAL->HOST transfers wait for it (never
++// served from the download cache), so the guest sees the same values either way.
+ 
+ #include <cstddef>
+ #include <cstdint>
+@@ -29,5 +32,10 @@ struct Observer {
+ // LOCAL->HOST transfers). nullptr removes the observer and restores the rasteriser.
+ void set_observer(Observer *observer, bool replace_raster);
+ Observer *observer();
++// The guest frame (frame_count()) of the VBlank being delivered to the observer: on the render
++// thread frame_count() has already moved on.
++std::uint64_t observed_frame();
++// SetGsCrt for the observer, in guest order (through the render queue when it runs).
++void notify_set_crt(std::uint32_t interlace, std::uint32_t mode, std::uint32_t field);
+ 
+ }
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index 2d9b7c5..a48cf67 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -50,6 +50,7 @@ bool g_raster_replaced = false;
+ bool cpu_raster() { return !g_raster_replaced; }
+ #endif
+ Observer *g_observer = nullptr;
++std::uint64_t g_observed_frame = 0;  // set before each observer VBlank (render thread with the queue)
+ 
+ bool trace_display() {
+     static const bool enabled = std::getenv("PS2_TRACE_DISPLAY") != nullptr;
+@@ -919,7 +920,7 @@ void read_image(std::uint8_t *data, std::uint32_t qwords) {
+     key.qwords = qwords;
+     g_shadow.offset += qwords * 16;
+     const std::size_t bytes = static_cast<std::size_t>(qwords) * 16;
+-    {
++    if (!g_observer) {
+         std::lock_guard lock(g_cache_mutex);
+         const auto it = std::find_if(g_download_cache.begin(), g_download_cache.end(), [&](const CachedDownload &c) { return c.key == key; });
+         if (it != g_download_cache.end() && it->data.size() == bytes) {
+@@ -933,7 +934,7 @@ void read_image(std::uint8_t *data, std::uint32_t qwords) {
+     const std::uintptr_t target = reinterpret_cast<std::uintptr_t>(data);
+     queue::post(queue::kDownload, qwords, 0, &target, sizeof target);
+     while (g_downloads.load() == seen) queue::wait(g_downloads, seen);
+-    remember(key, data, bytes);
++    if (!g_observer) remember(key, data, bytes);
+ }
+ 
+ void note_transfer(std::uint32_t reg, std::uint64_t value) {
+@@ -1001,7 +1002,10 @@ std::uint64_t read_privileged(std::uint32_t address) {
+ }
+ 
+ void write_privileged(std::uint32_t address, std::uint64_t value) {
+-    if (g_observer) g_observer->privileged(address, value);
++    if (g_observer) {
++        if (queue::active()) queue::post(queue::kPrivileged, address, 0, &value, sizeof value);
++        else g_observer->privileged(address, value);
++    }
+     switch (address & 0x1FF0u) {
+     case 0x0000:
+         if (trace_display() && value != g_pmode) std::fprintf(stderr, "[gs] pmode 0x%llX\n", static_cast<unsigned long long>(value));
+@@ -1064,11 +1068,19 @@ void vblank(bool start) {
+         capture::vblank();
+         g_odd_field = !g_odd_field;
+         raise(8);
+-        if (g_observer) g_observer->vblank(g_odd_field);
+-        if (queue::active()) queue::post(queue::kVblank, 0, 0, nullptr, 0);
++        if (queue::active()) {
++            // With an observer: arg0 1 + odd field, and the frame for observed_frame().
++            const std::uint64_t frame = frame_count();
++            queue::post(queue::kVblank, g_observer ? (g_odd_field ? 2u : 1u) : 0u, 0, &frame, sizeof frame);
++        } else {
++            if (g_observer) {
++                g_observed_frame = frame_count();
++                g_observer->vblank(g_odd_field);
++            }
+ #ifdef PS2_GPU
+-        else if (gpu_on()) gpu::flush();
++            if (gpu_on()) gpu::flush();
+ #endif
++        }
+     }
+ }
+ 
+@@ -1084,6 +1096,13 @@ void set_observer(Observer *o, bool replace_raster) {
+ }
+ 
+ Observer *observer() { return g_observer; }
++std::uint64_t observed_frame() { return g_observed_frame; }
++
++void notify_set_crt(std::uint32_t interlace, std::uint32_t mode, std::uint32_t field) {
++    if (!g_observer) return;
++    if (queue::active()) queue::post(queue::kSetCrt, interlace, mode, &field, sizeof field);
++    else g_observer->set_crt(interlace, mode, field);
++}
+ 
+ bool attach_window(int kind, void *display, std::uint64_t window, void *surface, const char *selector, std::uint32_t width, std::uint32_t height) {
+ #ifdef PS2_GPU
+@@ -1257,10 +1276,28 @@ Rendered render_pending(const std::function<void(const DisplayRegs &)> &on_prese
+         case queue::kReset: render_reset(); break;
+         case queue::kSoftReset: soft_reset(); break;
+         case queue::kVblank:
++            if (h.arg0 && g_observer) {
++                std::memcpy(&g_observed_frame, payload, sizeof g_observed_frame);
++                g_observer->vblank(h.arg0 == 2u);
++            }
+ #ifdef PS2_GPU
+             if (gpu_on()) gpu::flush();
+ #endif
+             break;
++        case queue::kPrivileged:
++            if (g_observer) {
++                std::uint64_t value;
++                std::memcpy(&value, payload, sizeof value);
++                g_observer->privileged(h.arg0, value);
++            }
++            break;
++        case queue::kSetCrt:
++            if (g_observer) {
++                std::uint32_t field;
++                std::memcpy(&field, payload, sizeof field);
++                g_observer->set_crt(h.arg0, h.arg1, field);
++            }
++            break;
+         case queue::kPresent: {
+             DisplayRegs regs;
+             std::memcpy(&regs, payload, sizeof regs);
+diff --git a/runtime/src/gs/queue.hpp b/runtime/src/gs/queue.hpp
+index bc3cbd3..e921f07 100644
+--- a/runtime/src/gs/queue.hpp
++++ b/runtime/src/gs/queue.hpp
+@@ -11,7 +11,7 @@
+ 
+ namespace ps2::gs::queue {
+ 
+-enum Type : std::uint32_t { kWrap, kGif, kGifReset, kReset, kSoftReset, kVblank, kPresent, kDownload, kVif1, kVif1Write, kVuReset, kState, kVuFence, kDownloadAsync, kPath3Idle };
++enum Type : std::uint32_t { kWrap, kGif, kGifReset, kReset, kSoftReset, kVblank, kPresent, kDownload, kVif1, kVif1Write, kVuReset, kState, kVuFence, kDownloadAsync, kPath3Idle, kPrivileged, kSetCrt };
+ 
+ enum class Role { Emulation, Vu, Render };
+ 
+diff --git a/runtime/src/hw.cpp b/runtime/src/hw.cpp
+index a8e82f0..47b15aa 100644
+--- a/runtime/src/hw.cpp
++++ b/runtime/src/hw.cpp
+@@ -180,7 +180,7 @@ void gs_set_crt(std::uint32_t interlace, std::uint32_t mode, std::uint32_t field
+     g_crt[2] = field;
+     std::fprintf(stderr, "[gs] SetGsCrt interlace %u mode 0x%X field %u\n", interlace, mode, field);
+     if (!g_options.rate_forced) g_options.pal = mode == 3u;
+-    if (gs::Observer *o = gs::observer()) o->set_crt(interlace, mode, field);
++    gs::notify_set_crt(interlace, mode, field);
+ }
+ 
+ void dmac_raise(unsigned channel) {

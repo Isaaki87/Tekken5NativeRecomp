@@ -1,0 +1,151 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:42 +0100
+Subject: [PATCH] 0015-spu2-one-shot-end-and-endx
+
+---
+ runtime/src/iop/spu2.cpp | 70 +++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 62 insertions(+), 8 deletions(-)
+
+diff --git a/runtime/src/iop/spu2.cpp b/runtime/src/iop/spu2.cpp
+index e37f1ba..676c98c 100644
+--- a/runtime/src/iop/spu2.cpp
++++ b/runtime/src/iop/spu2.cpp
+@@ -96,11 +96,34 @@ std::vector<std::uint16_t> g_ram(kRamWords);
+ Core g_cores[2];
+ std::uint32_t g_statx_settling[2] = {};
+ bool g_block_end[2][24][2];
++// End flag without the repeat flag, per decoded block: the voice mutes when that block has been played (with ENDX), not
++// when it is decoded one block ahead. Derived from SPU RAM like g_block_end, so it is not part of the saved state.
++bool g_block_mute[2][24][2];
+ 
+ bool *block_end(const Voice &v) {
+     const int c = &v >= g_cores[1].voices ? 1 : 0;
+     return g_block_end[c][&v - g_cores[c].voices];
+ }
++bool *block_mute(const Voice &v) {
++    const int c = &v >= g_cores[1].voices ? 1 : 0;
++    return g_block_mute[c][&v - g_cores[c].voices];
++}
++// Diagnostics (off by default): PS2_SPU2_LEGACY_END=1 restores the old timing (mute when the last block is decoded ahead,
++// so ENDX is never set for one-shot samples), for A/B in one binary; PS2_SPU2_VOICE_STATS=1 counts, per voice, key-ons,
++// ENDX events and output energy, printed at exit.
++const bool g_legacy_end = std::getenv("PS2_SPU2_LEGACY_END") != nullptr;
++const bool g_voice_stats = std::getenv("PS2_SPU2_VOICE_STATS") != nullptr;
++// PS2_SPU2_KEYON_LOG=1: one line per key-on and per one-shot end (IOP time in seconds), for per-phase analysis.
++const bool g_keyon_log = std::getenv("PS2_SPU2_KEYON_LOG") != nullptr;
++struct VoiceStats {
++    std::uint64_t key_ons = 0, endx = 0, samples = 0, cut = 0;  // cut: key-on while the voice was still sounding
++    double energy = 0;
++};
++VoiceStats g_stats[2][24];
++VoiceStats &stats(const Voice &v) {
++    const int c = &v >= g_cores[1].voices ? 1 : 0;
++    return g_stats[c][&v - g_cores[c].voices];
++}
+ std::uint16_t g_spdif_out = 0, g_spdif_mode = 0, g_spdif_media = 0;
+ std::vector<std::int16_t> g_audio;
+ bool g_record = false;
+@@ -137,18 +160,22 @@ void decode_block(Voice &v, std::int16_t *out) {
+     }
+     v.block[out == v.buffer ? 0 : 1] = at;
+     block_end(v)[out == v.buffer ? 0 : 1] = (flags & 1u) != 0;
++    block_mute(v)[out == v.buffer ? 0 : 1] = !g_legacy_end && (flags & 1u) && !(flags & 2u);
+     if ((flags & 4u) && !v.lsax_written) v.lsax = at;
+-    v.next = (at + 8) & kRamMask;
+-    if (flags & 1u) {
+-        v.next = v.lsax;
+-        if (!(flags & 2u)) {
+-            v.phase = kRelease;
+-            v.env.level = 0;
+-        }
++    v.next = (flags & 1u) ? v.lsax : (at + 8) & kRamMask;
++    if (g_legacy_end && (flags & 1u) && !(flags & 2u)) {
++        v.phase = kRelease;
++        v.env.level = 0;
+     }
+ }
+ 
+ void key_on(Voice &v) {
++    if (g_voice_stats && v.phase != kOff && v.env.level > 0) ++stats(v).cut;
++    if (g_keyon_log) {
++        const int c = &v >= g_cores[1].voices ? 1 : 0;
++        std::fprintf(stderr, "[spu2] kon %.4f %d %d ssa %05X pitch %04X sounding %d\n", static_cast<double>(kernel::now()) / 36864000.0, c,
++                     static_cast<int>(&v - g_cores[c].voices), v.ssa, v.pitch, v.phase != kOff && v.env.level > 0 ? 1 : 0);
++    }
+     v.key_on = false;
+     v.lsax_written = false;
+     v.end = false;
+@@ -157,6 +184,7 @@ void key_on(Voice &v) {
+     v.position = 0;
+     v.phase = kAttack;
+     v.env = Envelope{};
++    if (g_voice_stats) ++stats(v).key_ons;
+     decode_block(v, v.buffer);
+     decode_block(v, v.buffer + 28);
+     check_irq(v.block[0], 8);
+@@ -207,15 +235,26 @@ void render_voice(Voice &v, std::uint32_t gates, std::int32_t (*dry)[2], std::in
+         while ((position >> 12) >= 28) {
+             position -= 28u << 12;
+             std::memmove(v.buffer, v.buffer + 28, 28 * sizeof(std::int16_t));
++            if (g_voice_stats && block_end(v)[0]) ++stats(v).endx;
+             v.end |= block_end(v)[0];
++            if (block_mute(v)[0]) {  // a one-shot sample has played its last block: release at level 0 (mute)
++                v.phase = kRelease;
++                v.env.level = 0;
++            }
+             v.block[0] = v.block[1];
+             block_end(v)[0] = block_end(v)[1];
++            block_mute(v)[0] = block_mute(v)[1];
+             v.position = position;
+             check_irq(v.block[0], 8);
+             decode_block(v, v.buffer + 28);
+         }
+         update_envelope(v);
+         const std::int32_t out = sample * v.env.level >> 15;
++        if (g_voice_stats) {
++            VoiceStats &st = stats(v);
++            ++st.samples;
++            st.energy += static_cast<double>(out) * out;
++        }
+         if (raw) raw[n] = clamp16(out);
+         const std::int32_t l = out * (sweep_l ? volume(v.voll, v.vol[0]) : fixed_l) >> 15, r = out * (sweep_r ? volume(v.volr, v.vol[1]) : fixed_r) >> 15;
+         if (gates & 1u) dry[n][0] += l;
+@@ -632,6 +671,7 @@ void reset() {
+     std::fill(g_ram.begin(), g_ram.end(), 0);
+     for (Core &k : g_cores) k = Core{};
+     std::memset(g_block_end, 0, sizeof g_block_end);
++    std::memset(g_block_mute, 0, sizeof g_block_mute);
+     g_spdif_out = g_spdif_mode = g_spdif_media = 0;
+     g_audio.clear();
+     g_record = std::getenv("PS2_DUMP_AUDIO") != nullptr;
+@@ -695,6 +735,16 @@ void stop_dma(int core) { g_cores[core].transfers.clear(); }
+ void set_sink(std::function<void(const std::int16_t *, std::size_t)> sink) { g_sink = std::move(sink); }
+ 
+ void dump_voices() {
++    if (g_voice_stats)
++        for (int c = 0; c < 2; ++c)
++            for (int i = 0; i < 24; ++i) {
++                const VoiceStats &st = g_stats[c][i];
++                if (!st.key_ons) continue;
++                std::fprintf(stderr, "[spu2] stats core %d voice %d key_ons %llu cut %llu endx %llu samples %llu rms %.0f energy %.4g\n", c, i,
++                             static_cast<unsigned long long>(st.key_ons), static_cast<unsigned long long>(st.cut), static_cast<unsigned long long>(st.endx),
++                             static_cast<unsigned long long>(st.samples), st.samples ? std::sqrt(st.energy / static_cast<double>(st.samples)) : 0.0,
++                             st.energy);
++            }
+     for (int c = 0; c < 2; ++c)
+         for (int i = 0; i < 24; ++i) {
+             const Voice &v = g_cores[c].voices[i];
+@@ -727,7 +777,11 @@ void state(ps2::state::Stream &s) {
+         s.pod(k.voices);
+         if (s.loading())
+             for (const Voice &v : k.voices)
+-                for (int i = 0; i < 2; ++i) block_end(v)[i] = (g_ram[v.block[i] & kRamMask] >> 8) & 1u;
++                for (int i = 0; i < 2; ++i) {
++                    const unsigned flags = g_ram[v.block[i] & kRamMask] >> 8;
++                    block_end(v)[i] = flags & 1u;
++                    block_mute(v)[i] = (flags & 1u) && !(flags & 2u);
++                }
+         s.pod(k.attr);
+         s.pod(k.admas);
+         s.pod(k.irqa);

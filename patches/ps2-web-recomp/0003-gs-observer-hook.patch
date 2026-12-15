@@ -1,0 +1,165 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:39 +0100
+Subject: [PATCH] 0003-gs-observer-hook
+
+---
+ runtime/include/ps2/gs_observer.hpp | 33 +++++++++++++++++++++++++++++
+ runtime/src/gs/gif.cpp              |  2 ++
+ runtime/src/gs/gs.cpp               | 25 +++++++++++++++++++++-
+ runtime/src/hw.cpp                  |  2 ++
+ 4 files changed, 61 insertions(+), 1 deletion(-)
+ create mode 100644 runtime/include/ps2/gs_observer.hpp
+
+diff --git a/runtime/include/ps2/gs_observer.hpp b/runtime/include/ps2/gs_observer.hpp
+new file mode 100644
+index 0000000..f6bde9c
+--- /dev/null
++++ b/runtime/include/ps2/gs_observer.hpp
+@@ -0,0 +1,33 @@
++#pragma once
++
++// A second GS backend (a hardware renderer, a recorder) that receives the guest's GS traffic in
++// guest order. The runtime keeps every guest-visible GS behaviour (CSR, SIGNAL/FINISH/LABEL,
++// interrupts, transfer state); the observer only draws. It runs on the thread that renders the
++// GIF stream, so a host that installs one runs the emulation single-threaded (no render queue).
++
++#include <cstddef>
++#include <cstdint>
++
++namespace ps2::gs {
++
++struct Observer {
++    virtual ~Observer() = default;
++    // Raw GIF bytes of one path (1, 2 or 3), whole qwords, exactly as the GS receives them.
++    virtual void gif(int path, const std::uint8_t *data, std::size_t bytes) = 0;
++    // A privileged register write, 0x12000000-0x12001FFF, as the guest made it.
++    virtual void privileged(std::uint32_t address, std::uint64_t value) = 0;
++    // The kernel's SetGsCrt (the BIOS programs SMODE1/SMODE2/SYNC* from it; the guest never does).
++    virtual void set_crt(std::uint32_t interlace, std::uint32_t mode, std::uint32_t field) = 0;
++    // Start of a VBlank, after CSR.FIELD changed; odd_field is the field now being displayed.
++    virtual void vblank(bool odd_field) = 0;
++    // The answer to a LOCAL->HOST transfer when the observer replaces the rasteriser; return false
++    // to keep the runtime's own answer.
++    virtual bool read_image(std::uint8_t *data, std::uint32_t qwords) { (void)data, (void)qwords; return false; }
++};
++
++// replace_raster: the software rasteriser stops drawing (the observer is the renderer and answers
++// LOCAL->HOST transfers). nullptr removes the observer and restores the rasteriser.
++void set_observer(Observer *observer, bool replace_raster);
++Observer *observer();
++
++}
+diff --git a/runtime/src/gs/gif.cpp b/runtime/src/gs/gif.cpp
+index b5e54c8..ed9410c 100644
+--- a/runtime/src/gs/gif.cpp
++++ b/runtime/src/gs/gif.cpp
+@@ -3,6 +3,7 @@
+ #include "gs.hpp"
+ #include "queue.hpp"
+ 
++#include "ps2/gs_observer.hpp"
+ #include "ps2/state.hpp"
+ 
+ #include <algorithm>
+@@ -240,6 +241,7 @@ void render_reset() {
+ }
+ 
+ void render(int path, const std::uint8_t *data, std::uint32_t qwc) {
++    if (gs::Observer *o = gs::observer()) o->gif(path, data, static_cast<std::size_t>(qwc) * 16);
+     GsSink sink{path};
+     walk(g_paths[path], data, qwc, sink);
+ }
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index b7852ea..2d9b7c5 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -8,6 +8,7 @@
+ #include "gpu/gpu.hpp"
+ #endif
+ 
++#include "ps2/gs_observer.hpp"
+ #include "ps2/state.hpp"
+ #include "ps2/system.hpp"
+ 
+@@ -45,8 +46,10 @@ bool gpu_on() { return gpu::mode() != gpu::Mode::off; }
+ bool cpu_raster() { return gpu::mode() != gpu::Mode::primary; }
+ #else
+ constexpr bool gpu_on() { return false; }
+-constexpr bool cpu_raster() { return true; }
++bool g_raster_replaced = false;
++bool cpu_raster() { return !g_raster_replaced; }
+ #endif
++Observer *g_observer = nullptr;
+ 
+ bool trace_display() {
+     static const bool enabled = std::getenv("PS2_TRACE_DISPLAY") != nullptr;
+@@ -942,7 +945,14 @@ void note_transfer(std::uint32_t reg, std::uint64_t value) {
+     }
+ }
+ 
++void software_read_image(std::uint8_t *data, std::uint32_t qwords);
++
+ void render_read_image(std::uint8_t *data, std::uint32_t qwords) {
++    software_read_image(data, qwords);
++    if (g_observer && !cpu_raster()) g_observer->read_image(data, qwords);
++}
++
++void software_read_image(std::uint8_t *data, std::uint32_t qwords) {
+     const std::size_t bytes = static_cast<std::size_t>(qwords) * 16;
+     std::memset(data, 0, bytes);
+     if (!g_transfer.active || (g_state.trxdir & 3u) != 1) return;
+@@ -991,6 +1001,7 @@ std::uint64_t read_privileged(std::uint32_t address) {
+ }
+ 
+ void write_privileged(std::uint32_t address, std::uint64_t value) {
++    if (g_observer) g_observer->privileged(address, value);
+     switch (address & 0x1FF0u) {
+     case 0x0000:
+         if (trace_display() && value != g_pmode) std::fprintf(stderr, "[gs] pmode 0x%llX\n", static_cast<unsigned long long>(value));
+@@ -1053,6 +1064,7 @@ void vblank(bool start) {
+         capture::vblank();
+         g_odd_field = !g_odd_field;
+         raise(8);
++        if (g_observer) g_observer->vblank(g_odd_field);
+         if (queue::active()) queue::post(queue::kVblank, 0, 0, nullptr, 0);
+ #ifdef PS2_GPU
+         else if (gpu_on()) gpu::flush();
+@@ -1062,6 +1074,17 @@ void vblank(bool start) {
+ 
+ bool interlaced_odd_field() { return g_odd_field; }
+ 
++void set_observer(Observer *o, bool replace_raster) {
++    g_observer = o;
++#ifndef PS2_GPU
++    g_raster_replaced = o && replace_raster;
++#else
++    (void)replace_raster;  // the WebGPU build keeps its own selection
++#endif
++}
++
++Observer *observer() { return g_observer; }
++
+ bool attach_window(int kind, void *display, std::uint64_t window, void *surface, const char *selector, std::uint32_t width, std::uint32_t height) {
+ #ifdef PS2_GPU
+     if (gpu::mode() != gpu::Mode::primary) return false;
+diff --git a/runtime/src/hw.cpp b/runtime/src/hw.cpp
+index 3f68162..a8e82f0 100644
+--- a/runtime/src/hw.cpp
++++ b/runtime/src/hw.cpp
+@@ -8,6 +8,7 @@
+ #include "vif.hpp"
+ #include "vu_micro.hpp"
+ #include "kernel.hpp"
++#include "ps2/gs_observer.hpp"
+ #include "ps2/memory.hpp"
+ #include "ps2/system.hpp"
+ 
+@@ -179,6 +180,7 @@ void gs_set_crt(std::uint32_t interlace, std::uint32_t mode, std::uint32_t field
+     g_crt[2] = field;
+     std::fprintf(stderr, "[gs] SetGsCrt interlace %u mode 0x%X field %u\n", interlace, mode, field);
+     if (!g_options.rate_forced) g_options.pal = mode == 3u;
++    if (gs::Observer *o = gs::observer()) o->set_crt(interlace, mode, field);
+ }
+ 
+ void dmac_raise(unsigned channel) {

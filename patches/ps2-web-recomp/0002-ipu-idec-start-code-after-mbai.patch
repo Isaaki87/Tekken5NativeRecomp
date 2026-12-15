@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:38 +0100
+Subject: [PATCH] 0002-ipu-idec-start-code-after-mbai
+
+---
+ runtime/src/ipu/ipu.cpp | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/runtime/src/ipu/ipu.cpp b/runtime/src/ipu/ipu.cpp
+index 4e5a1a1..88f44db 100644
+--- a/runtime/src/ipu/ipu.cpp
++++ b/runtime/src/ipu/ipu.cpp
+@@ -410,6 +410,15 @@ bool run_idec() {
+                 std::uint32_t v;
+                 do v = decode(tables().mbai) & 0xFFFFu;
+                 while (v == 0x22u || v == 0x23u);
++                // A start code may also follow the address increment (IPU image streams end with
++                // "MBAI, zero stuffing, 0x000001B0"): end the slice instead of decoding another macroblock.
++                const std::uint32_t after = peek_soft(8, avail);
++                if (avail < 8) throw NeedData{};
++                if (after == 0) {
++                    g_bit = (g_bit + 7) & ~std::size_t{7};
++                    g_phase = 3;
++                    return;
++                }
+                 g_phase = 1;
+             });
+             break;

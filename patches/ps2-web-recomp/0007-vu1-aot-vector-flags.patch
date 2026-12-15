@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:40 +0100
+Subject: [PATCH] 0007-vu1-aot-vector-flags
+
+---
+ recomp/vurecomp.cpp            |  5 +++--
+ runtime/include/ps2/vu_ops.hpp | 14 ++++++++++++++
+ 2 files changed, 17 insertions(+), 2 deletions(-)
+
+diff --git a/recomp/vurecomp.cpp b/recomp/vurecomp.cpp
+index 04b9867..5a1994b 100644
+--- a/recomp/vurecomp.cpp
++++ b/recomp/vurecomp.cpp
+@@ -215,14 +215,15 @@ Upper upper(std::uint32_t hi, bool flags_live, bool guard = false) {
+         }
+         if (!e.empty()) u.pre += std::format("const v4u uv = {}; ", e);
+         if (target == 0) {
+-            u.post = fon(std::format("{{ Reg128 uf; vstore(uf, uv); flags(r, uf, {}u); fl.set_mac(r.mac, r.status); }} ", d));
++            u.post = fon(std::format("vflags(r, uv, {}u); fl.set_mac(r.mac, r.status); ", d));
+             u.sets_flags = true;
+             return u;
+         }
+         if (d == 0xF) u.post += std::format("vstore({}, uv); ", dst);
+         else u.post += std::format("vstore({0}, vsel(vload({0}), uv, {1})); ", dst, lane_mask(d));
+         u.sets_flags = flags;
+-        if (flags && flags_live) u.post += fon(std::format("flags(r, {}, {}u); fl.set_mac(r.mac, r.status); ", dst, d));
++        // vflags tests the result still in uv: the same bits as flags() on the stored dest lanes
++        if (flags && flags_live) u.post += fon(std::format("vflags(r, uv, {}u); fl.set_mac(r.mac, r.status); ", d));
+         return u;
+     }
+     for (int i = 0; i < 4; ++i) {
+diff --git a/runtime/include/ps2/vu_ops.hpp b/runtime/include/ps2/vu_ops.hpp
+index a051fae..c3d29d4 100644
+--- a/runtime/include/ps2/vu_ops.hpp
++++ b/runtime/include/ps2/vu_ops.hpp
+@@ -482,6 +482,20 @@ PS2_VU_INLINE void flags(Vu0Regs &r, const Reg128 &v, unsigned dest) {
+     r.status = (status & ~0x30u) | (r.status & 0x30u);
+ }
+ 
++// flags() on a result still in a vector register (generated code): the same MAC and STATUS bits, with
++// the four lanes tested at once. x holds the result in the dest lanes; the other lanes are ignored.
++PS2_VU_INLINE void vflags(Vu0Regs &r, v4u x, unsigned dest) {
++    const v4u bit = v4u{8u, 4u, 2u, 1u} & vsplat(dest);
++    const v4u zero = (v4u)((x & 0x7F800000u) == 0u) & bit;
++    const v4u sign = (v4u)((x & 0x80000000u) != 0u) & bit;
++    const v4u over = (v4u)((x & 0x7FFFFFFFu) == 0x7FFFFFFFu) & bit;
++    const std::uint32_t z = __builtin_reduce_or(zero), s = __builtin_reduce_or(sign), o = __builtin_reduce_or(over);
++    r.mac = z | (s << 4) | (o << 12);
++    std::uint32_t status = (r.status & 0xFF0u) | (z ? 0x1u : 0u) | (s ? 0x2u : 0u) | (o ? 0x8u : 0u);
++    status |= (status & 0xFu) << 6;
++    r.status = (status & ~0x30u) | (r.status & 0x30u);
++}
++
+ PS2_VU_INLINE std::uint32_t clip_value(const Vu0Regs &r, const Reg128 &s, std::uint32_t w) {
+     const std::int32_t lim = fp::key(w & fp::kAbs);
+     std::uint32_t f = 0;

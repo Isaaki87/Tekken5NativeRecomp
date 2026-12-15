@@ -1,0 +1,264 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:40 +0100
+Subject: [PATCH] 0009-vu1-aot-lazy-flags
+
+---
+ CMakeLists.txt                 |  2 +-
+ recomp/vurecomp.cpp            | 59 ++++++++++++++++++++++++++++++----
+ runtime/include/ps2/vu_ops.hpp | 30 +++++++++++++++++
+ tests/vu_lazy_flags_test.cpp   | 58 +++++++++++++++++++++++++++++++++
+ 4 files changed, 141 insertions(+), 8 deletions(-)
+ create mode 100644 tests/vu_lazy_flags_test.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index dabf439..0893670 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -98,7 +98,7 @@ endif()
+ option(PS2_BUILD_TESTS "Build native synthetic runtime tests (no game data required)" OFF)
+ if(PS2_BUILD_TESTS AND NOT EMSCRIPTEN)
+     enable_testing()
+-    foreach(name IN ITEMS sif_scratchpad kernel_exit_delete_thread gt3_initialization gt3_state vu_clip_flag)
++    foreach(name IN ITEMS sif_scratchpad kernel_exit_delete_thread gt3_initialization gt3_state vu_clip_flag vu_lazy_flags)
+         add_executable(${name}_test tests/${name}_test.cpp)
+         target_include_directories(${name}_test PRIVATE runtime/src)
+         target_link_libraries(${name}_test PRIVATE ps2runtime)
+diff --git a/recomp/vurecomp.cpp b/recomp/vurecomp.cpp
+index 5a1994b..1cf3102 100644
+--- a/recomp/vurecomp.cpp
++++ b/recomp/vurecomp.cpp
+@@ -62,12 +62,17 @@ std::string lane_mask(unsigned d) {
+     return mask + "}";
+ }
+ 
+-Upper upper(std::uint32_t hi, bool flags_live, bool guard = false) {
++Upper upper(std::uint32_t hi, bool flags_live, bool guard = false, bool lazy = false) {
+     Upper u;
+     // guard: flags no instruction of this program reads; computed only when VU1 memory reads flags (fon)
+     const bool wrap = guard && !flags_live;
+     flags_live = flags_live || guard;
+     const auto fon = [wrap](const std::string &s) { return wrap ? "if (fon) { " + s + "} " : s; };
++    // lazy: no instruction of this program can read this MAC/STATUS (only the state left at an exit, a kick or the
++    // next flag access): accumulate it (LazyFlags) instead of computing it and recording it in the flag pipeline.
++    const auto vset = [lazy](const std::string &x, unsigned d) {
++        return lazy ? std::format("lz.add({}, {}u); ", x, d) : std::format("vflags(r, {}, {}u); fl.set_mac(r.mac, r.status); ", x, d);
++    };
+     const unsigned dest = (hi >> 21) & 15u, ft = (hi >> 16) & 31u, fs = (hi >> 11) & 31u, fd = (hi >> 6) & 31u, bc = hi & 3u;
+     const unsigned funct = hi & 63u;
+     enum Kind { Nop, Add, Sub, Madd, Msub, Max, Min, Mul, Abs, Ftoi, Itof, Clip, Opmula, Opmsub } kind = Nop;
+@@ -215,7 +220,7 @@ Upper upper(std::uint32_t hi, bool flags_live, bool guard = false) {
+         }
+         if (!e.empty()) u.pre += std::format("const v4u uv = {}; ", e);
+         if (target == 0) {
+-            u.post = fon(std::format("vflags(r, uv, {}u); fl.set_mac(r.mac, r.status); ", d));
++            u.post = fon(vset("uv", d));
+             u.sets_flags = true;
+             return u;
+         }
+@@ -223,7 +228,7 @@ Upper upper(std::uint32_t hi, bool flags_live, bool guard = false) {
+         else u.post += std::format("vstore({0}, vsel(vload({0}), uv, {1})); ", dst, lane_mask(d));
+         u.sets_flags = flags;
+         // vflags tests the result still in uv: the same bits as flags() on the stored dest lanes
+-        if (flags && flags_live) u.post += fon(std::format("vflags(r, uv, {}u); fl.set_mac(r.mac, r.status); ", d));
++        if (flags && flags_live) u.post += fon(vset("uv", d));
+         return u;
+     }
+     for (int i = 0; i < 4; ++i) {
+@@ -258,7 +263,7 @@ Upper upper(std::uint32_t hi, bool flags_live, bool guard = false) {
+         std::string post = "{ Reg128 uf{}; ";
+         for (int i = 0; i < 4; ++i)
+             if (lane(d, i)) post += std::format("uf.w[{}] = u{}; ", i, kLane[i]);
+-        post += std::format("flags(r, uf, {}u); fl.set_mac(r.mac, r.status); }} ", d);
++        post += lazy ? vset("vload(uf)", d) + "} " : std::format("flags(r, uf, {}u); fl.set_mac(r.mac, r.status); }} ", d);
+         u.post = fon(post);
+         u.sets_flags = true;
+         return u;
+@@ -266,7 +271,7 @@ Upper upper(std::uint32_t hi, bool flags_live, bool guard = false) {
+     for (int i = 0; i < 4; ++i)
+         if (lane(d, i)) u.post += std::format("{}.w[{}] = u{}; ", dst, i, kLane[i]);
+     u.sets_flags = flags;
+-    if (flags && flags_live) u.post += fon(std::format("flags(r, {}, {}u); fl.set_mac(r.mac, r.status); ", dst, d));
++    if (flags && flags_live) u.post += fon(lazy ? vset(std::format("vload({})", dst), d) : std::format("flags(r, {}, {}u); fl.set_mac(r.mac, r.status); ", dst, d));
+     return u;
+ }
+ 
+@@ -494,7 +499,7 @@ std::string generate(const Program &p, std::string &name) {
+     const std::vector<std::uint32_t> pcs = ps2::vu::reachable(p.code.data(), kMask, p.entry);
+     std::set<std::uint32_t> in(pcs.begin(), pcs.end());
+     std::map<std::uint32_t, Lower> lowers;
+-    bool any_status = false, any_flags = false, any_q = false, any_clip = false;
++    bool any_status = false, any_flags = false, any_q = false, any_clip = false, any_lazy = false;
+     for (std::uint32_t pc : pcs) {
+         const std::uint32_t lo = word(p.code, pc), hi = word(p.code, pc + 4);
+         Lower l;
+@@ -541,6 +546,31 @@ std::string generate(const Program &p, std::string &name) {
+             }
+         }
+     }
++    // F7.4: the same analysis with exits not counted as readers: an instruction whose MAC/STATUS no instruction of the
++    // program can read (read_live false after it) only matters through the state at an exit, a kick or the next flag
++    // access, so it can be accumulated lazily (LazyFlags) instead of entering the flag pipeline.
++    std::map<std::uint32_t, bool> read_in;
++    for (std::uint32_t pc : pcs) read_in[pc] = false;
++    for (bool changed = true; changed;) {
++        changed = false;
++        for (auto it = pcs.rbegin(); it != pcs.rend(); ++it) {
++            const std::uint32_t pc = *it;
++            bool out = false;
++            for (std::int64_t s : successors(pc)) out = out || (s >= 0 && in.count(static_cast<std::uint32_t>(s)) && read_in[static_cast<std::uint32_t>(s)]);
++            const std::uint32_t hi = word(p.code, pc + 4);
++            bool reader_near = false;
++            for (std::uint32_t k = 1; k <= 3; ++k) {
++                const std::uint32_t q = (pc + 8u * k) & kMask;
++                if (in.count(q) && (lowers[q].reads_flags || lowers[q].branch || lowers[q].jump)) reader_near = true;
++            }
++            const bool kills = upper_sets_flags(hi) && !reader_near;
++            const bool v = lowers[pc].reads_flags || (!kills && out);
++            if (v != read_in[pc]) {
++                read_in[pc] = v;
++                changed = true;
++            }
++        }
++    }
+     std::map<std::uint32_t, int> def;
+     std::map<std::uint32_t, std::vector<std::uint32_t>> preds;
+     std::set<std::uint32_t> targets;
+@@ -583,9 +613,17 @@ std::string generate(const Program &p, std::string &name) {
+         const std::uint32_t lo = word(p.code, pc), hi = word(p.code, pc + 4);
+         bool out_live = false;
+         for (std::int64_t s : successors(pc)) out_live = out_live || s < 0 || !in.count(static_cast<std::uint32_t>(s)) || live_in[static_cast<std::uint32_t>(s)];
+-        const Upper u = upper(hi, any_status ? true : (any_flags && out_live), true);
++        bool read_out = false;
++        for (std::int64_t s : successors(pc)) read_out = read_out || (s >= 0 && in.count(static_cast<std::uint32_t>(s)) && read_in[static_cast<std::uint32_t>(s)]);
++        // a lower instruction that reads flags in the same instruction is no exit from the lazy state either
++        const bool lazy = !any_status && !read_out && !lowers[pc].reads_flags;
++        const Upper u = upper(hi, any_status ? true : (any_flags && out_live), true, lazy);
+         const Lower &l = lowers[pc];
+         std::string body;
++        if (u.post.find("lz.add(") != std::string::npos) any_lazy = true;
++        // the exact MAC/STATUS before anything that reads, records or sets them (flush() is a no-op when nothing is pending)
++        if ((l.reads_flags || u.post.find("vflags(r") != std::string::npos || u.post.find("flags(r") != std::string::npos || !l.supported))
++            body += "lz.flush(r); ";
+         if (keep_bk.count(pc)) body += std::format("next_bk = r.vi[{}]; ", def[pc]);
+         body += u.pre;
+         std::string lcode = l.code;
+@@ -641,6 +679,13 @@ std::string generate(const Program &p, std::string &name) {
+         replace_all(o, "vu::interpret(", "fl.flush_q(r); vu::interpret(");
+         replace_all(o, "r.tpc = ", "fl.flush_q(r); r.tpc = ");
+     }
++    if (!any_lazy) replace_all(o, "lz.flush(r); ", "");
++    if (any_lazy) {
++        replace_all(o, "vu::interpret(", "lz.flush(r); vu::interpret(");
++        replace_all(o, "r.tpc = ", "lz.flush(r); r.tpc = ");
++        replace_all(o, "vu::kick(", "lz.flush(r); vu::kick(");
++        replace_all(o, "    FlagPipe fl;\n", "    FlagPipe fl;\n    LazyFlags lz;\n");
++    }
+     return local_vi(o);
+ }
+ 
+diff --git a/runtime/include/ps2/vu_ops.hpp b/runtime/include/ps2/vu_ops.hpp
+index c3d29d4..8e53260 100644
+--- a/runtime/include/ps2/vu_ops.hpp
++++ b/runtime/include/ps2/vu_ops.hpp
+@@ -496,6 +496,36 @@ PS2_VU_INLINE void vflags(Vu0Regs &r, v4u x, unsigned dest) {
+     r.status = (status & ~0x30u) | (r.status & 0x30u);
+ }
+ 
++// MAC/STATUS of upper instructions no instruction of the program can read (vurecomp's read liveness): only the state
++// they leave matters, at an exit, a kick or the next instruction that reads or sets flags (flush). A run of such
++// instructions leaves MAC = the last one's and STATUS = (STATUS before & 0xFF0) | the last one's bits | the OR of all
++// their bits << 6 (the sticky bits), which is what vflags gives applied one by one; so add() only ORs each
++// result's per-lane tests into three vectors, and flush() applies the last result with vflags and the sticky OR.
++// It records nothing in the flag pipeline: by the liveness no read can select those entries.
++struct LazyFlags {
++    v4u z{}, s{}, o{}, last{};
++    std::uint32_t dest = 0;
++    bool pending = false;
++
++    PS2_VU_INLINE void add(v4u x, unsigned d) {
++        const v4u bit = v4u{8u, 4u, 2u, 1u} & vsplat(d);
++        z |= (v4u)((x & 0x7F800000u) == 0u) & bit;
++        s |= (v4u)((x & 0x80000000u) != 0u) & bit;
++        o |= (v4u)((x & 0x7FFFFFFFu) == 0x7FFFFFFFu) & bit;
++        last = x;
++        dest = d;
++        pending = true;
++    }
++    PS2_VU_INLINE void flush(Vu0Regs &r) {
++        if (!pending) return;
++        pending = false;
++        vflags(r, last, dest);
++        const std::uint32_t sticky = (__builtin_reduce_or(z) ? 0x1u : 0u) | (__builtin_reduce_or(s) ? 0x2u : 0u) | (__builtin_reduce_or(o) ? 0x8u : 0u);
++        r.status |= sticky << 6;
++        z = s = o = v4u{};
++    }
++};
++
+ PS2_VU_INLINE std::uint32_t clip_value(const Vu0Regs &r, const Reg128 &s, std::uint32_t w) {
+     const std::int32_t lim = fp::key(w & fp::kAbs);
+     std::uint32_t f = 0;
+diff --git a/tests/vu_lazy_flags_test.cpp b/tests/vu_lazy_flags_test.cpp
+new file mode 100644
+index 0000000..203c992
+--- /dev/null
++++ b/tests/vu_lazy_flags_test.cpp
+@@ -0,0 +1,58 @@
++// LazyFlags (vurecomp's lazy MAC/STATUS) against vflags applied instruction by instruction: after any sequence of
++// results and dest masks, flush() must leave the same MAC and STATUS, whatever STATUS held before (sticky bits, the
++// D/I bits 0x30 and their sticky 0xC00 included), and an empty flush must change nothing.
++// Usage: vu_lazy_flags_test [sequences, default 2000000] [seed]
++#include "ps2/vu_ops.hpp"
++
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++
++namespace {
++
++std::uint64_t g_state = 0x2545F4914F6CDD1Dull;
++std::uint32_t next() {
++    g_state ^= g_state << 13;
++    g_state ^= g_state >> 7;
++    g_state ^= g_state << 17;
++    return static_cast<std::uint32_t>(g_state >> 16);
++}
++
++std::uint32_t lane() {
++    switch (next() % 6) {
++    case 0: return next() & 0x807FFFFFu;              // zero exponent
++    case 1: return (next() & 0x80000000u) | 0x7FFFFFFFu;  // overflow pattern
++    case 2: return next() & 0x80000000u;              // signed zero
++    default: return next();
++    }
++}
++
++}
++
++int main(int argc, char **argv) {
++    using namespace ps2::vuops;
++    const unsigned long long count = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 2000000ull;
++    if (argc > 2) g_state = std::strtoull(argv[2], nullptr, 10) | 1u;
++    unsigned long long failures = 0;
++    for (unsigned long long n = 0; n < count; ++n) {
++        ps2::Vu0Regs a{}, b{};
++        a.mac = b.mac = next() & 0xFFFFu;
++        a.status = b.status = next() & 0xFFFu;
++        LazyFlags lz;
++        const unsigned length = next() % 9;  // 0: an empty flush
++        for (unsigned k = 0; k < length; ++k) {
++            const v4u x{lane(), lane(), lane(), lane()};
++            const unsigned d = 1u + next() % 15u;
++            vflags(a, x, d);
++            lz.add(x, d);
++        }
++        lz.flush(b);
++        lz.flush(b);  // a second flush is a no-op
++        if (a.mac != b.mac || a.status != b.status) {
++            if (++failures <= 10)
++                std::fprintf(stderr, "FAIL sequence %llu (length %u): mac %04x/%04x status %03x/%03x\n", n, length, a.mac, b.mac, a.status, b.status);
++        }
++    }
++    std::printf("vu_lazy_flags: %llu sequences, %llu failures\n", count, failures);
++    return failures ? 1 : 0;
++}

@@ -1,0 +1,169 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 18:08:31 +0100
+Subject: [PATCH] 0019-isa-inline-namespaces
+
+---
+ runtime/include/ps2/cpu.hpp       | 12 ++++++++++++
+ runtime/include/ps2/fpu.hpp       |  4 ++++
+ runtime/include/ps2/generated.hpp |  2 ++
+ runtime/include/ps2/memory.hpp    |  5 +++++
+ runtime/include/ps2/mmi.hpp       |  2 ++
+ runtime/include/ps2/vu.hpp        |  2 ++
+ runtime/include/ps2/vu_ops.hpp    |  2 ++
+ 7 files changed, 29 insertions(+)
+
+diff --git a/runtime/include/ps2/cpu.hpp b/runtime/include/ps2/cpu.hpp
+index bab0b9e..74d8dda 100644
+--- a/runtime/include/ps2/cpu.hpp
++++ b/runtime/include/ps2/cpu.hpp
+@@ -2,6 +2,18 @@
+ 
+ #include <cstdint>
+ 
++// Generated code may be built several times, once per host ISA (-DPS2_ISA_NAMESPACE=isa_avx2 and that ISA's flags).
++// The inline functions it uses then live in an inline namespace of the ISA: otherwise the linker would keep one
++// COMDAT copy for all the variants, perhaps one the CPU cannot run. Types and external functions stay shared.
++// Undefined (default): no change.
++#ifdef PS2_ISA_NAMESPACE
++#define PS2_ISA_BEGIN inline namespace PS2_ISA_NAMESPACE {
++#define PS2_ISA_END }
++#else
++#define PS2_ISA_BEGIN
++#define PS2_ISA_END
++#endif
++
+ namespace ps2 {
+ 
+ using u8x16 = std::uint8_t __attribute__((vector_size(16)));
+diff --git a/runtime/include/ps2/fpu.hpp b/runtime/include/ps2/fpu.hpp
+index faf3ebe..9415cb3 100644
+--- a/runtime/include/ps2/fpu.hpp
++++ b/runtime/include/ps2/fpu.hpp
+@@ -1,11 +1,14 @@
+ #pragma once
+ 
++#include "cpu.hpp"
++
+ #include <bit>
+ #include <cmath>
+ #include <cstdint>
+ #include <utility>
+ 
+ namespace ps2::fp {
++PS2_ISA_BEGIN
+ 
+ inline constexpr std::uint32_t kSign = 0x80000000u;
+ inline constexpr std::uint32_t kAbs = 0x7FFFFFFFu;
+@@ -139,4 +142,5 @@ inline std::uint32_t from_fixed(std::int32_t v, int fraction) {
+ inline std::uint32_t cvt_w_s(std::uint32_t x) { return to_fixed(x, 0); }
+ inline std::uint32_t cvt_s_w(std::uint32_t v) { return from_fixed(static_cast<std::int32_t>(v), 0); }
+ 
++PS2_ISA_END
+ }
+diff --git a/runtime/include/ps2/generated.hpp b/runtime/include/ps2/generated.hpp
+index e18cfc2..5d65625 100644
+--- a/runtime/include/ps2/generated.hpp
++++ b/runtime/include/ps2/generated.hpp
+@@ -107,6 +107,7 @@ bool vu0_busy(Cpu &c);
+ void vu0_wait(Cpu &c);
+ std::uint8_t *vu0_data();
+ 
++PS2_ISA_BEGIN
+ inline void set32(Reg128 &r, std::uint32_t v) { r.sd[0] = static_cast<std::int32_t>(v); }
+ inline void set64(Reg128 &r, std::uint64_t v) { r.d[0] = v; }
+ 
+@@ -140,4 +141,5 @@ inline void sqc2_vu(Cpu &c, unsigned dest, unsigned fs, std::uint32_t vi) {
+         if (vu::lane(dest, i)) __builtin_memcpy(p + i * 4, &c.vu0.vf[fs].w[i], 4);
+ }
+ 
++PS2_ISA_END
+ }
+diff --git a/runtime/include/ps2/memory.hpp b/runtime/include/ps2/memory.hpp
+index 6a919d2..8b34791 100644
+--- a/runtime/include/ps2/memory.hpp
++++ b/runtime/include/ps2/memory.hpp
+@@ -20,12 +20,15 @@ void watch_hit(std::uint32_t a, std::uint32_t v, const char *via);
+ void watch_span(std::uint32_t a, std::uint32_t n, const char *via);
+ void init_watch();
+ 
++PS2_ISA_BEGIN
+ template <typename T>
+ inline bool watched(std::uint32_t a, std::uint32_t v) {
+     if (g_watch_on && a >= g_watch_base && a < g_watch_end) [[unlikely]] watch_hit(a, v, "store");
+     return false;
+ }
+ 
++PS2_ISA_END
++
+ std::uint8_t slow_ld8(std::uint32_t a);
+ std::uint16_t slow_ld16(std::uint32_t a);
+ std::uint32_t slow_ld32(std::uint32_t a);
+@@ -37,6 +40,7 @@ void slow_st32(std::uint32_t a, std::uint32_t v);
+ void slow_st64(std::uint32_t a, std::uint64_t v);
+ void slow_st128(std::uint32_t a, const Reg128 &v);
+ 
++PS2_ISA_BEGIN
+ template <typename T>
+ inline T *fast(std::uint32_t a) {
+     if (a < kRamSize) [[likely]] return reinterpret_cast<T *>(g_ram + a);
+@@ -162,4 +166,5 @@ inline void sdr(const Reg128 &rt, std::uint32_t a) {
+     st64(a & ~7u, (rt.d[0] << shift) | (mem & mask_below(shift)));
+ }
+ 
++PS2_ISA_END
+ }
+diff --git a/runtime/include/ps2/mmi.hpp b/runtime/include/ps2/mmi.hpp
+index b680549..1016272 100644
+--- a/runtime/include/ps2/mmi.hpp
++++ b/runtime/include/ps2/mmi.hpp
+@@ -7,6 +7,7 @@
+ #include <limits>
+ 
+ namespace ps2::mmi {
++PS2_ISA_BEGIN
+ 
+ template <typename T>
+ inline T sat_add(T a, T b) {
+@@ -351,4 +352,5 @@ inline void pmthl(Cpu &c, const Reg128 &s) {
+     c.hi.w[2] = s.w[3];
+ }
+ 
++PS2_ISA_END
+ }
+diff --git a/runtime/include/ps2/vu.hpp b/runtime/include/ps2/vu.hpp
+index 3c47982..7140f88 100644
+--- a/runtime/include/ps2/vu.hpp
++++ b/runtime/include/ps2/vu.hpp
+@@ -6,6 +6,7 @@
+ #include <cstdint>
+ 
+ namespace ps2::vu {
++PS2_ISA_BEGIN
+ 
+ inline bool lane(unsigned dest, int i) { return dest & (8u >> i); }
+ 
+@@ -200,4 +201,5 @@ inline std::uint32_t rand_next(std::uint32_t r) {
+     return ((r << 1) | bit) & 0x7FFFFFu;
+ }
+ 
++PS2_ISA_END
+ }
+diff --git a/runtime/include/ps2/vu_ops.hpp b/runtime/include/ps2/vu_ops.hpp
+index d5b750a..ef8bfec 100644
+--- a/runtime/include/ps2/vu_ops.hpp
++++ b/runtime/include/ps2/vu_ops.hpp
+@@ -367,6 +367,7 @@ inline std::uint64_t program_key(const std::uint8_t *code, const std::vector<std
+ }
+ 
+ namespace ps2::vuops {
++PS2_ISA_BEGIN
+ 
+ PS2_VU_INLINE float fin(std::uint32_t x) {
+     const std::uint32_t e = x & 0x7F800000u;
+@@ -685,4 +686,5 @@ inline void efu(Vu0Regs &r, unsigned index, unsigned fs, unsigned fsf) {
+     }
+ }
+ 
++PS2_ISA_END
+ }

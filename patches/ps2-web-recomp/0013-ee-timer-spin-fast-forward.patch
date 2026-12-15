@@ -1,0 +1,247 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:41 +0100
+Subject: [PATCH] 0013-ee-timer-spin-fast-forward
+
+---
+ CMakeLists.txt                    |   2 +-
+ recomp/codegen.cpp                |  32 ++++++++++
+ runtime/include/ps2/generated.hpp |   9 +++
+ runtime/src/hw.cpp                |  31 +++++++++
+ tests/timer_spin_test.cpp         | 102 ++++++++++++++++++++++++++++++
+ 5 files changed, 175 insertions(+), 1 deletion(-)
+ create mode 100644 tests/timer_spin_test.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a950f86..db4a763 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -98,7 +98,7 @@ endif()
+ option(PS2_BUILD_TESTS "Build native synthetic runtime tests (no game data required)" OFF)
+ if(PS2_BUILD_TESTS AND NOT EMSCRIPTEN)
+     enable_testing()
+-    foreach(name IN ITEMS sif_scratchpad kernel_exit_delete_thread gt3_initialization gt3_state vu_clip_flag vu_lazy_flags vu_vfix)
++    foreach(name IN ITEMS sif_scratchpad kernel_exit_delete_thread gt3_initialization gt3_state vu_clip_flag vu_lazy_flags vu_vfix timer_spin)
+         add_executable(${name}_test tests/${name}_test.cpp)
+         target_include_directories(${name}_test PRIVATE runtime/src)
+         target_link_libraries(${name}_test PRIVATE ps2runtime)
+diff --git a/recomp/codegen.cpp b/recomp/codegen.cpp
+index 4e38d5d..ce909ff 100644
+--- a/recomp/codegen.cpp
++++ b/recomp/codegen.cpp
+@@ -218,6 +218,7 @@ private:
+             if (labelled) {
+                 flush();
+                 out_ << label(a) << ":\n";
++                if (const auto spin = timer_spin(a)) line(*spin);
+             }
+             if (options_.probes.count(a)) line(std::format("probe(c, {});", pc(a)));
+             const Insn i = at(a);
+@@ -252,6 +253,37 @@ private:
+         write_if_changed(fs::path(options_.output) / std::format("{}.cpp", unit_name(u)), out_.str());
+     }
+ 
++    // F7.9: a loop that only polls a word and compares it with a constant,
++    //     L: lw rA, off(rB); [nop...]; slti/sltiu rC, rA, imm; [nop...]; bne rC, $0, L; nop
++    // waits for a timer in many games (Tekken 4 spins ~70 000 times a frame on T0_COUNT). At L the runtime may
++    // skip, in closed form, the iterations that certainly go round again without reaching a preemption point
++    // (hw::spin_wait_timer: only for a timer COUNT register, otherwise nothing): each such iteration only takes its
++    // cycles off the budget, and rA/rC are written again by the iteration that then runs as translated. Exact:
++    // the same reads, values, cycles, exits and preemptions.
++    std::optional<std::string> timer_spin(std::uint32_t a) const {
++        if (window_ || relocatable_) return std::nullopt;
++        std::uint32_t pc = a, cycles = 0;
++        std::optional<Insn> load, cmp;
++        for (; pc < a + 64; pc += 4) {
++            if (!in_unit(pc) || !p_.is_code(pc)) return std::nullopt;
++            const Insn i = at(pc);
++            if (i.word == 0) { ++cycles; continue; }
++            if (!load && i.op == Lw) { load = i; ++cycles; continue; }
++            if (load && !cmp && (i.op == Sltiu || i.op == Slti)) { cmp = i; ++cycles; continue; }
++            if (load && cmp && i.op == Bne && i.branch_target_of() == a) break;
++            return std::nullopt;
++        }
++        if (!load || !cmp || pc >= a + 64) return std::nullopt;
++        const Insn br = at(pc);
++        if (!in_unit(pc + 4) || !p_.is_code(pc + 4) || at(pc + 4).word != 0) return std::nullopt;  // nop delay slot
++        const std::uint32_t ra = load->rt(), rb = load->rs(), rc = cmp->rt();
++        if (!ra || !rc || ra == rb || rc == rb || cmp->rs() != ra || br.rs() != rc || br.rt() != 0) return std::nullopt;
++        const std::int64_t imm = cmp->simm();
++        // continue while the value read (a timer count, 0..0xFFFF) is below this bound
++        const std::uint64_t below = cmp->op == Sltiu ? static_cast<std::uint64_t>(imm) : (imm > 0 ? static_cast<std::uint64_t>(imm) : 0u);
++        return std::format("hw::spin_wait_timer(c, {}, {}ull, {});", address(*load), below, cycles + 2);
++    }
++
+     void line(const std::string &text) {
+         if (capture_) *capture_ += text + " ";
+         else out_ << "    " << text << "\n";
+diff --git a/runtime/include/ps2/generated.hpp b/runtime/include/ps2/generated.hpp
+index d4e9231..ddd37b5 100644
+--- a/runtime/include/ps2/generated.hpp
++++ b/runtime/include/ps2/generated.hpp
+@@ -72,6 +72,15 @@ void call(Cpu &c, std::uint32_t target, std::uint32_t depth);
+ void bad_entry(Cpu &c, std::uint32_t unit_base);
+ bool preempt(Cpu &c);
+ 
++namespace hw {
++// F7.9: called by translated code at the head of a loop that polls the 32-bit word at `address` until it is no longer
++// below `below`, `cost` cycles per iteration. When `address` is a timer COUNT register it takes off the budget, in
++// closed form, the iterations that would read a value below `below` and go round again without the budget turning
++// negative (no preemption point); the iteration that leaves or preempts still runs as translated. Otherwise (other
++// addresses, a count that could wrap within the reads, a stopped timer with an event due) it does nothing.
++void spin_wait_timer(Cpu &c, std::uint32_t address, std::uint64_t below, std::int32_t cost);
++}
++
+ void syscall(Cpu &c, std::uint32_t pc);
+ void breakpoint(Cpu &c, std::uint32_t pc);
+ void trap(Cpu &c, std::uint32_t pc);
+diff --git a/runtime/src/hw.cpp b/runtime/src/hw.cpp
+index 47b15aa..3eb027e 100644
+--- a/runtime/src/hw.cpp
++++ b/runtime/src/hw.cpp
+@@ -188,6 +188,37 @@ void dmac_raise(unsigned channel) {
+     if (g_dmac_stat & (0x10000u << channel)) kernel::wake_idle();
+ }
+ 
++void spin_wait_timer(Cpu &c, std::uint32_t address, std::uint64_t below, std::int32_t cost) {
++    if (&c != &g_cpu || cost <= 0 || c.budget < cost || !is_timer(address) || (address & 0x7FFu) != 0) return;
++    const int n = timer_index(address);
++    const Timer &t = g_timers[n];
++    const std::int64_t room = c.budget / cost;  // iterations whose decrement leaves the budget >= 0
++    std::int64_t k = room;                      // iterations to skip: all of them unless a read reaches `below`
++    if (below <= 0xFFFFu) {
++        // iteration i reads at now() + cost * i; timer_read() gives the count at min(time, due - 1) when the
++        // timer's event is due, the frozen count when the timer is stopped
++        const std::uint64_t at = now(), last = at + static_cast<std::uint64_t>(cost) * static_cast<std::uint64_t>(room - 1);
++        const std::uint64_t due = scheduled_at(kEventTimer0 + n);
++        if (!(t.mode & 0x80u)) {
++            if (due <= last) return;           // a read past the event would not give the frozen count
++            if (t.frozen >= below) return;     // the next read leaves the loop
++        } else {
++            if (due == 0) return;
++            const std::uint64_t div = timer_divider(t);
++            const auto x = [&](std::uint64_t time) { return time < due ? time : due - 1; };
++            if (x(at) < t.base) return;
++            if ((x(last) - t.base) / div > 0xFFFFu) return;  // the count could wrap within the reads: not monotonic
++            if ((x(last) - t.base) / div >= below) {
++                const std::uint64_t hit = t.base + below * div;  // first time whose count is >= below
++                if (x(at) >= hit) return;                       // the next read leaves the loop
++                // x(last) >= hit, so due - 1 >= hit and x(time) >= hit exactly when time >= hit
++                k = std::min<std::int64_t>(room, static_cast<std::int64_t>((hit - at + static_cast<std::uint64_t>(cost) - 1) / static_cast<std::uint64_t>(cost)));
++            }
++        }
++    }
++    c.budget -= static_cast<std::int32_t>(k * cost);
++}
++
+ std::uint32_t read32(std::uint32_t a) {
+     if (a == kIntcStat) return g_intc_stat | (kernel::interruptible() ? g_intc_latched : 0u);
+     if (a == kIntcMask) return g_intc_mask;
+diff --git a/tests/timer_spin_test.cpp b/tests/timer_spin_test.cpp
+new file mode 100644
+index 0000000..c8f8e0f
+--- /dev/null
++++ b/tests/timer_spin_test.cpp
+@@ -0,0 +1,102 @@
++// F7.9 E1: hw::spin_wait_timer against the loop it stands for. For random timer states (mode, divider, count,
++// pending event before, inside or after the reads, stopped timers, wrap-around), bounds, per-iteration costs and
++// budgets, the translated loop
++//     do { v = read32(T_COUNT); budget -= cost; } while (v < below && budget >= 0);
++// is run once as is and once after spin_wait_timer; the exit (left or preempted), the last value read and the final
++// budget must be identical. A negative control (one extra skipped iteration) must be caught.
++#include "hw.hpp"
++#include "ps2/generated.hpp"
++#include "ps2/system.hpp"
++
++#include <cstdint>
++#include <cstdio>
++#include <random>
++
++namespace {
++
++struct Outcome {
++    bool left;
++    std::uint32_t value;
++    std::int32_t budget;
++    bool operator==(const Outcome &) const = default;
++};
++
++Outcome run_loop(std::uint32_t address, std::uint64_t below, std::int32_t cost) {
++    for (;;) {
++        const std::uint32_t v = ps2::hw::read32(address);
++        ps2::g_cpu.budget -= cost;
++        if (!(v < below)) return {true, v, ps2::g_cpu.budget};
++        if (ps2::g_cpu.budget < 0) return {false, v, ps2::g_cpu.budget};
++    }
++}
++
++}
++
++int main() {
++    std::mt19937_64 rng(0x7E4C0F79u);
++    auto pick = [&](std::uint64_t n) { return static_cast<std::uint64_t>(rng() % n); };
++    long cases = 0, skipped = 0, failures = 0, control_caught = 0, control_cases = 0;
++    std::uint64_t skipped_iterations = 0;
++    for (int i = 0; i < 400000; ++i) {
++        ps2::hw::reset();
++        ps2::set_budget(ps2::g_cpu, 0);
++        const int n = static_cast<int>(pick(4));
++        const std::uint32_t base = 0x10000000u + 0x800u * static_cast<std::uint32_t>(n);
++        // advance to an arbitrary time so that counts start anywhere
++        ps2::set_budget(ps2::g_cpu, static_cast<std::int64_t>(pick(1u << 30)));
++        ps2::g_cpu.budget = static_cast<std::int32_t>(pick(static_cast<std::uint64_t>(ps2::g_cpu.budget) + 1));
++        std::uint32_t mode = static_cast<std::uint32_t>(pick(4)) | static_cast<std::uint32_t>(pick(8)) << 6;  // clock, gate-free bits, CUE 0x80
++        if (pick(5) == 0) mode &= ~0x80u;  // stopped
++        ps2::hw::write32(base + 0x10, mode);
++        std::uint32_t count = static_cast<std::uint32_t>(pick(0x10000));
++        if (pick(4) == 0) count = 0xFFFFu - static_cast<std::uint32_t>(pick(64));  // near the wrap
++        ps2::hw::write32(base, count);
++        ps2::hw::write32(base + 0x20, static_cast<std::uint32_t>(pick(0x10000)));
++        const std::int32_t cost = 1 + static_cast<std::int32_t>(pick(pick(3) == 0 ? 400 : 16));
++        const std::int64_t budget = static_cast<std::int64_t>(pick(pick(8) == 0 ? 300000 : 20000));
++        ps2::set_budget(ps2::g_cpu, budget);
++        const std::uint64_t t0 = ps2::now();
++        // the timer's event: none, already due (not yet run), or due within / after the reads
++        switch (pick(4)) {
++        case 0: ps2::schedule(ps2::hw::kEventTimer0 + n, ~0ull, [] {}); break;
++        case 1: ps2::schedule(ps2::hw::kEventTimer0 + n, t0 - pick(2000), [] {}); break;
++        default: ps2::schedule(ps2::hw::kEventTimer0 + n, t0 + 1 + pick(static_cast<std::uint64_t>(budget) + 1000), [] {}); break;
++        }
++        const std::uint32_t first = ps2::hw::read32(base);
++        std::uint64_t below;
++        switch (pick(5)) {
++        case 0: below = pick(0x10000); break;
++        case 1: below = 0x10000u + pick(1000); break;  // never reached: every read continues
++        case 2: below = first; break;
++        case 3: below = first + 1; break;
++        default: below = first + pick(300); break;
++        }
++        const Outcome reference = run_loop(base, below, cost);
++        // the loop only moved the budget: restoring it restores now() exactly (same origin and allowance)
++        ps2::g_cpu.budget = static_cast<std::int32_t>(budget);
++        const std::int32_t before = ps2::g_cpu.budget;
++        ps2::hw::spin_wait_timer(ps2::g_cpu, base, below, cost);
++        const std::int64_t k = (before - ps2::g_cpu.budget) / cost;
++        if (k) ++skipped;
++        skipped_iterations += static_cast<std::uint64_t>(k);
++        const Outcome fast = run_loop(base, below, cost);
++        ++cases;
++        if (!(fast == reference)) {
++            if (failures++ < 10)
++                std::fprintf(stderr, "FAIL case %d: timer %d mode %x count %x cost %d budget %lld below %llu: ref (%d,%u,%d) fast (%d,%u,%d)\n", i, n,
++                             mode, count, cost, static_cast<long long>(budget), static_cast<unsigned long long>(below), reference.left,
++                             reference.value, reference.budget, fast.left, fast.value, fast.budget);
++        }
++        // negative control: skipping one iteration more than allowed must change the outcome whenever it is possible
++        if (k > 0) {  // the closed form acted: one more iteration skipped must be visible
++            ps2::g_cpu.budget = static_cast<std::int32_t>(budget - (k + 1) * cost);
++            if (ps2::g_cpu.budget >= 0 && reference.left) {
++                ++control_cases;
++                if (!(run_loop(base, below, cost) == reference)) ++control_caught;
++            }
++        }
++    }
++    std::printf("timer_spin: %ld cases, %ld with iterations skipped (%llu iterations), %ld failures; negative control caught %ld/%ld\n",
++                cases, skipped, static_cast<unsigned long long>(skipped_iterations), failures, control_caught, control_cases);
++    return failures == 0 && control_caught == control_cases && skipped > 0 ? 0 : 1;
++}

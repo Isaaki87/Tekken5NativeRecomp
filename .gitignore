@@ -1,0 +1,34 @@
+# Material protegido del juego: nunca versionar (ISO, módulos extraídos, código traducido)
+/ISO/
+*.iso
+*.ISO
+*.bin
+*.BIN
+*.img
+*.IMG
+*.elf
+*.ELF
+*.irx
+*.IRX
+SCES_*
+SLUS_*
+SLPS_*
+SYSTEM.CNF
+*.chd
+*.cso
+*.7z
+/generated/
+/private/
+*.state
+*.ps2
+*.gifcap
+# Regenerables
+/build/
+/external/
+/logs/
+__pycache__/
+*.pyc
+# Credenciales
+.env
+*.pem
+*.key

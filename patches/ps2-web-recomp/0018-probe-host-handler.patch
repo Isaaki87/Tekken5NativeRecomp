@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:43 +0100
+Subject: [PATCH] 0018-probe-host-handler
+
+---
+ runtime/include/ps2/generated.hpp | 4 ++++
+ runtime/src/dispatch.cpp          | 5 +++++
+ 2 files changed, 9 insertions(+)
+
+diff --git a/runtime/include/ps2/generated.hpp b/runtime/include/ps2/generated.hpp
+index ddd37b5..e18cfc2 100644
+--- a/runtime/include/ps2/generated.hpp
++++ b/runtime/include/ps2/generated.hpp
+@@ -86,6 +86,10 @@ void breakpoint(Cpu &c, std::uint32_t pc);
+ void trap(Cpu &c, std::uint32_t pc);
+ void stop(Cpu &c, std::uint32_t pc, const char *what);
+ void probe(Cpu &c, std::uint32_t pc);
++// A host handler for the probes (translator --probes): it sees and may change the guest state at the probed
++// address; returning true marks the probe as handled (nothing is printed). nullptr (default): the probe prints.
++using ProbeHandler = bool (*)(Cpu &c, std::uint32_t pc);
++void set_probe_handler(ProbeHandler handler);
+ 
+ std::uint32_t mfc0(Cpu &c, std::uint32_t reg, std::uint32_t sel);
+ void mtc0(Cpu &c, std::uint32_t reg, std::uint32_t value);
+diff --git a/runtime/src/dispatch.cpp b/runtime/src/dispatch.cpp
+index 4ab74d1..44881a6 100644
+--- a/runtime/src/dispatch.cpp
++++ b/runtime/src/dispatch.cpp
+@@ -534,7 +534,12 @@ void stop(Cpu &c, std::uint32_t pc, const char *what) {
+     c.pc = pc | kUnwind;
+ }
+ 
++static ProbeHandler g_probe_handler = nullptr;
++
++void set_probe_handler(ProbeHandler handler) { g_probe_handler = handler; }
++
+ void probe(Cpu &c, std::uint32_t pc) {
++    if (g_probe_handler && g_probe_handler(c, pc)) return;
+     std::fprintf(stderr, "[probe] 0x%08X a0 %08X a1 %08X a2 %08X a3 %08X ra %08X v0 %08X\n", pc, c.r[4].w[0], c.r[5].w[0], c.r[6].w[0],
+                  c.r[7].w[0], c.r[31].w[0], c.r[2].w[0]);
+ }

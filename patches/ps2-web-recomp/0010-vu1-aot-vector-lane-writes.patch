@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Tue, 15 Dec 2026 17:48:40 +0100
+Subject: [PATCH] 0010-vu1-aot-vector-lane-writes
+
+---
+ recomp/vurecomp.cpp | 36 +++++++++++++++++-------------------
+ 1 file changed, 17 insertions(+), 19 deletions(-)
+
+diff --git a/recomp/vurecomp.cpp b/recomp/vurecomp.cpp
+index 1cf3102..ad6dd06 100644
+--- a/recomp/vurecomp.cpp
++++ b/recomp/vurecomp.cpp
+@@ -268,8 +268,11 @@ Upper upper(std::uint32_t hi, bool flags_live, bool guard = false, bool lazy = f
+         u.sets_flags = true;
+         return u;
+     }
+-    for (int i = 0; i < 4; ++i)
+-        if (lane(d, i)) u.post += std::format("{}.w[{}] = u{}; ", dst, i, kLane[i]);
++    {  // F7.4 (0010): one 16-byte blend, not 4-byte stores the shadow's vector load reads back at once
++        std::string v = "v4u{";
++        for (int i = 0; i < 4; ++i) v += std::string(i ? ", " : "") + (lane(d, i) ? std::format("u{}", kLane[i]) : std::string("0u"));
++        u.post += std::format("vstore({0}, vsel(vload({0}), {1}}}, {2})); ", dst, v, lane_mask(d));
++    }
+     u.sets_flags = flags;
+     if (flags && flags_live) u.post += fon(lazy ? vset(std::format("vload({})", dst), d) : std::format("flags(r, {}, {}u); fl.set_mac(r.mac, r.status); ", dst, d));
+     return u;
+@@ -277,18 +280,15 @@ Upper upper(std::uint32_t hi, bool flags_live, bool guard = false, bool lazy = f
+ 
+ std::string lanes_copy(unsigned dest, const std::string &to, const std::string &from_qword) {
+     if (dest == 0xF) return std::format("std::memcpy(&{}, {}, 16); ", to, from_qword);
+-    std::string s;
+-    for (int i = 0; i < 4; ++i)
+-        if (lane(dest, i)) s += std::format("std::memcpy(&{}.w[{}], {} + {}, 4); ", to, i, from_qword, i * 4);
+-    return s;
++    // F7.4 (0010): one 16-byte load and a blend, never 4-byte stores into the register that a vector load reads back
++    // at once (a store that cannot be forwarded to the wider load stalls)
++    return std::format("{{ v4u t; std::memcpy(&t, {}, 16); vstore({}, vsel(vload({}), t, {})); }} ", from_qword, to, to, lane_mask(dest));
+ }
+ 
+ std::string lanes_store(unsigned dest, const std::string &qword_expr, const std::string &from) {
+     if (dest == 0xF) return std::format("std::memcpy({}, &{}, 16); ", qword_expr, from);
+-    std::string s;
+-    for (int i = 0; i < 4; ++i)
+-        if (lane(dest, i)) s += std::format("std::memcpy({} + {}, &{}.w[{}], 4); ", qword_expr, i * 4, from, i);
+-    return s;
++    // F7.4 (0010): read-modify-write of the whole qword (the qword is 16-byte aligned inside VU memory)
++    return std::format("{{ v4u t; std::memcpy(&t, {0}, 16); t = vsel(t, vload({1}), {2}); std::memcpy({0}, &t, 16); }} ", qword_expr, from, lane_mask(dest));
+ }
+ 
+ struct Lower {
+@@ -326,14 +326,13 @@ Lower lower(std::uint32_t w, std::uint32_t pc) {
+         switch (index) {
+         case 0x30:
+             if (ft) l.writes = static_cast<int>(ft);
+-            if (ft) for (int i = 0; i < 4; ++i) if (lane(dest, i)) c += std::format("r.vf[{}].w[{}] = r.vf[{}].w[{}]; ", ft, i, fs, i);
++            if (ft) c = std::format("vstore(r.vf[{0}], vsel(vload(r.vf[{0}]), vload(r.vf[{1}]), {2})); ", ft, fs, lane_mask(dest));
+             break;
+         case 0x31:
+             if (ft) l.writes = static_cast<int>(ft);
+             if (ft) {
+-                c = std::format("{{ const Reg128 m = r.vf[{}]; ", fs);
+-                for (int i = 0; i < 4; ++i) if (lane(dest, i)) c += std::format("r.vf[{}].w[{}] = m.w[{}]; ", ft, i, (i + 1) & 3);
+-                c += "} ";
++                c = std::format("{{ const v4u m = vload(r.vf[{}]); ", fs);
++                c += std::format("vstore(r.vf[{0}], vsel(vload(r.vf[{0}]), __builtin_shufflevector(m, m, 1, 2, 3, 0), {1})); }} ", ft, lane_mask(dest));
+             }
+             break;
+         case 0x34:
+@@ -365,8 +364,7 @@ Lower lower(std::uint32_t w, std::uint32_t pc) {
+             if (ft) l.writes = static_cast<int>(ft);
+             if (ft) {
+                 c = std::format("{{ const std::uint32_t v = static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(r.vi[{}]))); ", is);
+-                for (int i = 0; i < 4; ++i) if (lane(dest, i)) c += std::format("r.vf[{}].w[{}] = v; ", ft, i);
+-                c += "} ";
++                c += std::format("vstore(r.vf[{0}], vsel(vload(r.vf[{0}]), vsplat(v), {1})); }} ", ft, lane_mask(dest));
+             }
+             break;
+         case 0x3E:
+@@ -384,17 +382,17 @@ Lower lower(std::uint32_t w, std::uint32_t pc) {
+         case 0x40:
+             if (ft) l.writes = static_cast<int>(ft);
+             c = "r.r = vu::rand_next(r.r); ";
+-            if (ft) for (int i = 0; i < 4; ++i) if (lane(dest, i)) c += std::format("r.vf[{}].w[{}] = r.r | fp::kOne; ", ft, i);
++            if (ft) c += std::format("vstore(r.vf[{0}], vsel(vload(r.vf[{0}]), vsplat(r.r | fp::kOne), {1})); ", ft, lane_mask(dest));
+             break;
+         case 0x41:
+             if (ft) l.writes = static_cast<int>(ft);
+-            if (ft) for (int i = 0; i < 4; ++i) if (lane(dest, i)) c += std::format("r.vf[{}].w[{}] = (r.r & 0x7FFFFFu) | fp::kOne; ", ft, i);
++            if (ft) c += std::format("vstore(r.vf[{0}], vsel(vload(r.vf[{0}]), vsplat((r.r & 0x7FFFFFu) | fp::kOne), {1})); ", ft, lane_mask(dest));
+             break;
+         case 0x42: c = std::format("r.r = r.vf[{}].w[{}] & 0x7FFFFFu; ", fs, fsf); break;
+         case 0x43: c = std::format("r.r = (r.r ^ r.vf[{}].w[{}]) & 0x7FFFFFu; ", fs, fsf); break;
+         case 0x64:
+             if (ft) l.writes = static_cast<int>(ft);
+-            if (ft) for (int i = 0; i < 4; ++i) if (lane(dest, i)) c += std::format("r.vf[{}].w[{}] = r.p; ", ft, i); break;
++            if (ft) c += std::format("vstore(r.vf[{0}], vsel(vload(r.vf[{0}]), vsplat(r.p), {1})); ", ft, lane_mask(dest)); break;
+         case 0x68: c = std::format("set_vi(r, {}, vu::top(1)); ", it); break;
+         case 0x69: c = std::format("set_vi(r, {}, vu::itop(1)); ", it); break;
+         case 0x6C: c = std::format("vu::kick(1, r.vi[{}]); ", is); break;
