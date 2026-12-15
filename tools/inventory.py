@@ -65,7 +65,7 @@ def irx(b, base):
     """IOP modules embedded in b: name and imported libraries with their function numbers."""
     out, at = [], b.find(b'\x7fELF')
     while at >= 0:
-        if len(b) - at > 52 and struct.unpack_from('<HH', b, at + 16) == (0xFF80, 8):
+        if len(b) - at > 52 and struct.unpack_from('<HH', b, at + 16) in ((0xFF80, 8), (0xFF81, 8)):
             phoff, shoff = struct.unpack_from('<II', b, at + 28)
             phs, phn, shs, shn = struct.unpack_from('<4H', b, at + 42)
             size = shoff + shs * shn
