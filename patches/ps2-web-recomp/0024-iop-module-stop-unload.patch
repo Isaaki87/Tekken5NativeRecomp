@@ -1,0 +1,173 @@
+diff --git a/runtime/src/iop/iop.hpp b/runtime/src/iop/iop.hpp
+index 275374b..2b2c2d3 100644
+--- a/runtime/src/iop/iop.hpp
++++ b/runtime/src/iop/iop.hpp
+@@ -76,6 +76,10 @@ std::int32_t load_module_buffer(const std::vector<std::uint8_t> &data, const std
+ // modload's LoadModuleBuffer and StartModule: link a module without running it, then run its start routine
+ std::int32_t link_module(const std::vector<std::uint8_t> &data, const std::string &path);
+ bool start_module(int id, const std::string &args, std::function<void(int, int)> done);
++// Runs the module's entry with a negative argument count, its request to leave; 0, or the kernel's error.
++std::int32_t stop_module(int id, const std::string &args, std::function<void(int, int)> done);
++std::int32_t unload_module(int id);
++std::int32_t find_module(const std::string &name);
+ void set_trace(bool modules, bool hle);
+ 
+ }
+diff --git a/runtime/src/iop/kernel.cpp b/runtime/src/iop/kernel.cpp
+index 9349970..bb9a35b 100644
+--- a/runtime/src/iop/kernel.cpp
++++ b/runtime/src/iop/kernel.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include "ps2/state.hpp"
+ 
++#include <cctype>
+ #include <algorithm>
+ #include <cstdio>
+ #include <deque>
+@@ -653,7 +654,7 @@ std::int32_t load_module_buffer(const std::vector<std::uint8_t> &data, const std
+     if (hle != g_hle_modules.end()) {
+         if (g_trace_modules) std::fprintf(stderr, "[iop] %s handled natively\n", name.c_str());
+         const int id = g_next_module++;
+-        g_modules[id] = Module{id, name, 0, 0, 0, 0};
++        g_modules[id] = Module{id, name, 0, 0, 0, 0, false, false};
+         if (hle->second) hle->second();
+         if (done) done(id, 0);
+         return id;
+@@ -706,13 +707,15 @@ std::int32_t link_module(const std::vector<std::uint8_t> &data, const std::strin
+         if (!own.empty()) name = own;
+     }
+     const int id = g_next_module++;
+-    g_modules[id] = Module{id, name, base, total, base + entry, base + gp};
++    g_modules[id] = Module{id, name, base, total, base + entry, base + gp, false, false};
+     g_module_paths[id] = path;
+     if (g_trace_modules) std::fprintf(stderr, "[iop] module %d %s at 0x%08X size 0x%X entry 0x%08X\n", id, name.c_str(), base, total, base + entry);
+     return id;
+ }
+ 
+-bool start_module(int id, const std::string &args, std::function<void(int, int)> done) {
++namespace {
++
++bool run_entry(int id, const std::string &args, bool stop, std::function<void(int, int)> done) {
+     using namespace kernel;
+     auto found = g_modules.find(id);
+     if (found == g_modules.end() || !found->second.entry) return false;
+@@ -738,20 +741,64 @@ bool start_module(int id, const std::string &args, std::function<void(int, int)>
+ 
+     const int tid = create_thread(entry, 0x4000u, kDefaultModulePriority, gp, 0x02000000u, 0);
+     Thread *t = thread(tid);
+-    t->on_exit = [id, tid, argv_at, done]() {
++    t->on_exit = [id, tid, argv_at, stop, done]() {
+         const std::uint32_t result = thread(tid)->context.r[2];
+         if (done) done(id, static_cast<int>(result));
+         free(argv_at);
+-        if (g_trace_modules) std::fprintf(stderr, "[iop] module %d started, result %d\n", id, static_cast<std::int32_t>(result));
++        if (g_trace_modules) std::fprintf(stderr, "[iop] module %d %s, result %d\n", id, stop ? "stopped" : "started", static_cast<std::int32_t>(result));
++        if (stop) {
++            if ((result & 3u) == 1u) g_modules[id].stopped = true;
++            return;
++        }
++        g_modules[id].removable = (result & 3u) == 2u;
+         if ((result & 3u) == 1u) {
+             const Module &m = g_modules[id];
+             free(m.base);
+         }
+     };
+-    start_thread(tid, static_cast<std::uint32_t>(argv.size()), argv_at);
++    const auto argc = static_cast<std::uint32_t>(argv.size());
++    start_thread(tid, stop ? 0u - argc : argc, argv_at);
+     return true;
+ }
+ 
++std::string lower(std::string s) {
++    for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return s;
++}
++
++constexpr std::int32_t kUnknownModule = -202, kAlreadyStopped = -208, kCanNotStop = -209, kNotStopped = -210;
++
++}
++
++bool start_module(int id, const std::string &args, std::function<void(int, int)> done) {
++    return run_entry(id, args, false, std::move(done));
++}
++
++std::int32_t stop_module(int id, const std::string &args, std::function<void(int, int)> done) {
++    const auto it = kernel::g_modules.find(id);
++    if (it == kernel::g_modules.end()) return kUnknownModule;
++    if (it->second.stopped) return kAlreadyStopped;
++    if (!it->second.removable) return kCanNotStop;
++    return run_entry(id, args, true, std::move(done)) ? 0 : kUnknownModule;
++}
++
++std::int32_t unload_module(int id) {
++    const auto it = kernel::g_modules.find(id);
++    if (it == kernel::g_modules.end()) return kUnknownModule;
++    if (!it->second.stopped) return kNotStopped;
++    kernel::free(it->second.base);
++    if (kernel::g_trace_modules) std::fprintf(stderr, "[iop] module %d %s unloaded\n", id, it->second.name.c_str());
++    kernel::g_modules.erase(it);
++    kernel::g_module_paths.erase(id);
++    return id;
++}
++
++std::int32_t find_module(const std::string &name) {
++    for (const auto &[id, m] : kernel::g_modules)
++        if (lower(m.name) == lower(name)) return id;
++    return kUnknownModule;
++}
++
+ void set_trace(bool modules_on, bool hle_on) {
+     kernel::g_trace_modules = modules_on;
+     kernel::g_trace_hle = hle_on;
+@@ -796,6 +843,7 @@ void state(ps2::state::Stream &s) {
+         s.pod(m.size);
+         s.pod(m.entry);
+         s.pod(m.gp);
++        if (s.version() >= 9) { s.pod(m.removable); s.pod(m.stopped); }
+     });
+     s.string_map(g_libraries, [&s](std::uint32_t &table) { s.pod(table); });
+     s.map(g_used);
+diff --git a/runtime/src/iop/kernel.hpp b/runtime/src/iop/kernel.hpp
+index 983e399..c9c282a 100644
+--- a/runtime/src/iop/kernel.hpp
++++ b/runtime/src/iop/kernel.hpp
+@@ -103,6 +103,7 @@ struct Module {
+     int id;
+     std::string name;
+     std::uint32_t base, size, entry, gp;
++    bool removable{}, stopped{};
+ };
+ const std::map<int, Module> &modules();
+ using HleModuleStart = std::function<void()>;
+diff --git a/runtime/src/iop/sif.cpp b/runtime/src/iop/sif.cpp
+index 8b4761c..dc975a8 100644
+--- a/runtime/src/iop/sif.cpp
++++ b/runtime/src/iop/sif.cpp
+@@ -696,7 +696,25 @@ void install_servers() {
+             return false;
+         }
+         if (method == 0x09) {
+-            store<std::int32_t>(g_ram + ret, -202);
++            const char *name = reinterpret_cast<const char *>(g_ram + args + 8);
++            store<std::int32_t>(g_ram + ret, iop::find_module(std::string(name, strnlen(name, 252))));
++            return true;
++        }
++        if (method == 0x07) {
++            const std::uint32_t arg_len = ee_read<std::uint32_t>(args + 4);
++            const std::string margs(reinterpret_cast<const char *>(g_ram + args + 8 + 252), std::min<std::uint32_t>(arg_len, 252));
++            const std::int32_t error = iop::stop_module(ee_read<std::int32_t>(args), margs, [ret](int module, int result) {
++                store<std::int32_t>(g_ram + ret, module);
++                store<std::int32_t>(g_ram + ret + 4, result);
++                complete_call(0x80000006u);
++            });
++            if (error >= 0) return false;
++            store<std::int32_t>(g_ram + ret, error);
++            store<std::int32_t>(g_ram + ret + 4, 0);
++            return true;
++        }
++        if (method == 0x08) {
++            store<std::int32_t>(g_ram + ret, iop::unload_module(ee_read<std::int32_t>(args)));
+             return true;
+         }
+         if (method == 0xFF) {

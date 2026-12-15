@@ -1,0 +1,76 @@
+diff --git a/runtime/src/dmac.cpp b/runtime/src/dmac.cpp
+index 557a6aa..ebd0bba 100644
+--- a/runtime/src/dmac.cpp
++++ b/runtime/src/dmac.cpp
+@@ -263,10 +263,9 @@ void run_chain(int ch) {
+         const std::uint32_t addr = static_cast<std::uint32_t>(tag >> 32) & 0x7FFFFFF0u;
+         const std::uint32_t addr_full = addr | (static_cast<std::uint32_t>(tag >> 63) << 31);
+         if (tte && (ch == 0 || ch == 1)) {
+-            std::uint8_t q[16];
+-            std::memcpy(q, tagp, 16);
+-            std::memset(q, 0, 8);
+-            vif::transfer(ch, q, 1);
++            // Only the upper 64 bits travel: a tag can carry data of an UNPACK that is under way, and two
++            // more words before them would move everything that follows (Tekken 5 does this).
++            vif::transfer(ch, tagp, 1, 2);
+         }
+         if (tte && ch == 9) {
+             std::memcpy(g_spr + (c.sadr & (kScratchpadSize - 1)), tagp, 16);
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index c4296ff..56b8cb8 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -598,7 +598,7 @@ void run_vu_thread() {
+         const std::uint8_t *payload = nullptr;
+         while (in.peek(h, payload)) {
+             switch (h.type) {
+-            case gs::queue::kVif1: vif::transfer(1, payload, h.arg0); break;
++            case gs::queue::kVif1: vif::transfer(1, payload, h.arg0, h.arg1); break;
+             case gs::queue::kVif1Write: vif::write(1, h.arg0, h.arg1); break;
+             case gs::queue::kGif: gif::transfer(static_cast<int>(h.arg0), payload, h.arg1); break;
+             case gs::queue::kPath3Idle: gif::vif1_idle(); break;
+diff --git a/runtime/src/vif.cpp b/runtime/src/vif.cpp
+index ebd4317..a9dd828 100644
+--- a/runtime/src/vif.cpp
++++ b/runtime/src/vif.cpp
+@@ -307,19 +307,20 @@ void stats() {
+     }
+ }
+ 
+-void transfer(int unit, const std::uint8_t *data, std::uint32_t qwc) {
+-    if (shadow(unit)) gs::queue::vu().post(gs::queue::kVif1, qwc, 0, data, qwc * 16);
++void transfer(int unit, const std::uint8_t *data, std::uint32_t qwc, std::uint32_t skip) {
++    if (shadow(unit)) gs::queue::vu().post(gs::queue::kVif1, qwc, skip, data, qwc * 16);
+     Unit &u = state(unit);
+     if (u.pending.empty() && !u.stalled) {
+-        const auto *words = reinterpret_cast<const std::uint32_t *>(data);
+-        const std::size_t count = static_cast<std::size_t>(qwc) * 4;
++        const auto *words = reinterpret_cast<const std::uint32_t *>(data) + skip;
++        const std::size_t count = static_cast<std::size_t>(qwc) * 4 - skip;
+         const std::size_t pos = run(unit, words, count);
+         if (pos < count) u.pending.assign(words + pos, words + count);
+         return;
+     }
+     const std::size_t old = u.pending.size();
+-    u.pending.resize(old + static_cast<std::size_t>(qwc) * 4);
+-    std::memcpy(u.pending.data() + old, data, static_cast<std::size_t>(qwc) * 16);
++    const std::size_t count = static_cast<std::size_t>(qwc) * 4 - skip;
++    u.pending.resize(old + count);
++    std::memcpy(u.pending.data() + old, data + skip * 4u, count * 4);
+     process(unit);
+ }
+ 
+diff --git a/runtime/src/vif.hpp b/runtime/src/vif.hpp
+index b58ea3f..6f9c6af 100644
+--- a/runtime/src/vif.hpp
++++ b/runtime/src/vif.hpp
+@@ -14,7 +14,8 @@ void state(ps2::state::Stream &s);
+ void reset();
+ void reset_vu_side();
+ void stats();
+-void transfer(int unit, const std::uint8_t *data, std::uint32_t qwc);
++// skip: words at the start that do not reach the VIF (a DMA tag hands over only its upper half).
++void transfer(int unit, const std::uint8_t *data, std::uint32_t qwc, std::uint32_t skip = 0);
+ bool stalled(int unit);
+ std::size_t queued_words(int unit);
+ std::uint32_t read(int unit, std::uint32_t reg);

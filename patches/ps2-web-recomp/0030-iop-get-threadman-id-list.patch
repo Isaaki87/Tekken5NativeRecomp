@@ -1,0 +1,45 @@
+diff --git a/runtime/src/iop/kernel.cpp b/runtime/src/iop/kernel.cpp
+index bb9a35b..1f9cc07 100644
+--- a/runtime/src/iop/kernel.cpp
++++ b/runtime/src/iop/kernel.cpp
+@@ -482,6 +482,7 @@ void register_hle_library(const std::string &name, std::uint32_t version) { g_hl
+ bool library_exists(const std::string &name) { return g_libraries.count(name) || g_hle_versions.count(name); }
+ 
+ const std::map<int, Module> &modules() { return g_modules; }
++const std::map<int, Thread> &threads() { return g_threads; }
+ 
+ void register_hle_module(const std::string &name, HleModuleStart start) { g_hle_modules[name] = std::move(start); }
+ 
+diff --git a/runtime/src/iop/kernel.hpp b/runtime/src/iop/kernel.hpp
+index c9c282a..e1c9b05 100644
+--- a/runtime/src/iop/kernel.hpp
++++ b/runtime/src/iop/kernel.hpp
+@@ -106,6 +106,7 @@ struct Module {
+     bool removable{}, stopped{};
+ };
+ const std::map<int, Module> &modules();
++const std::map<int, Thread> &threads();
+ using HleModuleStart = std::function<void()>;
+ void register_hle_module(const std::string &name, HleModuleStart start);
+ 
+diff --git a/runtime/src/iop/libs.cpp b/runtime/src/iop/libs.cpp
+index 68bc21b..72b9b24 100644
+--- a/runtime/src/iop/libs.cpp
++++ b/runtime/src/iop/libs.cpp
+@@ -444,6 +444,16 @@ void install_thbase() {
+         c.r[2] = 0;
+     };
+     def("thbase", 22, "ReferThreadStatus", refer);
++    // (type, int *ids, int capacity, int *total) -> ids written. Only type 1, threads, has a known user.
++    def("thbase", 47, "GetThreadmanIdList", [](Cpu &c) {
++        if (arg(c, 0) != 1) { fault("GetThreadmanIdList of something other than threads"); return; }
++        const std::uint32_t ids = arg(c, 1), capacity = arg(c, 2);
++        std::uint32_t written = 0;
++        for (const auto &[id, t] : threads())
++            if (written < capacity) write32(ids + 4 * written++, static_cast<std::uint32_t>(id));
++        if (const std::uint32_t total = arg(c, 3)) write32(total, static_cast<std::uint32_t>(threads().size()));
++        c.r[2] = written;
++    });
+     def("thbase", 23, "iReferThreadStatus", refer);
+     def("thbase", 24, "SleepThread", [](Cpu &c) {
+         Thread *t = current();

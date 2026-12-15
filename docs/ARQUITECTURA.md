@@ -26,6 +26,15 @@ La selección exige CPUID y que el sistema operativo guarde los registros (OSXSA
 
 Para añadir una ISA: un archivo `kernels_<isa>.cpp`, una entrada en `table_for` y una variante del código generado.
 
+## Host de referencia (`host/`)
+
+`t5run` une el código EE generado, el runtime de la base, la auditoría y un GS: IronGS o el de software. No tiene ventana.
+
+- **Guardián de código** (`Audit::enter`). El código traducido se ejecuta sin leer la memoria del guest, así que seguiría corriendo aunque el juego hubiera cargado otra cosa en esa dirección. En cada entrada por el despachador se compara el bloque de 64 bytes con la imagen traducida. Si difiere, la ejecución se detiene y registra dirección, registros y contenido. Una escritura en el segmento invalida el bloque. Los saltos directos entre unidades no pasan por el despachador: los cubre la comparación completa de los segmentos en cada VBlank.
+- **Sin intérprete silencioso.** `t5run` rechaza `PS2_INTERP`. El código EE sin traducir detiene la ejecución.
+- **Huella por fotograma** (`frames.txt`): ciclos, registros EE, RAM, scratchpad, memoria VU0, registros y memoria VU1, RAM del IOP, RAM del SPU2, sucesos y su número. `tools/reference_run.py compare` nombra el primer fotograma y la columna que divergen.
+- **Reloj de consola fijo**: 2005-01-01 más los fotogramas ejecutados.
+
 ## Relojes
 
 | Reloj | Fuente | Puede frenar a otro |

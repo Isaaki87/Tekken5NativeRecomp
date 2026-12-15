@@ -165,6 +165,20 @@ void independent_reference([[maybe_unused]] int count) {
         if (num::sub(a, b).bits != ps2::fp::sub(a, b)) fail("ps2-web-recomp", "sub", a);
         if (num::mul(a, b).bits != ps2::fp::mul(a, b)) fail("ps2-web-recomp", "mul", a);
     }
+    // MAX and MINI move integer constants in VU microcode (Tekken 5 builds GIF tags so): every bit survives, also of
+    // a denormal. Expected value: the sign-magnitude numbers compared as integers.
+    const std::uint32_t edge[] = {0u, 0x80000000u, 1u, 0x80000001u, 0x412u, 0x80000412u, 0x7FFFFFu, 0x800000u, 0x3F800000u, 0xBF800000u, 0x7FFFFFFFu, 0xFFFFFFFFu};
+    const auto magnitude = [](std::uint32_t x) {
+        const auto m = static_cast<std::int64_t>(x & 0x7FFFFFFFu);
+        return (x >> 31) != 0u ? -m : m;
+    };
+    for (const std::uint32_t a : edge)
+        for (const std::uint32_t b : edge) {
+            if (magnitude(a) == magnitude(b) && a != b) continue;  // +0 against -0: not known from hardware
+            compared += 2;
+            if (ps2::fp::max(a, b) != (magnitude(a) >= magnitude(b) ? a : b)) fail("ps2-web-recomp", "max", a);
+            if (ps2::fp::min(a, b) != (magnitude(a) <= magnitude(b) ? a : b)) fail("ps2-web-recomp", "min", a);
+        }
     std::printf("reference compared with ps2-web-recomp fpu.hpp\n");
 #else
     std::printf("SKIPPED: ps2-web-recomp not fetched\n");

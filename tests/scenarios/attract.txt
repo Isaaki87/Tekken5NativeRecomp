@@ -1,0 +1,4 @@
+# Nothing pressed after the memory card question: opening movie and attract mode.
+700:start
+900:left
+960:cross

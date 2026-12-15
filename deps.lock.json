@@ -87,6 +87,66 @@
           "file": "patches/ps2-web-recomp/0019-isa-inline-namespaces.patch",
           "sha256": "0c2c02f35788d1b53d8f8e94c7fafb4aaaf60c6ecc5302f24c1821bb837754d6",
           "why": "new in this project: one inline namespace per host ISA for generated code"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0020-elf-overlapping-segments.patch",
+          "sha256": "2c1146961ac97a1f8c67cdcce33f9bc961692a3a349e3bb7285c64f38c6d594e",
+          "why": "a segment that overlaps another keeps its file bytes: zero-fill first, then copy"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0021-fixed-console-clock.patch",
+          "sha256": "e086bf5fda27a7f8fcdd77032d28a5c2bced435785ae5f628cfaeea8ef05ac8d",
+          "why": "console clock fixed by the host, so a run does not depend on the date"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0022-diagnostics-observer.patch",
+          "sha256": "941bb34955bfb6ed98852e24ace85cab34d2fa1902e37f7e1bfe0b6ace0e5e81",
+          "why": "observation points for a host that audits a run"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0023-iop-own-rpc-loop.patch",
+          "sha256": "f8f7d2f2202a2798d80ee61e2525ea43dda1ea01c6de88fe40740d4b31e9288d",
+          "why": "IOP servers with their own RPC loop (sceSifGetNextRequest, sceSifExecRequest)"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0024-iop-module-stop-unload.patch",
+          "sha256": "dcccfb8e604984427fc42cb972029b4b155cdbbc5ac70746088b157687fe67e5",
+          "why": "IOP module search, stop and unload"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0025-dmac-tte-upper-half.patch",
+          "sha256": "f1f15e7a907a6527b828c10fb8322394c1c89f49ae6661000fa969a75caa789e",
+          "why": "DMA tag transfer (TTE) gives the VIF only the upper 64 bits"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0026-vu-max-mini-keep-denormals.patch",
+          "sha256": "b2b7fda0cacdb1beaa7c965be80f485f5b45347a81052347320d9934f2c8f387",
+          "why": "VU MAX/MINI compare bits and keep denormals"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0027-diagnostics-vu1-registers.patch",
+          "sha256": "24a8ff047d41aa07f9967ac4bbe57fe58399f31e13fdb35c0525f0b79d95f370",
+          "why": "VU1 registers readable by the auditing host"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0028-gt3-core-test-bash-from-path.patch",
+          "sha256": "b2e7fd172c581b856ea9f5149206ecd32421a969ad0b554306ceb55ad0c7fb0f",
+          "why": "gt3_core test: the bash of PATH, not the one of System32"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0029-name-rejected-seeds.patch",
+          "sha256": "6b89372cd3f9940f44d09fff4eae49caad8cbe089c51577d270bc701525d673b",
+          "why": "eerecomp names the rejected seeds"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0030-iop-get-threadman-id-list.patch",
+          "sha256": "6a243afdd6196fbacdca43bbf53990fb04c4138e94851fbad29ebd7df4ffe641",
+          "why": "IOP GetThreadmanIdList for threads"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0031-ipu-idct-exact-constants.patch",
+          "sha256": "b4f9ab806b374036114dc7425b955afc3099742298f799ec6e61a5286dfbdd48",
+          "why": "IPU: the same samples whatever the C library of the host"
         }
       ]
     },
@@ -96,7 +156,8 @@
       "url": "https://github.com/Isaaki87/IronGS.git",
       "commit": "4d8f68a8c85178499cd1c766a70abaf154797314",
       "license": "Apache-2.0, with MIT lineage (its NOTICE)",
-      "note": "private repository, used unmodified; not linked in F1"
+      "note": "private repository, used unmodified; linked by host/ (Vulkan)",
+      "dest": "external/IronGS"
     },
     {
       "name": "SDL3",
@@ -112,7 +173,21 @@
       "url": "https://github.com/KhronosGroup/Vulkan-Headers.git",
       "commit": "6802bb4733b63ed5efd3adb308a6c885ef180ea1",
       "license": "Apache-2.0 OR MIT",
-      "note": "IronGS build only; not used in F1"
+      "note": "IronGS build only",
+      "dest": "external/Vulkan-Headers"
+    }
+  ],
+  "archives": [
+    {
+      "name": "glslang",
+      "version": "16.7.0",
+      "platform": "windows-x86_64",
+      "url": "https://github.com/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-windows-x86_64-release.zip",
+      "sha256": "33ac52645145fe2f31f4d7bd451d9b5b8843a38d43efb8945aab49cc9fe28ae1",
+      "dest": "external/glslang",
+      "tool": "bin/glslang.exe",
+      "tool_sha256": "df70126aa068f81fcd6e09103465e558d440756d9aeddf7195c57ad077685d66",
+      "license": "BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0, GPL-3.0 with Bison exception (grammar only); build tool, not linked"
     }
   ]
 }

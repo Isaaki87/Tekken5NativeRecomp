@@ -1,0 +1,37 @@
+diff --git a/runtime/src/ipu/ipu.cpp b/runtime/src/ipu/ipu.cpp
+index 88f44db..b2cb749 100644
+--- a/runtime/src/ipu/ipu.cpp
++++ b/runtime/src/ipu/ipu.cpp
+@@ -78,6 +78,15 @@ DctLookup build(const Dct (&table)[N]) {
+     return l;
+ }
+ 
++// cos(k pi / 16) from correctly rounded constants: the last bit of std::cos differs between C libraries, and a sum
++// that falls on a rounding boundary then decodes to another sample.
++double cosine(int k) {
++    static constexpr double kQuarter[9] = {1.0, 0.9807852804032304, 0.9238795325112867, 0.8314696123025452, 0.7071067811865476, 0.5555702330196022, 0.3826834323650898, 0.19509032201612828, 0.0};
++    k &= 31;
++    if (k > 16) k = 32 - k;
++    return k <= 8 ? kQuarter[k] : -kQuarter[16 - k];
++}
++
+ struct Tables {
+     Lookup mbai = build(kMbAddressIncrement), mb_i = build(kMbTypeI), mb_p = build(kMbTypeP), mb_b = build(kMbTypeB);
+     Lookup motion = build(kMotionCode), dmv = build(kDmVector), dc_luma = build(kDcSizeLuma), dc_chroma = build(kDcSizeChroma);
+@@ -88,7 +97,7 @@ struct Tables {
+     Tables() {
+         for (int x = 0; x < 8; ++x)
+             for (int u = 0; u < 8; ++u)
+-                cosines[x][u] = (u ? 0.5 : 0.5 / std::sqrt(2.0)) * std::cos((2 * x + 1) * u * 3.14159265358979323846 / 16.0);
++                cosines[x][u] = u ? 0.5 * cosine((2 * x + 1) * u) : 0.3535533905932738;
+     }
+ };
+ 
+@@ -231,6 +240,7 @@ bool read_coefficient(const DctLookup &l, int &run, int &level) {
+ }
+ 
+ void idct(const int *in, std::int16_t *out) {
++#pragma clang fp contract(off)
+     const auto &c = tables().cosines;
+     double rows[8][8];
+     for (int v = 0; v < 8; ++v)

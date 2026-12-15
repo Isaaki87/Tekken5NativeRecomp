@@ -1,0 +1,167 @@
+diff --git a/runtime/include/ps2/diagnostics.hpp b/runtime/include/ps2/diagnostics.hpp
+new file mode 100644
+index 0000000..a974ab9
+--- /dev/null
++++ b/runtime/include/ps2/diagnostics.hpp
+@@ -0,0 +1,28 @@
++#pragma once
++
++// Observation points for a host that audits a port: what the guest executes, uploads and overwrites. Nothing here
++// feeds back into the emulation, except that enter() may refuse to run code (the machine then halts). Called on the
++// emulation thread. Without an observer the cost is one test per dispatch, system call and VU start.
++
++#include <cstdint>
++
++namespace ps2 {
++
++struct Diagnostics {
++    virtual ~Diagnostics() = default;
++    // Translated code is about to be entered at pc through the dispatcher. false: halt.
++    virtual bool enter(std::uint32_t pc) = 0;
++    // A guest store (before it happens) or a bulk copy (after it) inside the watched range (set_diagnostics).
++    virtual void write(std::uint32_t address, std::uint32_t bytes, std::uint32_t value, const char *via) = 0;
++    virtual void syscall(std::uint32_t number, const char *name, std::uint32_t pc) = 0;
++    // MPG: count doublewords to VU code memory, in the order the VIF executes them.
++    virtual void vu_upload(int unit, std::uint32_t address, const std::uint32_t *data, std::uint32_t count) = 0;
++    virtual void vu_start(int unit, std::uint32_t address) = 0;
++    virtual void vu_end(int unit) = 0;
++};
++
++extern Diagnostics *g_diagnostics;
++// Writes inside [watch_base, watch_end) of main memory are reported.
++void set_diagnostics(Diagnostics *d, std::uint32_t watch_base, std::uint32_t watch_end);
++
++}
+diff --git a/runtime/src/dispatch.cpp b/runtime/src/dispatch.cpp
+index 44881a6..d1638d4 100644
+--- a/runtime/src/dispatch.cpp
++++ b/runtime/src/dispatch.cpp
+@@ -1,3 +1,4 @@
++#include "ps2/diagnostics.hpp"
+ #include "ps2/generated.hpp"
+ #include "ps2/system.hpp"
+ 
+@@ -512,6 +513,11 @@ void dispatch(Cpu &c, std::uint32_t, std::uint32_t depth) {
+         c.pc = pc | kUnwind;
+         return;
+     }
++    if (g_diagnostics && !g_diagnostics->enter(pc)) [[unlikely]] {
++        halt("the code in memory is not the translated code");
++        c.pc = pc | kUnwind;
++        return;
++    }
+     // a tail call: window code reaches other units through dispatch
+     [[clang::musttail]] return u->function(c, id, depth);
+ }
+diff --git a/runtime/src/kernel.cpp b/runtime/src/kernel.cpp
+index ec800fc..5e90363 100644
+--- a/runtime/src/kernel.cpp
++++ b/runtime/src/kernel.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "hw.hpp"
+ #include "iop/sif.hpp"
++#include "ps2/diagnostics.hpp"
+ #include "ps2/generated.hpp"
+ #include "ps2/memory.hpp"
+ #include "ps2/system.hpp"
+@@ -493,6 +494,7 @@ void handle_syscall(Cpu &c, std::uint32_t pc) {
+             return;
+         }
+     }
++    if (g_diagnostics) g_diagnostics->syscall(n, syscall_name(n), pc);
+     if (g_options.trace_syscalls)
+         std::fprintf(stderr, "[sys] %s(0x%02X) %08X %08X %08X %08X from 0x%08X thread %d\n",
+                      syscall_name(n), n, arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3), pc, g_current);
+diff --git a/runtime/src/memory.cpp b/runtime/src/memory.cpp
+index 7a0699c..09e3e9e 100644
+--- a/runtime/src/memory.cpp
++++ b/runtime/src/memory.cpp
+@@ -1,5 +1,6 @@
+ #include "hw.hpp"
+ #include "vu_micro.hpp"
++#include "ps2/diagnostics.hpp"
+ #include "ps2/memory.hpp"
+ #include "ps2/system.hpp"
+ 
+@@ -28,6 +29,15 @@ enum class Region { Ram, Scratchpad, Io, Vu, Rom, None };
+ bool g_watch_on = false;
+ std::uint32_t g_watch_base = 0, g_watch_end = 0;
+ 
++Diagnostics *g_diagnostics = nullptr;
++
++void set_diagnostics(Diagnostics *d, std::uint32_t watch_base, std::uint32_t watch_end) {
++    g_diagnostics = d;
++    g_watch_base = watch_base;
++    g_watch_end = watch_end;
++    g_watch_on = d && watch_base < watch_end;
++}
++
+ void init_watch() {
+     if (const char *spec = std::getenv("PS2_WATCH")) {
+         std::uint32_t base = 0, len = 0;
+@@ -41,6 +51,7 @@ void init_watch() {
+ }
+ 
+ void watch_hit(std::uint32_t a, std::uint32_t v, const char *via) {
++    if (g_diagnostics) return g_diagnostics->write(a, 4, v, via);
+     const std::uint8_t *at = (a < kRamSize) ? g_ram + a : ((a >> 14) == (kScratchpadBase >> 14) ? g_spr + (a & (kScratchpadSize - 1)) : nullptr);
+     std::uint32_t was = 0;
+     if (at) std::memcpy(&was, at, 4);
+@@ -51,6 +62,7 @@ void watch_span(std::uint32_t a, std::uint32_t n, const char *via) {
+     if (!g_watch_on) return;
+     const std::uint32_t s = a & (kRamSize - 1), e = s + n;
+     if (e <= g_watch_base || s >= g_watch_end) return;
++    if (g_diagnostics) return g_diagnostics->write(s, n, 0, via);
+     for (std::uint32_t k = s & ~3u; k < e; k += 4) {
+         if (k < g_watch_base || k + 4 > g_watch_end) continue;
+         std::uint32_t v;
+diff --git a/runtime/src/vif.cpp b/runtime/src/vif.cpp
+index c828870..ebd4317 100644
+--- a/runtime/src/vif.cpp
++++ b/runtime/src/vif.cpp
+@@ -6,6 +6,7 @@
+ #include "hw.hpp"
+ #include "vu_micro.hpp"
+ 
++#include "ps2/diagnostics.hpp"
+ #include "ps2/state.hpp"
+ 
+ #include <cstdio>
+@@ -243,6 +244,7 @@ void execute(int unit, std::uint32_t cmd, const std::uint32_t *data) {
+         const std::uint32_t size = unit ? 16384u : 4096u;
+         const std::uint32_t count = num ? num : 256u;
+         bool changed = false;
++        if (g_diagnostics) g_diagnostics->vu_upload(unit, (imm * 8u) & (size - 1), data, count);
+         for (std::uint32_t i = 0; i < count; ++i) {
+             std::uint8_t *at = code + ((imm * 8u + i * 8u) & (size - 1));
+             if (std::memcmp(at, data + i * 2, 8) == 0) continue;
+diff --git a/runtime/src/vu_micro.cpp b/runtime/src/vu_micro.cpp
+index b692fac..991e6a6 100644
+--- a/runtime/src/vu_micro.cpp
++++ b/runtime/src/vu_micro.cpp
+@@ -4,6 +4,7 @@
+ #include "gs/queue.hpp"
+ #include "vu_jit_web.hpp"
+ #include "hw.hpp"
++#include "ps2/diagnostics.hpp"
+ #include "ps2/fpu.hpp"
+ #include "ps2/system.hpp"
+ #include "ps2/vu.hpp"
+@@ -1326,7 +1327,16 @@ void run_fast(int n, std::uint32_t address) {
+     std::fprintf(stderr, "[vu%d] program at 0x%04X did not end\n", n, address);
+ }
+ 
++namespace {
++struct RunReport {
++    int unit;
++    RunReport(int n, std::uint32_t address) : unit(n) { if (g_diagnostics) g_diagnostics->vu_start(n, address); }
++    ~RunReport() { if (g_diagnostics) g_diagnostics->vu_end(unit); }
++};
++}
++
+ void run(int n, std::uint32_t address) {
++    const RunReport report(n, address);
+     static const bool exact = std::getenv("PS2_VU_EXACT") != nullptr;
+     if (n == 1 && !exact) {
+         interpret(n, address);

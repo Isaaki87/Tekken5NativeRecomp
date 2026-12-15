@@ -1,0 +1,32 @@
+diff --git a/runtime/include/ps2/diagnostics.hpp b/runtime/include/ps2/diagnostics.hpp
+index a974ab9..e1e58e9 100644
+--- a/runtime/include/ps2/diagnostics.hpp
++++ b/runtime/include/ps2/diagnostics.hpp
+@@ -4,6 +4,8 @@
+ // feeds back into the emulation, except that enter() may refuse to run code (the machine then halts). Called on the
+ // emulation thread. Without an observer the cost is one test per dispatch, system call and VU start.
+ 
++#include "cpu.hpp"
++
+ #include <cstdint>
+ 
+ namespace ps2 {
+@@ -24,5 +26,6 @@ struct Diagnostics {
+ extern Diagnostics *g_diagnostics;
+ // Writes inside [watch_base, watch_end) of main memory are reported.
+ void set_diagnostics(Diagnostics *d, std::uint32_t watch_base, std::uint32_t watch_end);
++const Vu0Regs &vu1_registers();
+ 
+ }
+diff --git a/runtime/src/vu_micro.cpp b/runtime/src/vu_micro.cpp
+index 991e6a6..6b5cc2b 100644
+--- a/runtime/src/vu_micro.cpp
++++ b/runtime/src/vu_micro.cpp
+@@ -1435,3 +1435,7 @@ void state(ps2::state::Stream &s) {
+ }
+ 
+ }
++
++namespace ps2 {
++const Vu0Regs &vu1_registers() { return vu::g_vu1; }
++}

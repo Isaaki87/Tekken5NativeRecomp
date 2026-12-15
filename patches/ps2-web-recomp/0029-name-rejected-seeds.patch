@@ -1,0 +1,12 @@
+diff --git a/recomp/main.cpp b/recomp/main.cpp
+index fd845e1..0241852 100644
+--- a/recomp/main.cpp
++++ b/recomp/main.cpp
+@@ -269,6 +269,7 @@ int main(int argc, char **argv) {
+         const std::size_t code = code_size(program);
+         std::printf("code %zu instructions (%zu KiB), functions %zu, entries %zu, rejected seeds %zu\n",
+                     code, code * 4 / 1024, program.functions.size(), program.entries.size(), program.rejected.size());
++        for (const std::uint32_t seed : program.rejected) std::printf("rejected seed 0x%08X\n", seed);
+         if (stats)
+             for (const auto &[op, count] : histogram) std::printf("%10zu %s\n", count, name(op));
+ 

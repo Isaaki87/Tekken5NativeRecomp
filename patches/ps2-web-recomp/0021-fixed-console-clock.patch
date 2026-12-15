@@ -1,0 +1,87 @@
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index 904aa52..ad4f634 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -46,6 +46,9 @@ struct Options {
+     // 1 English, 2 French, 3 Spanish, 4 German, 5 Italian, 6 Dutch, 7 Portuguese), with ConfigParam.version 2. -1 keeps
+     // the previous value (all language bits 0), so references recorded before F8 are unchanged.
+     int osd_language = -1;
++    // Seconds since 1970 the console clock shows at boot; it then follows guest frames. -1: the host's clock,
++    // which makes every run different.
++    std::int64_t rtc = -1;
+     bool rate_forced = false;
+     std::uint64_t max_frames = 0;
+     std::string misses_path;
+@@ -104,6 +107,7 @@ bool load_state(const std::uint8_t *data, std::size_t size);
+ bool halted();
+ const std::string &halt_reason();
+ std::uint64_t frame_count();
++std::int64_t console_time();
+ 
+ bool display_frame(std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height);
+ 
+diff --git a/runtime/src/iop/cdvd.cpp b/runtime/src/iop/cdvd.cpp
+index a82e2e8..629482c 100644
+--- a/runtime/src/iop/cdvd.cpp
++++ b/runtime/src/iop/cdvd.cpp
+@@ -1,5 +1,6 @@
+ #include "kernel.hpp"
+ 
++#include "ps2/system.hpp"
+ #include "ps2/disc.hpp"
+ 
+ #include "ps2/state.hpp"
+@@ -134,7 +135,7 @@ void install_cdvd() {
+         c.r[2] = 1;
+     });
+     def("cdvdman", 24, "sceCdReadClock", [](Cpu &c) {
+-        const std::time_t t = std::time(nullptr);
++        const std::time_t t = static_cast<std::time_t>(ps2::console_time());
+         const std::tm *tm = std::gmtime(&t);
+         const std::uint32_t p = arg(c, 0);
+         write8(p + 0, 0);
+diff --git a/runtime/src/iop/cdvdfsv.cpp b/runtime/src/iop/cdvdfsv.cpp
+index 6487e8d..e9c0e6a 100644
+--- a/runtime/src/iop/cdvdfsv.cpp
++++ b/runtime/src/iop/cdvdfsv.cpp
+@@ -1,6 +1,7 @@
+ #include "kernel.hpp"
+ #include "sif.hpp"
+ 
++#include "ps2/system.hpp"
+ #include "ps2/disc.hpp"
+ #include "ps2/memory.hpp"
+ 
+@@ -64,7 +65,7 @@ void install_cdvdfsv() {
+     sif::register_hle_server(0x80000593u, [](std::uint32_t method, std::uint32_t args, std::uint32_t, std::uint32_t ret, std::uint32_t ret_size) {
+         switch (method) {
+         case 0x01: {
+-            const std::time_t t = std::time(nullptr);
++            const std::time_t t = static_cast<std::time_t>(ps2::console_time());
+             const std::tm *tm = std::gmtime(&t);
+             set_ee32(ret, 1);
+             std::uint8_t *clock = ps2::g_ram + ret + 4;
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index cc5f276..fb6f0ad 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -29,6 +29,7 @@
+ #include <chrono>
+ #include <cstdio>
+ #include <cstring>
++#include <ctime>
+ #include <fstream>
+ #include <cstdlib>
+ #include <iterator>
+@@ -373,6 +374,11 @@ bool load_state(const std::string &path) {
+ 
+ std::uint64_t frame_count() { return g_frames; }
+ 
++std::int64_t console_time() {
++    if (g_options.rtc < 0) return static_cast<std::int64_t>(std::time(nullptr));
++    return g_options.rtc + static_cast<std::int64_t>(g_frames / (g_options.pal ? 50u : 60u));
++}
++
+ bool load_elf_data(const std::vector<std::uint8_t> &data, std::uint32_t &entry) {
+     if (data.size() < 52 || std::memcmp(data.data(), "\x7f" "ELF", 4) != 0) return false;
+     const auto u32 = [&](std::size_t o) { std::uint32_t v; std::memcpy(&v, data.data() + o, 4); return v; };

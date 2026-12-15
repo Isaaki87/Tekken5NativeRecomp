@@ -1,0 +1,46 @@
+diff --git a/runtime/include/ps2/fpu.hpp b/runtime/include/ps2/fpu.hpp
+index 9415cb3..f21b772 100644
+--- a/runtime/include/ps2/fpu.hpp
++++ b/runtime/include/ps2/fpu.hpp
+@@ -121,8 +121,11 @@ inline std::int32_t key(std::uint32_t x) {
+     return (x & kSign) ? -magnitude : magnitude;
+ }
+ 
+-inline std::uint32_t max(std::uint32_t a, std::uint32_t b) { return key(a) >= key(b) ? a : b; }
+-inline std::uint32_t min(std::uint32_t a, std::uint32_t b) { return key(a) <= key(b) ? a : b; }
++// MAX and MINI order the bit patterns, they do not flush denormals: microcode moves integer constants
++// through them (Tekken 5 builds its GIF tags with LOI 0x412 / MAXi).
++inline std::int32_t order(std::uint32_t x) { return static_cast<std::int32_t>((x & kSign) ? ~(x & kAbs) : x); }
++inline std::uint32_t max(std::uint32_t a, std::uint32_t b) { return order(a) >= order(b) ? a : b; }
++inline std::uint32_t min(std::uint32_t a, std::uint32_t b) { return order(a) <= order(b) ? a : b; }
+ 
+ inline std::uint32_t to_fixed(std::uint32_t x, int fraction) {
+     const int e = static_cast<int>(exponent(x)) + fraction;
+diff --git a/runtime/include/ps2/vu_ops.hpp b/runtime/include/ps2/vu_ops.hpp
+index ef8bfec..e534b35 100644
+--- a/runtime/include/ps2/vu_ops.hpp
++++ b/runtime/include/ps2/vu_ops.hpp
+@@ -431,19 +431,14 @@ PS2_VU_INLINE v4u vsub(v4u a, v4u b) { return vsubn(vfix(a), vfix(b)); }
+ PS2_VU_INLINE v4u vmul(v4u a, v4u b) { return vmuln(vfix(a), vfix(b)); }
+ PS2_VU_INLINE v4u vmadd(v4u acc, v4u a, v4u b) { return vmaddn(vfix(acc), vfix(a), vfix(b)); }
+ PS2_VU_INLINE v4u vmsub(v4u acc, v4u a, v4u b) { return vmsubn(vfix(acc), vfix(a), vfix(b)); }
+-PS2_VU_INLINE v4i vkey(v4u x) {
+-    const v4u zero = (v4u)((x & 0x7F800000u) == 0u);
+-    const v4u f = (x & ~zero) | (x & 0x80000000u & zero);
+-    const v4i m = (v4i)(f & 0x7FFFFFFFu);
+-    const v4i negative = (v4i)((f & 0x80000000u) != 0u);
+-    return (m & ~negative) | (-m & negative);
+-}
++// fp::order on four lanes: the sign bit stays, the magnitude of a negative is inverted.
++PS2_VU_INLINE v4i vorder(v4u x) { return (v4i)(x ^ ((v4u)((v4i)x >> 31) & 0x7FFFFFFFu)); }
+ PS2_VU_INLINE v4u vmax(v4u a, v4u b) {
+-    const v4u ge = (v4u)(vkey(a) >= vkey(b));
++    const v4u ge = (v4u)(vorder(a) >= vorder(b));
+     return (a & ge) | (b & ~ge);
+ }
+ PS2_VU_INLINE v4u vmin(v4u a, v4u b) {
+-    const v4u le = (v4u)(vkey(a) <= vkey(b));
++    const v4u le = (v4u)(vorder(a) <= vorder(b));
+     return (a & le) | (b & ~le);
+ }
+ PS2_VU_INLINE v4u vabs(v4u a) { return a & 0x7FFFFFFFu; }
