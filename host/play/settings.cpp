@@ -46,7 +46,13 @@ bool set(Settings &s, const std::string &key, const std::string &v) {
     if (key == "window_height") return number(s.window_height, v, 240, 16384);
     if (key == "scale") return number(s.scale, v, 1, 8);
     if (key == "aspect") return choice(s.aspect, v, {"4:3", "16:9", "fill"});
-    if (key == "filter") return choice(s.filter, v, {"bilinear", "nearest", "sharp"});
+    if (key == "filter") return true;  // of the first playable build: it had no effect
+    if (key == "output") return choice(s.output, v, {"720", "900", "1080", "native"});
+    if (key == "video") return choice(s.video, v, {"pal50", "pal60", "525p"});
+    if (key == "upscale") return choice(s.upscale, v, {"fsr", "lanczos", "bilinear"});
+    if (key == "sharpness") return choice(s.sharpness, v, {"off", "soft", "medium", "strong"});
+    if (key == "fxaa") return flag(s.fxaa, v);
+    if (key == "monitor") return choice(s.monitor, v, {"off", "fps", "full"});
     if (key == "present") return choice(s.present, v, {"fifo", "mailbox", "immediate"});
     if (key == "isa") return choice(s.isa, v, {"auto", "sse2", "sse41", "avx2"});
     if (key == "threads") return choice(s.threads, v, {"1", "ee-gs", "ee-vu", "ee-vu-gs"});
@@ -83,6 +89,32 @@ void Settings::reset_bindings(int p) {
     else b.key = {"", "", "", "Keypad Enter", "Up", "Right", "Down", "Left", "Keypad 7", "Keypad 9", "Keypad 1", "Keypad 3", "Keypad 8", "Keypad 6", "Keypad 5", "Keypad 4"};
 }
 
+const std::array<Profile, 3> kProfiles = {{{"ahorro", "Ahorro", 1, "720", "fsr", "off", false}, {"equilibrado", "Equilibrado", 2, "1080", "fsr", "off", false}, {"calidad", "Calidad", 3, "1080", "fsr", "soft", false}}};
+
+void apply_profile(Settings &s, const Profile &p) {
+    s.scale = p.scale, s.output = p.output, s.upscale = p.upscale, s.sharpness = p.sharpness, s.fxaa = p.fxaa;
+}
+
+int profile_of(const Settings &s) {
+    for (std::size_t i = 0; i < kProfiles.size(); ++i) {
+        const Profile &p = kProfiles[i];
+        if (s.scale == p.scale && s.output == p.output && s.upscale == p.upscale && s.sharpness == p.sharpness && s.fxaa == p.fxaa) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+bool output_size(const Settings &s, int &width, int &height) {
+    if (s.output == "native") return false;
+    height = std::stoi(s.output);
+    width = height * 16 / 9;
+    return true;
+}
+
+bool needs_restart(const Settings &a, const Settings &b) {
+    return a.iso != b.iso || a.scale != b.scale || a.video != b.video || a.upscale != b.upscale || a.sharpness != b.sharpness || a.fxaa != b.fxaa || a.present != b.present || a.isa != b.isa ||
+           a.language != b.language || a.memory_card != b.memory_card || a.audio_ms != b.audio_ms || a.diagnostics != b.diagnostics;
+}
+
 LoadReport load(const std::filesystem::path &file, Settings &s) {
     LoadReport report;
     std::ifstream in(file, std::ios::binary);
@@ -101,10 +133,10 @@ LoadReport load(const std::filesystem::path &file, Settings &s) {
 bool save(const std::filesystem::path &file, const Settings &s) {
     std::ostringstream o;
     o << "# Tekken 5 Native Recomp: configuración local. Se edita desde el propio juego (F1).\n"
-      << "iso = " << s.iso << "\nwindow = " << s.window << "\nwindow_width = " << s.window_width << "\nwindow_height = " << s.window_height << "\nscale = " << s.scale
-      << "\naspect = " << s.aspect << "\nfilter = " << s.filter << "\npresent = " << s.present << "\nisa = " << s.isa << "\nthreads = " << s.threads << "\nlanguage = " << s.language
+      << "iso = " << s.iso << "\nwindow = " << s.window << "\nwindow_width = " << s.window_width << "\nwindow_height = " << s.window_height << "\noutput = " << s.output << "\nscale = " << s.scale
+      << "\naspect = " << s.aspect << "\nvideo = " << s.video << "\nupscale = " << s.upscale << "\nsharpness = " << s.sharpness << "\nfxaa = " << s.fxaa << "\npresent = " << s.present << "\nisa = " << s.isa << "\nthreads = " << s.threads << "\nlanguage = " << s.language
       << "\nfast_boot = " << s.fast_boot << "\nmemory_card = " << s.memory_card << "\nvolume = " << s.volume << "\naudio_ms = " << s.audio_ms << "\nrumble = " << s.rumble
-      << "\ndeadzone = " << s.deadzone << "\ndiagnostics = " << s.diagnostics << "\n";
+      << "\ndeadzone = " << s.deadzone << "\ndiagnostics = " << s.diagnostics << "\nmonitor = " << s.monitor << "\n";
     for (int p = 0; p < 2; ++p)
         for (std::size_t i = 0; i < kButtons; ++i) {
             const Bindings &b = s.player[static_cast<std::size_t>(p)];

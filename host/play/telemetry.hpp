@@ -42,6 +42,17 @@ struct SystemSample {
     double second = 0, process_cores = 0, clock_percent = -1, power_w = -1, battery_w = -1;
 };
 
+// The last whole second, for the monitor and for the journal of problems.
+struct Second {
+    std::uint32_t frame = 0;  // the last one
+    int vblanks = 0, late = 0, presents = 0;
+    float span_ms = 0;        // sum of the intervals
+    float interval_max = 0, late_max = 0, work = 0, work_max = 0, present_interval_max = 0, latency = 0, latency_max = 0, mhz = 0, audio_ms = 0;
+    std::array<float, 3> cpu{}, cpu_max{};  // EE, VU1, GS
+    std::uint32_t worst_frame = 0;          // the latest VBlank of the second
+    double fps() const { return span_ms > 0 ? vblanks * 1000.0 / span_ms : 0; }
+};
+
 struct Percentiles {
     double mean = 0, p50 = 0, p95 = 0, p99 = 0, p999 = 0, max = 0;
     std::size_t count = 0;
@@ -63,6 +74,7 @@ public:
     // frames.csv, seconds.csv and summary.json in dir. info: lines already in JSON for the summary.
     bool write(const std::filesystem::path &dir, const std::string &info, const SoundStats &sound, const std::vector<float> &input_ms, std::string &text) const;
     std::uint64_t late() const { return late_; }
+    bool take_second(Second &s);  // any thread; false: no new one since the last call
 
 private:
     void sample_system();
@@ -74,6 +86,9 @@ private:
     float window_ms_ = 0, window_max_ = 0;
     int window_n_ = 0;
     std::atomic<double> fps_{0}, slowest_{0};
+    std::mutex second_lock_;
+    Second filling_, whole_;
+    bool fresh_ = false;
     std::thread thread_;
     std::atomic<bool> stop_{false};
     std::string sensors_;

@@ -27,7 +27,7 @@ add_subdirectory("${T5_EXTERNAL}/ps2-web-recomp" ps2-web-recomp)
 
 get_filename_component(T5_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../src" ABSOLUTE)
 find_package(Threads REQUIRED)
-add_executable(t5run main.cpp audit.cpp threads.cpp isa.cpp "${T5_SRC}/simd/cpu_features.cpp")
+add_executable(t5run main.cpp audit.cpp threads.cpp isa.cpp video_mode.cpp "${T5_SRC}/simd/cpu_features.cpp")
 if(T5_COP2 STREQUAL "check")
     target_sources(t5run PRIVATE cop2_check.cpp)
 endif()
@@ -86,8 +86,8 @@ if(T5_PLAY)
     endforeach()
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     add_subdirectory("${T5_EXTERNAL}/SDL3" sdl3 EXCLUDE_FROM_ALL)
-    add_executable(tekken5 play/play.cpp play/game.cpp play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp
-        irongs_observer.cpp audit.cpp threads.cpp isa.cpp "${T5_SRC}/simd/cpu_features.cpp" "${T5_SRC}/disc/disc.cpp" ${T5_VU1_UNITS})
+    add_executable(tekken5 play/play.cpp play/game.cpp play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/monitor.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp
+        irongs_observer.cpp audit.cpp threads.cpp isa.cpp video_mode.cpp "${T5_SRC}/simd/cpu_features.cpp" "${T5_SRC}/disc/disc.cpp" ${T5_VU1_UNITS})
     target_include_directories(tekken5 PRIVATE "${T5_EXTERNAL}/ps2-web-recomp/runtime/src" "${T5_SRC}")
     target_link_libraries(tekken5 PRIVATE ps2game ps2runtime coregs SDL3::SDL3-static Threads::Threads)
     get_target_property(T5_RUN_DEFINITIONS t5run COMPILE_DEFINITIONS)
@@ -97,6 +97,7 @@ if(T5_PLAY)
         target_link_libraries(tekken5 PRIVATE t5game_sse41 t5game_avx2)
     endif()
     if(WIN32)
+        set_target_properties(tekken5 PROPERTIES WIN32_EXECUTABLE ON)  # no console window beside the game
         target_link_libraries(tekken5 PRIVATE avrt pdh powrprof winmm)
         target_sources(tekken5 PRIVATE play/tekken5.manifest)  # UTF-8 paths, DPI per monitor: CMake gives it to the linker
     endif()

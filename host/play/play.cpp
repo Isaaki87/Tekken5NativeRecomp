@@ -4,6 +4,7 @@
 #include "game.hpp"
 #include "game_disc.hpp"
 #include "menu.hpp"
+#include "monitor.hpp"
 
 #include "ps2/system.hpp"
 
@@ -11,6 +12,9 @@
 
 #ifdef _WIN32
 #include <process.h>
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 #endif
 
 #include <algorithm>
@@ -18,6 +22,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <cstring>
+#include <ctime>
+#include <initializer_list>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -35,7 +43,7 @@ void complain(const std::string &text) {
 int usage() {
     std::fputs("usage: tekken5 [--iso <file>] [--user-dir <dir>] [--setup] [--fast-boot 0|1] [--diag <dir>]\n"
                "tests: [--frames <n>] [--quit-at <n>] [--press <frame>:<button>[:<frames>]]... [--press-file <file>] [--input-test] [--pad-test] [--window-test] [--shot <frame>]... [--pause <frame>]... [--stall <frame>:<ms>]\n"
-               "       [--no-pace] [--mute] [--rtc <seconds since 1970>] [--mark <frame>] [--final-state] [--plain-scheduling] [--menu-capture <png>]\n", stderr);
+               "       [--no-pace] [--mute] [--rtc <seconds since 1970>] [--mark <frame>] [--final-state] [--plain-scheduling] [--menu-capture <png>] [--menu-page <n>] [--pad-script setup|quit|restart] [--save-state <frame>:<file>]\n", stderr);
     return 2;
 }
 
@@ -52,7 +60,7 @@ bool parse(int argc, char **argv, Arguments &a) {
         if (i + 1 >= argc) return false;
         const char *v = argv[++i];
         const auto number = [v] { return std::strtoull(v, nullptr, 10); };
-        if (s == "--iso") a.iso = v;
+        if (s == "--iso") a.iso = fs::absolute(v).string();
         else if (s == "--user-dir") a.user = v;
         else if (s == "--fast-boot") a.fast_boot = number() != 0;
         else if (s == "--diag") a.diagnostics = v;
@@ -63,6 +71,9 @@ bool parse(int argc, char **argv, Arguments &a) {
         else if (s == "--pause") a.pauses.push_back(number());
         else if (s == "--stall") a.stall = number(), a.stall_ms = std::strchr(v, ':') ? std::atoi(std::strchr(v, ':') + 1) : 80;
         else if (s == "--menu-capture") a.menu_capture = v;
+        else if (s == "--pad-script") a.pad_script = v;
+        else if (s == "--menu-page") a.menu_page = std::atoi(v);
+        else if (s == "--save-state") o.save_state_frame = number(), o.save_state_path = std::strchr(v, ':') ? std::strchr(v, ':') + 1 : "";
         else if (s == "--rtc") o.rtc = std::strtoll(v, nullptr, 10);
         else if (s == "--press-file") {
             std::ifstream in(v);
@@ -201,9 +212,10 @@ void start_again(int argc, char **argv) {
     std::vector<std::string> quoted{'"' + std::string(argv[0]) + '"'};
     for (int i = 1; i < argc; ++i) {
         const std::string s = argv[i];
-        if (s == "--iso") ++i;  // the one in the configuration now
+        if (s == "--iso" || s == "--pad-script") ++i;  // the disc in the configuration now
         else if (s != "--setup") quoted.push_back('"' + s + '"');
     }
+    forget_renderer_options();
     std::vector<const char *> next;
     for (const std::string &q : quoted) next.push_back(q.c_str());
     next.push_back(nullptr);
@@ -213,24 +225,78 @@ void start_again(int argc, char **argv) {
 #endif
 }
 
+// What a player does with a controller alone. setup: in the first menu, opens the list of files, the first folder
+// and the first disc image in it, and plays; quit: opens the menu, goes back, opens it again and leaves; restart: changes the profile and restarts.
+void pad_script(const std::string &what) {
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    d.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    d.name = "Virtual pad";
+    if (what == "setup") SDL_Delay(2000);
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
+    SDL_Joystick *pad = SDL_OpenJoystick(id);
+    SDL_Delay(500);
+    const auto press = [pad](std::initializer_list<int> buttons) {
+        for (const int b : buttons) SDL_SetJoystickVirtualButton(pad, b, true);
+        SDL_Delay(80);
+        for (const int b : buttons) SDL_SetJoystickVirtualButton(pad, b, false);
+        SDL_Delay(900);
+    };
+    constexpr int kUp = SDL_GAMEPAD_BUTTON_DPAD_UP, kDown = SDL_GAMEPAD_BUTTON_DPAD_DOWN, kRight = SDL_GAMEPAD_BUTTON_DPAD_RIGHT, kA = SDL_GAMEPAD_BUTTON_SOUTH;
+    const auto menu = [&press] { press({SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK}); };
+    if (what == "setup") {
+        for (const int b : {kDown, kA, kDown, kA, kDown, kA}) press({b});
+        SDL_Delay(2000);  // the disc is being looked at
+        for (const int b : {kUp, kA}) press({b});
+        SDL_CloseJoystick(pad);
+        SDL_DetachVirtualJoystick(id);
+    } else if (what == "restart") {
+        menu();
+        for (const int b : {kDown, kDown, kDown, kRight, kUp, kUp, kA}) press({b});
+    } else {
+        menu();
+        press({SDL_GAMEPAD_BUTTON_EAST});
+        menu();
+        press({kUp});  // from the first line to the last
+        press({kA});
+    }
+}
+
 class Session {
 public:
-    Session(const Arguments &a, Settings &s, const fs::path &user, Input &input, MenuContext menu) : a_(a), s_(s), input_(input), menu_(std::move(menu)), game_(a, s, user, input) {}
+    Session(const Arguments &a, Settings &s, const fs::path &user, Input &input, MenuContext menu) : a_(a), s_(s), user_(user), input_(input), menu_(std::move(menu)), game_(a, s, user, input), running_(s) {}
+    ~Session() {
+        if (script_.joinable()) script_.join();
+    }
     int run(bool &restart);
 
 private:
     void open_menu();
+    void watch();
+    void hold();
+    std::string header();
     void event(const SDL_Event &e);
     void title();
     void tests();
     const Arguments &a_;
     Settings &s_;
+    const fs::path user_;
     Input &input_;
     MenuContext menu_;
     Game game_;
     bool restart_ = false;
     std::uint64_t tested_ = 0;
     VirtualPads pads_;
+    const Settings running_;  // as the game was started
+    Monitor monitor_;
+    Journal journal_;
+    Second last_{};
+    int unsettled_ = 1;       // summaries with a start or a pause inside
+    Uint64 both_at_ = 0;      // Select and Start held together since
+    SDL_JoystickID both_ = 0;
+    std::thread script_;
     std::size_t paused_ = 0;
     Uint64 title_at_ = 0;
 };
@@ -238,17 +304,24 @@ private:
 void Session::open_menu() {
     game_.set_paused(true);
     const Settings before = s_;
+    monitor_.hide();
+    journal_.note("menú abierto");
+    unsettled_ = 2;
+    both_at_ = 0;
     SDL_ShowCursor();
+    menu_.running = &running_;
+    menu_.over = game_.window();
     const MenuResult r = run_menu(s_, menu_);
     input_.release_keys();
     input_.apply(s_);
     game_.set_volume(s_.volume);
     game_.set_aspect(s_.aspect);
-    if (s_.window != before.window) game_.set_window_mode(s_.window);
+    if (s_.window != before.window || (s_.window != "window" && s_.output != before.output)) game_.set_window_mode(s_.window);
     else if (s_.window != "window") SDL_HideCursor();
-    if (s_.window == "window" && (s_.window_width != before.window_width || s_.window_height != before.window_height)) SDL_SetWindowSize(game_.window(), s_.window_width, s_.window_height);
+    if (int w = s_.window_width, h = s_.window_height; s_.window == "window" && s_.output != before.output && output_size(s_, w, h)) SDL_SetWindowSize(game_.window(), w, h);
     SDL_RaiseWindow(game_.window());
     restart_ = r == MenuResult::restart;
+    game_.set_monitor(s_.monitor != "off");
     if (r == MenuResult::play) game_.set_paused(false);
     else game_.request_quit();
 }
@@ -272,7 +345,13 @@ void Session::event(const SDL_Event &e) {
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        if (e.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) return open_menu();  // a handheld has no F1
+        // A handheld has no F1, and its guide button may belong to the system: both sticks pressed, which the game does
+        // not use, or Select and Start held for a second.
+        if (e.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) return open_menu();
+        if (SDL_Gamepad *pad = SDL_GetGamepadFromID(e.gbutton.which)) {
+            if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_STICK) && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK)) return open_menu();
+            if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK) && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START) && !both_at_) both_at_ = SDL_GetTicks(), both_ = e.gbutton.which;
+        }
         break;
     default: break;
     }
@@ -297,6 +376,7 @@ void Session::tests() {
     if (a_.input_test)
         for (; tested_ < frame; ++tested_) test_keys(s_, input_, tested_ + 1);
     if (a_.pad_test) pads_.step(frame);
+    if (!a_.pad_script.empty() && a_.pad_script != "setup" && !script_.joinable() && frame > 500) script_ = std::thread(pad_script, a_.pad_script);
     if (a_.window_test)
         for (; tested_ < frame; ++tested_) test_window(game_.window(), tested_ + 1);
     if (paused_ < a_.pauses.size() && frame >= a_.pauses[paused_]) {
@@ -307,12 +387,58 @@ void Session::tests() {
     }
 }
 
+void Session::hold() {
+    if (!both_at_) return;
+    SDL_Gamepad *pad = SDL_GetGamepadFromID(both_);
+    if (!pad || !SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK) || !SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START)) both_at_ = 0;
+    else if (SDL_GetTicks() - both_at_ > 1000) open_menu();
+}
+
+std::string Session::header() {
+    const std::time_t t = std::time(nullptr);
+    char when[32];
+    std::strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", std::localtime(&t));
+    const SDL_DisplayMode *m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(game_.window()));
+    std::string cpu = "desconocida";
+#ifdef _WIN32
+    char name[128] = "";
+    DWORD size = sizeof name;
+    if (RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS) cpu = name;
+    cpu.erase(cpu.find_last_not_of(' ') + 1);
+    SYSTEM_POWER_STATUS power{};
+    GetSystemPowerStatus(&power);
+#endif
+    char b[640];
+    std::snprintf(b, sizeof b, "%s\nCPU: %s, %d hilos\nGPU: %s\npantalla: %dx%d a %.2f Hz\najustes: vídeo %s, interna %dx, salida %s, pantalla %s, escalado %s, nitidez %s, FXAA %d, presentación %s, ISA %s, hilos %s\nen uso: %s", when, cpu.c_str(),
+                  SDL_GetNumLogicalCPUCores(), game_.gpu().c_str(), m ? m->w : 0, m ? m->h : 0, m ? static_cast<double>(m->refresh_rate) : 0.0, s_.video.c_str(), s_.scale, s_.output.c_str(), s_.window.c_str(), s_.upscale.c_str(),
+                  s_.sharpness.c_str(), s_.fxaa, s_.present.c_str(), s_.isa.c_str(), s_.threads.c_str(), game_.describe_setup().c_str());
+    std::string text = b;
+#ifdef _WIN32
+    text += power.ACLineStatus == 0 ? "\nalimentación: batería" : power.ACLineStatus == 1 ? "\nalimentación: corriente" : "";
+#endif
+    return text;
+}
+
+// Once a second: the monitor, and the journal that is always kept.
+void Session::watch() {
+    Second s;
+    if (!game_.telemetry().take_second(s)) return;
+    if (!last_.vblanks) journal_.open(user_ / "registros", header());
+    last_ = s;
+    const SoundStats sound = game_.sound();
+    journal_.second(s, sound, game_.target_hz(), unsettled_ == 0);
+    if (unsettled_) --unsettled_;
+    if (s_.monitor == "off" || SDL_GetWindowFlags(game_.window()) & SDL_WINDOW_MINIMIZED) monitor_.hide();
+    else monitor_.show(game_.window(), s_.monitor, s, sound, game_.describe_setup(), game_.target_hz());
+}
+
 int Session::run(bool &restart) {
     std::string error;
     if (!game_.prepare(error)) {
         complain("No se pudo iniciar el juego: " + error);
         return 1;
     }
+    game_.set_monitor(s_.monitor != "off");
     game_.start();
     while (!game_.finished()) {
         SDL_Event e;
@@ -321,9 +447,13 @@ int Session::run(bool &restart) {
             while (!game_.finished() && SDL_PollEvent(&e));
         }
         input_.drive_rumble();
+        hold();
+        watch();
         tests();
         title();
     }
+    monitor_.hide();
+    journal_.close();
     const int code = game_.join();
     if (game_.failed()) complain("No se pudo iniciar el vídeo: " + game_.error());
     else if (ps2::halt_reason().find("TK5DATA4.BIN") != std::string::npos)
@@ -333,17 +463,43 @@ int Session::run(bool &restart) {
     return code;
 }
 
+// Started from the desktop there is nowhere to write messages: they go to a file, the last run's kept beside it.
+void keep_messages(const fs::path &folder) {
+#ifdef _WIN32
+    const HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
+    if (h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) return;
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    fs::rename(folder / "sistema.log", folder / "sistema_anterior.log", ec);
+    if (std::freopen((folder / "sistema.log").string().c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
+#else
+    (void)folder;
+#endif
+}
+
+#ifdef _WIN32
+LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
+    const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)), at = reinterpret_cast<std::uintptr_t>(e->ExceptionRecord->ExceptionAddress);
+    std::fprintf(stderr, "[play] crash 0x%08lX at 0x%llX (program + 0x%llX), frame %llu\n", e->ExceptionRecord->ExceptionCode, static_cast<unsigned long long>(at), static_cast<unsigned long long>(at - base),
+                 static_cast<unsigned long long>(ps2::frame_count()));
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
+
 int play(const Arguments &a, const fs::path &base, bool &restart) {
     const fs::path user = a.user.empty() ? base / "user" : a.user;
     std::error_code ec;
     fs::create_directories(user, ec);
+    keep_messages(user / "registros");
     MenuContext menu;
     menu.settings_file = user / "tekken5.ini";
     menu.capture = a.menu_capture;
+    menu.page = a.menu_page;
     Settings s;
     const LoadReport report = load(menu.settings_file, s);
     for (const std::string &p : report.problems) std::fprintf(stderr, "[play] %s: ignored %s\n", menu.settings_file.string().c_str(), p.c_str());
     if (!report.problems.empty()) menu.notice = "Se ignoraron " + std::to_string(report.problems.size()) + " líneas no válidas de la configuración.";
+    const std::string known = s.iso;
     if (!a.iso.empty()) s.iso = a.iso;
     if (s.iso.empty()) s.iso = find_disc(base);
     Input input;
@@ -353,9 +509,13 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
     menu.forward = [&input](const SDL_Event &e) { input.event(e); };
     const bool ready = !s.iso.empty() && check_disc(s.iso).ok;
     if (a.setup || !ready || !a.menu_capture.empty()) {
-        if (run_menu(s, menu) != MenuResult::play) return input.close(), 0;
+        std::thread script;
+        if (a.pad_script == "setup") script = std::thread(pad_script, a.pad_script);
+        const MenuResult r = run_menu(s, menu);
+        if (script.joinable()) script.join();
+        if (r != MenuResult::play) return input.close(), 0;
         input.apply(s);
-    } else if (!report.existed) save(menu.settings_file, s);
+    } else if (!report.existed || s.iso != known) save(menu.settings_file, s);
     menu.in_game = true;
     menu.notice.clear();
     const int code = Session(a, s, user, input, menu).run(restart);
@@ -373,6 +533,10 @@ int main(int argc, char **argv) {
         std::fputs("[play] PS2_INTERP is set: refused, this executable never interprets EE code\n", stderr);
         return 2;
     }
+#ifdef _WIN32
+    SetUnhandledExceptionFilter(crashed);
+#endif
+    SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");  // the menu and the monitor are windows over the game
     SDL_SetAppMetadata(kTitle, "0.1.0-dev", "org.tekken5nativerecomp");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
         complain(std::string("SDL: ") + SDL_GetError());

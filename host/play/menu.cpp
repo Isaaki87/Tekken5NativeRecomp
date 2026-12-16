@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <cstdio>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -52,9 +54,18 @@ public:
     MenuResult run();
 
 private:
-    enum class Page { main, player1, player2 };
+    enum class Page { main, image, sound, system, files, player1, player2 };
     void build();
     void build_main();
+    void build_image();
+    void build_sound();
+    void build_system();
+    void build_files();
+    void open(Page page, int at);
+    void add_page(const char *label, const char *help, Page page);
+    void add_back();
+    void hold(int by);
+    bool binding_page() const { return page_ == Page::player1 || page_ == Page::player2; }
     void build_player(int p);
     void draw();
     void text(float x, float y, const std::string &t, SDL_Color c);
@@ -66,7 +77,7 @@ private:
     Item toggle(const char *label, bool &field, const char *help);
     Item range(const char *label, int &field, int low, int high, int step, const char *unit, const char *help);
     void finish(MenuResult r);
-    bool needs_restart() const;
+    bool restart_needed() const;
 
     Settings &s_;
     const MenuContext &c_;
@@ -85,6 +96,10 @@ private:
     Uint64 bind_until_ = 0;
     std::string status_;
     Sint16 stick_ = 0;
+    std::filesystem::path folder_;
+    int from_ = 0;           // the line of the main page this one was opened from
+    int held_ = 0;           // up or down kept pressed on a controller
+    Uint64 held_at_ = 0;
 };
 
 Item Menu::pick(const char *label, std::string &field, std::vector<Option> options, const char *help) {
@@ -112,56 +127,158 @@ Item Menu::range(const char *label, int &field, int low, int high, int step, con
 
 void Menu::build() {
     items_.clear();
-    if (page_ == Page::main) build_main();
-    else build_player(page_ == Page::player1 ? 0 : 1);
+    switch (page_) {
+    case Page::main: build_main(); break;
+    case Page::image: build_image(); break;
+    case Page::sound: build_sound(); break;
+    case Page::system: build_system(); break;
+    case Page::files: build_files(); break;
+    case Page::player1: build_player(0); break;
+    case Page::player2: build_player(1); break;
+    }
     at_ = std::clamp(at_, 0, static_cast<int>(items_.size()) - 1);
 }
 
-void Menu::build_main() {
-    items_.push_back({c_.in_game ? "VOLVER AL JUEGO" : "JUGAR", "Guarda la configuración y continúa.", nullptr, nullptr, [this] {
-        const std::lock_guard lock(shared_.m);
-        if (working_) status_ = "Comprobando el disco...";
-        else if (!shared_.disc.ok) status_ = "Antes hay que elegir un disco compatible.";
-        else finish(c_.in_game && needs_restart() ? MenuResult::restart : MenuResult::play);
+void Menu::open(Page page, int at) {
+    page_ = page;
+    at_ = at, top_ = 0;
+    status_.clear();
+    build();
+}
+
+void Menu::add_page(const char *label, const char *help, Page page) {
+    const int from = static_cast<int>(items_.size());
+    items_.push_back({label, help, [] { return std::string("..."); }, nullptr, [this, page, from] {
+        from_ = from;
+        open(page, 0);
     }});
-    items_.push_back({"Disco (ISO)", "Intro: elegir la imagen de tu propio disco, Tekken 5 PAL. Nunca se modifica.", [this] {
+}
+
+void Menu::add_back() {
+    items_.push_back({"Volver", "", nullptr, nullptr, [this] { open(Page::main, from_); }});
+}
+
+void Menu::build_main() {
+    items_.push_back({c_.in_game ? "VOLVER AL JUEGO" : "JUGAR", c_.in_game ? "Guarda la configuración y sigue la partida." : "Guarda la configuración y empieza.", nullptr, nullptr, [this] {
+        const std::lock_guard lock(shared_.m);
+        if (c_.in_game) finish(MenuResult::play);
+        else if (working_) status_ = "Comprobando el disco...";
+        else if (!shared_.disc.ok) status_ = "Antes hay que elegir un disco compatible.";
+        else finish(MenuResult::play);
+    }});
+    if (c_.in_game) items_.push_back({"REINICIAR EL JUEGO", "Aplica los cambios pendientes. Se pierde la partida en curso; lo guardado en la tarjeta no.", [this] {
+        return std::string(restart_needed() ? "hay cambios pendientes" : "");
+    }, nullptr, [this] {
+        const std::lock_guard lock(shared_.m);
+        if (working_ || !shared_.disc.ok) status_ = "El disco elegido no es válido.";
+        else finish(MenuResult::restart);
+    }});
+    const int files_from = static_cast<int>(items_.size());
+    items_.push_back({"Disco (ISO)", "Elegir la imagen de tu propio disco, Tekken 5 PAL. Nunca se modifica.", [this] {
         const std::string name = std::filesystem::path(s_.iso).filename().string();
         return name.empty() ? std::string("(elegir)") : name.size() > 44 ? name.substr(0, 41) + "..." : name;
-    }, nullptr, [this] {
+    }, nullptr, [this, files_from] {
+        from_ = files_from;
+        std::error_code ec;
+        folder_ = s_.iso.empty() ? std::filesystem::absolute(c_.settings_file, ec).parent_path().parent_path() : std::filesystem::absolute(s_.iso, ec).parent_path();
+        if (!std::filesystem::is_directory(folder_, ec)) folder_ = std::filesystem::current_path(ec);
+        open(Page::files, 0);
+    }});
+    const auto turn = [this](int by) {
+        const int n = static_cast<int>(kProfiles.size()), now = profile_of(s_);
+        apply_profile(s_, kProfiles[static_cast<std::size_t>(now < 0 ? (by > 0 ? 0 : n - 1) : (now + by + n) % n)]);
+    };
+    items_.push_back({"Perfil gráfico", "Ahorro: x1 a 720p. Equilibrado: x2 a 1080p. Calidad: x3 a 1080p con nitidez. Puntos de partida.", [this] {
+        const int p = profile_of(s_);
+        return std::string(p < 0 ? "Personalizado" : kProfiles[static_cast<std::size_t>(p)].text);
+    }, turn, [turn] { turn(1); }});
+    items_.push_back(pick("Modo de vídeo", s_.video, {{"pal50", "PAL 50 Hz (original)"}, {"pal60", "PAL 60 Hz"}, {"525p", "Progresivo 525p, 60 Hz"}}, "Los tres son del propio Tekken 5. No existe progresivo a 50 Hz. Necesita reiniciar el juego."));
+    add_page("Imagen y pantalla", "Pantalla completa, resoluciones, escalado, nitidez y formato.", Page::image);
+    add_page("Sonido y mando", "Volumen, vibración y zona muerta.", Page::sound);
+    for (int p = 0; p < 2; ++p) {
+        add_page(p ? "Controles del jugador 2" : "Controles del jugador 1", "Ver y cambiar los botones.", p ? Page::player2 : Page::player1);
+        items_.back().value = [this, p] { return c_.player ? c_.player(p) : std::string(); };
+    }
+    add_page("Sistema y diagnóstico", "Monitor de rendimiento, instrucciones, idioma, arranque y tarjeta.", Page::system);
+    items_.push_back({c_.in_game ? "SALIR DEL JUEGO" : "SALIR", c_.in_game ? "Cierra Tekken 5. Espera a que termine de guardarse la tarjeta." : "", nullptr, nullptr, [this] {
+        if (c_.in_game && !save(c_.settings_file, s_)) std::fprintf(stderr, "[play] settings not saved\n");
+        finish(MenuResult::quit);
+    }});
+}
+
+void Menu::build_image() {
+    items_.push_back(pick("Pantalla", s_.window, {{"fullscreen", "Completa"}, {"borderless", "Completa sin cambiar de modo"}, {"window", "Ventana"}}, "Completa usa la resolución de salida. La segunda deja el escritorio como está. F11 cambia en el juego."));
+    items_.push_back(pick("Resolución de salida", s_.output, {{"720", "1280 x 720"}, {"900", "1600 x 900"}, {"1080", "1920 x 1080"}, {"native", "La de la pantalla"}}, "La de la pantalla o la ventana. Si la pantalla no tiene ese modo, se usa el suyo."));
+    items_.push_back(range("Resolución interna", s_.scale, 1, 8, 1, "x", "Veces la de PS2 (640x448). Independiente de la salida. Necesita reiniciar el juego."));
+    items_.push_back(pick("Escalado a la pantalla", s_.upscale, {{"fsr", "FSR 1"}, {"lanczos", "Lanczos"}, {"bilinear", "Bilineal"}}, "FSR 1 al ampliar y Lanczos al reducir, como en Tekken 4. Necesita reiniciar el juego."));
+    items_.push_back(pick("Nitidez", s_.sharpness, {{"off", "No"}, {"soft", "Suave"}, {"medium", "Media"}, {"strong", "Fuerte"}}, "Realce RCAS de FSR. No actúa con el escalado bilineal. Necesita reiniciar el juego."));
+    items_.push_back(toggle("Suavizado de bordes", s_.fxaa, "FXAA. Suaviza también un poco los textos. Necesita reiniciar el juego."));
+    items_.push_back(pick("Formato de imagen", s_.aspect, {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"fill", "Llenar la pantalla"}}, "Para 16:9, elige también PANORÁMICO en OPCIONES, AJUSTES DE PANTALLA, de Tekken 5."));
+    items_.push_back(pick("Presentación", s_.present, {{"mailbox", "Sin cortes, sin esperas"}, {"fifo", "Con sincronía vertical"}, {"immediate", "Inmediata (con cortes)"}}, "Recomendada: sin cortes, sin esperas. Necesita reiniciar el juego."));
+    add_back();
+}
+
+void Menu::build_sound() {
+    items_.push_back(range("Volumen", s_.volume, 0, 100, 5, " %", ""));
+    items_.push_back(range("Colchón de audio", s_.audio_ms, 20, 200, 5, " ms", "Menos: menor retardo. Más: más margen ante tirones. Necesita reiniciar el juego."));
+    items_.push_back(toggle("Vibración", s_.rumble, "Actívala también en el juego: OPCIONES, CONFIGURACIÓN DEL MANDO."));
+    items_.push_back(range("Zona muerta del stick", s_.deadzone, 0, 50, 1, " %", ""));
+    add_back();
+}
+
+void Menu::build_system() {
+    items_.push_back(pick("Monitor de rendimiento", s_.monitor, {{"off", "No"}, {"fps", "Solo FPS"}, {"full", "Completo"}}, "Se ve sobre el juego. Para medir sin influir, déjalo apagado: el registro se guarda igual."));
+    items_.push_back(toggle("Modo diagnóstico", s_.diagnostics, "Guarda medidas de cada fotograma en user/diag al salir. Necesita reiniciar el juego."));
+    items_.push_back(pick("Instrucciones (ISA)", s_.isa, {{"auto", "Automática"}, {"sse2", "SSE2"}, {"sse41", "SSE4.1"}, {"avx2", "AVX2"}}, "Automática elige la mejor de este procesador. Necesita reiniciar el juego."));
+    items_.push_back(pick("Idioma de la consola", s_.language, {{"es", "Español"}, {"en", "Inglés"}, {"fr", "Francés"}, {"de", "Alemán"}, {"it", "Italiano"}}, "Necesita reiniciar el juego."));
+    items_.push_back(toggle("Arranque rápido", s_.fast_boot, "Pasa StarBlade pulsando START por ti en cuanto el juego lo permite. No: arranque original."));
+    items_.push_back(toggle("Tarjeta de memoria", s_.memory_card, "Tarjeta de 8 MB en la ranura 1, en la carpeta user. Necesita reiniciar el juego."));
+    items_.push_back({"Verificar el disco entero", "Compara toda la imagen con el volcado de referencia. Tarda unos segundos.", nullptr, nullptr, [this] { whole_disc(); }});
+    add_back();
+}
+
+// Folders and disc images, for a machine with a controller and no mouse.
+void Menu::build_files() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const auto enter = [this](const fs::path &to) {
+        return [this, to] {
+            folder_ = to;
+            open(Page::files, 0);
+        };
+    };
+    if (folder_.empty()) {
+        for (char d = 'A'; d <= 'Z'; ++d) {
+            const fs::path drive = std::string(1, d) + ":\\";
+            if (fs::is_directory(drive, ec)) items_.push_back({"[" + drive.string() + "]", "Unidad", nullptr, nullptr, enter(drive)});
+        }
+    } else {
+        const bool top = !folder_.has_relative_path();
+        items_.push_back({"[..]", "Subir una carpeta", nullptr, nullptr, enter(top ? fs::path() : folder_.parent_path())});
+        std::vector<fs::path> folders, discs;
+        for (fs::directory_iterator it(folder_, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code one;
+            const fs::path &p = it->path();
+            std::string ext = p.extension().string();
+            std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (it->is_directory(one)) folders.push_back(p);
+            else if (ext == ".iso" || ext == ".bin" || ext == ".img") discs.push_back(p);
+        }
+        std::sort(discs.begin(), discs.end());
+        std::sort(folders.begin(), folders.end());
+        for (const fs::path &p : discs) items_.push_back({p.filename().string().substr(0, 76), "Usar esta imagen de disco", nullptr, nullptr, [this, p] {
+            s_.iso = p.string();
+            check_disc_again();
+            open(Page::main, from_);
+        }});
+        for (const fs::path &p : folders) items_.push_back({("[" + p.filename().string() + "]").substr(0, 76), "Abrir la carpeta", nullptr, nullptr, enter(p)});
+    }
+    items_.push_back({"Usar la ventana de Windows", "Para ratón o pantalla táctil.", nullptr, nullptr, [this] {
         static const SDL_DialogFileFilter filters[] = {{"Imagen de disco", "iso;bin;img"}, {"Todos", "*"}};
         SDL_ShowOpenFileDialog(on_file, &shared_, window_, filters, 2, s_.iso.empty() ? nullptr : s_.iso.c_str(), false);
+        open(Page::main, from_);
     }});
-    items_.push_back({"Verificar el disco entero", "Compara toda la imagen con el volcado de referencia. Tarda unos segundos.", nullptr, nullptr, [this] { whole_disc(); }});
-    items_.push_back(pick("Pantalla", s_.window, {{"window", "Ventana"}, {"borderless", "Sin bordes (escritorio)"}, {"fullscreen", "Completa exclusiva"}},
-                          "Completa exclusiva busca un modo del monitor múltiplo de 50 Hz. F11 cambia en el juego."));
-    items_.push_back({"Tamaño de la ventana", "Solo para el modo ventana.", [this] { return std::to_string(s_.window_width) + " x " + std::to_string(s_.window_height); }, [this](int by) {
-        static constexpr int kSizes[][2] = {{640, 480}, {800, 600}, {960, 720}, {1280, 720}, {1280, 960}, {1440, 1080}, {1600, 900}, {1600, 1200}, {1920, 1080}, {2560, 1440}, {2880, 2160}, {3840, 2160}};
-        int i = 0;
-        const int n = static_cast<int>(std::size(kSizes));
-        while (i < n - 1 && kSizes[i][0] * kSizes[i][1] < s_.window_width * s_.window_height) ++i;
-        i = std::clamp(i + by, 0, n - 1);
-        s_.window_width = kSizes[i][0], s_.window_height = kSizes[i][1];
-    }, nullptr});
-    items_.push_back(range("Resolución interna", s_.scale, 1, 8, 1, "x", "Veces la de PS2 (640x448). No depende de la ventana. Se aplica al reiniciar el juego."));
-    items_.push_back(pick("Formato de imagen", s_.aspect, {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"fill", "Llenar la ventana"}}, "Para 16:9 elige también ANCHO DE PANTALLA: PANORÁMICO en OPCIONES, AJUSTES DE PANTALLA, de Tekken 5."));
-    items_.push_back(pick("Filtro de salida", s_.filter, {{"bilinear", "Bilineal"}, {"sharp", "Nítido"}, {"nearest", "Píxeles"}}, "Se aplica al reiniciar el juego."));
-    items_.push_back(pick("Presentación", s_.present, {{"mailbox", "Sin cortes, sin esperas"}, {"fifo", "Con sincronía vertical"}, {"immediate", "Inmediata (con cortes)"}}, "Recomendada: sin cortes, sin esperas. Se aplica al reiniciar el juego."));
-    items_.push_back(pick("Instrucciones (ISA)", s_.isa, {{"auto", "Automática"}, {"sse2", "SSE2"}, {"sse41", "SSE4.1"}, {"avx2", "AVX2"}}, "Automática elige la mejor de este procesador. Se aplica al reiniciar el juego."));
-    items_.push_back(pick("Idioma de la consola", s_.language, {{"es", "Español"}, {"en", "Inglés"}, {"fr", "Francés"}, {"de", "Alemán"}, {"it", "Italiano"}}, "El juego lo lee al arrancar."));
-    items_.push_back(toggle("Arranque rápido", s_.fast_boot, "Pasa StarBlade pulsando START por ti en cuanto el juego lo permite. No: arranque original."));
-    items_.push_back(toggle("Tarjeta de memoria", s_.memory_card, "Tarjeta de 8 MB en la ranura 1, en la carpeta user. Se aplica al reiniciar el juego."));
-    items_.push_back(range("Volumen", s_.volume, 0, 100, 5, " %", ""));
-    items_.push_back(range("Colchón de audio", s_.audio_ms, 20, 200, 5, " ms", "Menos: menor retardo. Más: más margen ante tirones. Se aplica al reiniciar el juego."));
-    items_.push_back(toggle("Vibración", s_.rumble, ""));
-    items_.push_back(range("Zona muerta del stick", s_.deadzone, 0, 50, 1, " %", ""));
-    for (int p = 0; p < 2; ++p)
-        items_.push_back({p ? "Controles del jugador 2" : "Controles del jugador 1", "Intro: ver y cambiar los botones.", [this, p] { return c_.player ? c_.player(p) : std::string(); }, nullptr, [this, p] {
-            page_ = p ? Page::player2 : Page::player1;
-            at_ = top_ = 0;
-            build();
-        }});
-    items_.push_back(toggle("Modo diagnóstico", s_.diagnostics, "Guarda medidas de cada fotograma en user/diag. Se aplica al reiniciar el juego."));
-    items_.push_back({c_.in_game ? "SALIR DEL JUEGO" : "SALIR", "", nullptr, nullptr, [this] { finish(MenuResult::quit); }});
+    add_back();
 }
 
 void Menu::build_player(int p) {
@@ -178,18 +295,10 @@ void Menu::build_player(int p) {
         }});
     }
     items_.push_back({"Restablecer", "Vuelve a los controles de fábrica de este jugador.", nullptr, nullptr, [this, p] { s_.reset_bindings(p); }});
-    items_.push_back({"Volver", "", nullptr, nullptr, [this, p] {
-        page_ = Page::main;
-        top_ = 0;
-        build();
-        for (std::size_t i = 0; i < items_.size(); ++i)
-            if (items_[i].label == (p ? "Controles del jugador 2" : "Controles del jugador 1")) at_ = static_cast<int>(i);
-    }});
+    add_back();
 }
 
-bool Menu::needs_restart() const {
-    return s_.iso != before_.iso || s_.scale != before_.scale || s_.filter != before_.filter || s_.present != before_.present || s_.isa != before_.isa || s_.memory_card != before_.memory_card;
-}
+bool Menu::restart_needed() const { return needs_restart(c_.running ? *c_.running : before_, s_); }
 
 void Menu::finish(MenuResult r) {
     if (r != MenuResult::quit && !save(c_.settings_file, s_)) {
@@ -230,17 +339,19 @@ void Menu::text(float x, float y, const std::string &t, SDL_Color c) {
 
 void Menu::draw() {
     constexpr SDL_Color kGold{240, 190, 70, 255}, kWhite{235, 235, 235, 255}, kGrey{150, 150, 160, 255}, kRed{235, 90, 70, 255}, kGreen{120, 210, 120, 255};
+    static constexpr const char *kTitles[] = {"TEKKEN 5 NATIVE RECOMP", "IMAGEN Y PANTALLA", "SONIDO Y MANDO", "SISTEMA Y DIAGNÓSTICO", "ELEGIR EL DISCO", "CONTROLES DEL JUGADOR 1", "CONTROLES DEL JUGADOR 2"};
     SDL_SetRenderDrawColor(renderer_, 16, 16, 24, 255);
     SDL_RenderClear(renderer_);
-    text(16, 12, page_ == Page::main ? "TEKKEN 5 NATIVE RECOMP" : page_ == Page::player1 ? "CONTROLES DEL JUGADOR 1" : "CONTROLES DEL JUGADOR 2", kGold);
+    text(16, 12, kTitles[static_cast<std::size_t>(page_)], kGold);
     DiscCheck disc;
     {
         const std::lock_guard lock(shared_.m);
         disc = shared_.disc;
     }
-    if (page_ == Page::main) text(16, 26, working_ ? "Comprobando el disco..." : disc.message.substr(0, 78), working_ ? kGrey : disc.ok ? kGreen : kRed);
+    if (page_ == Page::files) text(16, 26, folder_.empty() ? std::string("Unidades") : folder_.string().substr(0, 78), kGrey);
+    else if (!binding_page()) text(16, 26, working_ ? "Comprobando el disco..." : disc.message.substr(0, 78), working_ ? kGrey : disc.ok ? kGreen : kRed);
     else text(184, 26, "Teclado           Mando", kGrey);
-    const int rows = (kHeight - 44 - 40) / kRow;
+    const int rows = (kHeight - 44 - 48) / kRow;
     if (at_ < top_) top_ = at_;
     if (at_ >= top_ + rows) top_ = at_ - rows + 1;
     for (int i = top_; i < static_cast<int>(items_.size()) && i < top_ + rows; ++i) {
@@ -252,13 +363,16 @@ void Menu::draw() {
             SDL_RenderFillRect(renderer_, &bar);
         }
         text(16, y, item.label, kWhite);
-        if (bind_ == i && page_ != Page::main) text(184, y, "pulsa una tecla o un botón...", kGold);
-        else if (item.value) text(page_ == Page::main ? 232.f : 184.f, y, (item.change && i == at_ ? "< " : "") + item.value() + (item.change && i == at_ ? " >" : ""), i == at_ ? kGold : kGrey);
+        if (bind_ == i && binding_page()) text(184, y, "pulsa una tecla o un botón...", kGold);
+        else if (item.value) text(binding_page() ? 184.f : 232.f, y, (item.change && i == at_ ? "< " : "") + item.value() + (item.change && i == at_ ? " >" : ""), i == at_ ? kGold : kGrey);
     }
-    text(16, kHeight - 30, items_[static_cast<std::size_t>(at_)].help.substr(0, 78), kGrey);
+    const std::string &help = items_[static_cast<std::size_t>(at_)].help;
+    const std::size_t cut = help.size() > 76 ? help.rfind(' ', 76) : std::string::npos;  // two lines at most
+    text(16, kHeight - 43, help.substr(0, cut), kGrey);
+    if (cut != std::string::npos) text(16, kHeight - 31, help.substr(cut + 1), kGrey);
     std::string note = !status_.empty() ? status_ : c_.notice;
-    if (note.empty() && c_.in_game && needs_restart()) note = "Hay cambios que necesitan reiniciar el juego.";
-    text(16, kHeight - 16, note.substr(0, 78), kGold);
+    if (note.empty() && c_.in_game && restart_needed()) note = "Cambios pendientes: se aplican con REINICIAR EL JUEGO o la próxima vez.";
+    text(16, kHeight - 16, note.empty() ? "Mando: cruceta, A aceptar, B volver, LB/RB saltar" : note.substr(0, 78), note.empty() ? kGrey : kGold);
     SDL_RenderPresent(renderer_);
 }
 
@@ -268,10 +382,15 @@ void Menu::move(int by) {
     status_.clear();
 }
 
+void Menu::hold(int by) {
+    held_ = by;
+    held_at_ = SDL_GetTicks() + 400;
+}
+
 void Menu::handle(const SDL_Event &e) {
     if (c_.forward && e.type != SDL_EVENT_KEY_DOWN && e.type != SDL_EVENT_KEY_UP) c_.forward(e);
     if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window_))) {
-        if (c_.in_game && e.type != SDL_EVENT_QUIT) finish(needs_restart() ? MenuResult::restart : MenuResult::play);
+        if (c_.in_game && e.type != SDL_EVENT_QUIT) finish(MenuResult::play);
         else finish(MenuResult::quit);
         return;
     }
@@ -303,7 +422,7 @@ void Menu::handle(const SDL_Event &e) {
     };
     const auto back = [this] {
         if (page_ != Page::main) items_.back().activate();
-        else if (c_.in_game) finish(needs_restart() ? MenuResult::restart : MenuResult::play);
+        else if (c_.in_game) finish(MenuResult::play);
     };
     if (e.type == SDL_EVENT_KEY_DOWN) {
         switch (e.key.scancode) {
@@ -315,7 +434,7 @@ void Menu::handle(const SDL_Event &e) {
             if (!e.key.repeat) act();
             break;
         case SDL_SCANCODE_DELETE:
-            if (page_ != Page::main && at_ < kButtons) {
+            if (binding_page() && at_ < kButtons) {
                 Bindings &b = s_.player[page_ == Page::player2 ? 1u : 0u];
                 b.key[static_cast<std::size_t>(at_)].clear();
                 b.pad[static_cast<std::size_t>(at_)].clear();
@@ -328,8 +447,10 @@ void Menu::handle(const SDL_Event &e) {
         }
     } else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         switch (e.gbutton.button) {
-        case SDL_GAMEPAD_BUTTON_DPAD_UP: move(-1); break;
-        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(1); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: move(-1), hold(-1); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(1), hold(1); break;
+        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: at_ = std::max(at_ - 10, 0); break;
+        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: at_ = std::min(at_ + 10, static_cast<int>(items_.size()) - 1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_LEFT: change(-1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: change(1); break;
         case SDL_GAMEPAD_BUTTON_SOUTH: act(); break;
@@ -340,9 +461,12 @@ void Menu::handle(const SDL_Event &e) {
             break;
         default: break;
         }
+    } else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_UP || e.type == SDL_EVENT_GAMEPAD_REMOVED) {
+        hold(0);
     } else if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
         const Sint16 was = stick_;
         stick_ = e.gaxis.value > 20000 ? 1 : e.gaxis.value < -20000 ? -1 : 0;
+        if (stick_ != was) hold(stick_);
         if (stick_ && stick_ != was) move(stick_);
     } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL) {
         if (e.type == SDL_EVENT_MOUSE_WHEEL) {
@@ -362,14 +486,20 @@ void Menu::handle(const SDL_Event &e) {
 MenuResult Menu::run() {
     int scale = 2;
     if (const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) scale = std::clamp(std::min(mode->w * 3 / 4 / kWidth, mode->h * 3 / 4 / kHeight), 1, 6);
-    if (!SDL_CreateWindowAndRenderer("Tekken 5 Native Recomp - configuración", kWidth * scale, kHeight * scale,
-                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (c_.in_game ? SDL_WINDOW_ALWAYS_ON_TOP : 0), &window_, &renderer_)) {
+    // Over a game that fills the screen, or before one that will: the whole screen, without taking its mode away.
+    const bool full = s_.window != "window" && c_.capture.empty();
+    SDL_Rect area{0, 0, kWidth * scale, kHeight * scale};
+    if (full) SDL_GetDisplayBounds(c_.over ? SDL_GetDisplayForWindow(c_.over) : SDL_GetPrimaryDisplay(), &area);
+    if (!SDL_CreateWindowAndRenderer("Tekken 5 Native Recomp - configuración", area.w, area.h,
+                                     SDL_WINDOW_HIGH_PIXEL_DENSITY | (full ? SDL_WINDOW_BORDERLESS : SDL_WINDOW_RESIZABLE) | (c_.in_game ? SDL_WINDOW_ALWAYS_ON_TOP : 0), &window_, &renderer_)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Tekken 5 Native Recomp", SDL_GetError(), nullptr);
         return c_.in_game ? MenuResult::play : MenuResult::quit;
     }
+    if (full) SDL_SetWindowPosition(window_, area.x, area.y);
     SDL_SetRenderLogicalPresentation(renderer_, kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_SetRenderVSync(renderer_, 1);
     SDL_RaiseWindow(window_);
+    if (c_.page > 0 && c_.page <= static_cast<int>(Page::player2)) page_ = static_cast<Page>(c_.page), folder_ = std::filesystem::absolute(c_.settings_file).parent_path();
     build();
     check_disc_again();
     if (!c_.capture.empty()) {
@@ -387,6 +517,7 @@ MenuResult Menu::run() {
         if (SDL_WaitEventTimeout(&e, 50)) do handle(e);
             while (!done_ && SDL_PollEvent(&e));
         if (bind_ >= 0 && SDL_GetTicks() > bind_until_) bind_ = -1;
+        if (held_ && bind_ < 0 && SDL_GetTicks() > held_at_) move(held_), held_at_ = SDL_GetTicks() + 70;
         {
             std::unique_lock lock(shared_.m);
             if (shared_.has_chosen && !working_) {

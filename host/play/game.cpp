@@ -62,6 +62,8 @@ std::uint16_t guest_u16(std::uint32_t address) {
 
 }
 
+std::vector<const char *> options_set;
+
 void set_env(const char *name, const char *value) {
 #ifdef _WIN32
     _putenv_s(name, value);
@@ -116,15 +118,27 @@ bool Game::prepare(std::string &error) {
         error = "cannot load " + boot_.string();
         return false;
     }
-    ps2::boot(entry, {boot_.string()});
+    video_.choose(s_.video);
+    std::vector<std::string> arguments = video_.arguments();
+    arguments.insert(arguments.begin(), boot_.string());
+    ps2::boot(entry, arguments);
 
-    // IronGS takes its options from the environment; what is already there wins, for diagnosis.
+    // IronGS takes its options from the environment; what is already there wins, for diagnosis. Its documented
+    // COREGS_HW_PRESENT_FILTER, _CAS_SHARPNESS and _SHADEBOOST are read and never used by the renderer that draws.
     const std::string scale = std::to_string(s_.scale);
     set_renderer_switches();
-    for (const auto &[name, value] : {std::pair{"COREGS_PRESENT_MODE", s_.present.c_str()}, std::pair{"COREGS_HW_SCALE", scale.c_str()}, std::pair{"COREGS_HW_PRESENT_FILTER", s_.filter.c_str()}})
-        if (!std::getenv(name)) set_env(name, value);
+    const auto option = [](const char *name, const char *value) {
+        if (!std::getenv(name)) set_env(name, value), options_set.push_back(name);
+    };
+    option("COREGS_PRESENT_MODE", s_.present.c_str());
+    option("COREGS_HW_SCALE", scale.c_str());
+    if (s_.upscale != "fsr") option("COREGS_CORE2_PRESENT_FILTER", s_.upscale.c_str());  // unset: FSR 1 EASU, or Lanczos-2 when the picture shrinks
+    if (s_.sharpness != "off") option("COREGS_CORE2_FSR_SHARPNESS", s_.sharpness == "soft" ? "1.5" : s_.sharpness == "medium" ? "0.8" : "0.2");  // stops: less is sharper
+    if (s_.fxaa) option("COREGS_HW_POSTFX", "fxaa");
 
-    window_ = SDL_CreateWindow("Tekken 5 Native Recomp", s_.window_width, s_.window_height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    int width = s_.window_width, height = s_.window_height;
+    output_size(s_, width, height);
+    window_ = SDL_CreateWindow("Tekken 5 Native Recomp", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window_) {
         error = SDL_GetError();
         return false;
@@ -160,7 +174,30 @@ void Game::start() {
     gs_ = std::thread([this] { gs_thread(); });
 }
 
-// PAL is 50 Hz: a monitor mode of 50, 100, 150 or 200 Hz shows every picture for the same time.
+void forget_renderer_options() {
+    for (const char *name : options_set)
+#ifdef _WIN32
+        _putenv_s(name, "");
+#else
+        unsetenv(name);
+#endif
+    options_set.clear();
+}
+
+std::string Game::describe_setup() const {
+    int w = 0, h = 0;
+    SDL_GetWindowSizeInPixels(window_, &w, &h);
+    const int lines = s_.video == "pal50" ? 512 : 448;
+    return describe(isa_) + "\n" + std::to_string(s_.scale) + "x " + std::to_string(640 * s_.scale) + "x" + std::to_string(lines * s_.scale) + " a " + std::to_string(w) + "x" + std::to_string(h) + " " + s_.video;
+}
+
+std::string Game::gpu() {
+    const std::lock_guard lock(m_);
+    return device_;
+}
+
+// A monitor mode that is a multiple of the game's rate shows every picture for the same time: 50, 100, 150 or 200 Hz
+// for 50 Hz, 60 or 120 for 60 Hz. The desktop's own mode is kept when it already is one of the right size.
 void Game::set_window_mode(const std::string &mode) {
     if (mode == "window") {
         SDL_SetWindowFullscreen(window_, false);
@@ -169,17 +206,26 @@ void Game::set_window_mode(const std::string &mode) {
     }
     const SDL_DisplayID display = SDL_GetDisplayForWindow(window_);
     const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(display), *best = nullptr;
-    const auto steady = [](const SDL_DisplayMode *x) {
-        const float times = x->refresh_rate / 50.0f;
+    const auto steady = [rate = s_.video == "pal50" ? 50.0f : 60.0f](const SDL_DisplayMode *x) {
+        const float times = x->refresh_rate / rate;
         return times > 0.99f && SDL_fabsf(times - SDL_roundf(times)) < 0.004f;
     };
     int count = 0;
     SDL_DisplayMode **modes = mode == "fullscreen" ? SDL_GetFullscreenDisplayModes(display, &count) : nullptr;
-    for (int i = 0; modes && desktop && i < count; ++i) {
-        const SDL_DisplayMode *m = modes[i];
-        if (m->w != desktop->w || m->h != desktop->h || m->pixel_density != desktop->pixel_density) continue;
-        if (!best || (steady(m) && !steady(best)) || (steady(m) == steady(best) && m->refresh_rate > best->refresh_rate)) best = m;
+    const auto look = [&](int w, int h) {
+        for (int i = 0; modes && i < count; ++i) {
+            const SDL_DisplayMode *m = modes[i];
+            if (m->w != w || m->h != h) continue;
+            if (!best || (steady(m) && !steady(best)) || (steady(m) == steady(best) && m->refresh_rate > best->refresh_rate)) best = m;
+        }
+    };
+    int w = 0, h = 0;
+    if (desktop && output_size(s_, w, h)) {
+        look(w, h);
+        if (!best && modes) std::fprintf(stderr, "[play] this screen has no %dx%d mode: its own size is used\n", w, h);
     }
+    if (!best && desktop) look(desktop->w, desktop->h);
+    if (best && best->w == desktop->w && best->h == desktop->h && (steady(desktop) || !steady(best))) best = nullptr;  // nothing to gain from a change
     SDL_SetWindowFullscreenMode(window_, best);  // null: the desktop as it is, without borders
     SDL_SetWindowFullscreen(window_, true);
     SDL_HideCursor();
@@ -236,7 +282,10 @@ void Game::gs_thread() {
     SDL_GetWindowSizeInPixels(window_, &w, &h);
     if (!native_) return fail("IronGS: no native window");
     if (!renderer.attach_window(native_, static_cast<std::uint32_t>(w), static_cast<std::uint32_t>(h), error)) return fail("IronGS: " + error);
-    device_ = renderer.device_report().device_name;
+    {
+        const std::lock_guard lock(m_);
+        device_ = renderer.device_report().device_name;
+    }
     std::fprintf(stderr, "[play] IronGS on %s, scale %u, %s, window %dx%d\n", device_.c_str(), options.scale, std::getenv("COREGS_PRESENT_MODE"), w, h);
     {
         IronGsObserver observer(renderer);
@@ -346,6 +395,8 @@ bool Game::wait_while_paused() {
 void Game::vblank() {
     const std::uint64_t frame = ps2::frame_count();
     const auto arrived = Clock::now();
+    video_.step(frame);
+    hz_ = ps2::g_options.pal ? 50 : 60;
     bool fresh = false;  // the count of time starts again here
     if (!booted_) fresh = boot_step(frame);
     else give_input();
@@ -388,8 +439,8 @@ void Game::measure(std::uint64_t frame, Clock::time_point arrived, Clock::time_p
     f.release_ms = FloatMs(released - released_).count();
     f.work_ms = FloatMs(arrived - released_).count();
     f.late_ms = late;
-    if (measure_) {
-        f.mhz = core_mhz();
+    if (measure_ || watched_ || frame % 50 == 0) f.mhz = core_mhz();
+    {
         f.audio_ms = static_cast<float>(sound_.stats().queue_ms);
         for (int i = 0; i < 3; ++i) {
             const double now = Runner::cpu_ms(i);
@@ -397,6 +448,7 @@ void Game::measure(std::uint64_t frame, Clock::time_point arrived, Clock::time_p
             f.cpu[static_cast<std::size_t>(i)] = static_cast<float>(last > 0 ? now - last : 0);
             last = now;
         }
+        if (!measure_) return telemetry_.frame(f);
         const double iop = ps2::subsystem_ms(ps2::Subsystem::iop), spu2 = ps2::subsystem_ms(ps2::Subsystem::spu2);
         f.iop_ms = static_cast<float>(iop_ms_ > 0 ? iop - iop_ms_ : 0), f.spu2_ms = static_cast<float>(spu2_ms_ > 0 ? spu2 - spu2_ms_ : 0);
         iop_ms_ = iop, spu2_ms_ = spu2;

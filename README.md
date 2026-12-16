@@ -31,17 +31,20 @@ python tools/inventory.py private/image <iso>
 
 | Tecla o botón | Efecto |
 |---|---|
-| F1, o el botón guía del mando | Menú de configuración, con el juego en pausa |
+| F1; en el mando, L3 + R3, Select + Start durante un segundo o el botón guía | Menú de configuración, con el juego en pausa |
 | F11 o Alt+Intro | Ventana / pantalla completa |
 | F12 | Captura en `user/capturas` |
 
-Configuración (`tekken5.ini`), tarjeta de memoria, capturas y medidas van en la carpeta `user`, junto al ejecutable, o en la de `--user-dir`.
+Todo el menú se maneja con el mando, también elegir la ISO y salir. Configuración (`tekken5.ini`), tarjeta de memoria, capturas, registros y medidas van en la carpeta `user`, junto al ejecutable, o en la de `--user-dir`.
 
-- **60 Hz y 16:9 son opciones del propio Tekken 5**: OPCIONES, AJUSTES DE PANTALLA. El juego no guarda la de 60 Hz en la tarjeta. Para 16:9, elegir también ese formato en F1.
+- **Modo de vídeo**: PAL 50 Hz, PAL 60 Hz o progresivo 525p a 60 Hz. Los tres son del propio Tekken 5 y aquí se recuerdan. No tiene progresivo a 50 Hz.
+- **16:9**: elegir ese formato en el menú y PANORÁMICO en OPCIONES, AJUSTES DE PANTALLA, del juego.
+- **Imagen**: pantalla completa a 720p, 900p, 1080p o la del escritorio; resolución interna de x1 a x8, aparte; escalado FSR 1, Lanczos o bilineal; nitidez RCAS; FXAA. Los perfiles Ahorro, Equilibrado y Calidad son puntos de partida, no prestaciones.
+- **Monitor y registro**: el monitor en pantalla es opcional. `user/registros` guarda siempre los segundos con VBlanks tardíos, imagen parada o cortes de sonido.
 - **Arranque rápido**: pulsa START por el usuario en cuanto StarBlade lo admite. `--fast-boot 0` o el menú recuperan el arranque original.
 - **Diagnóstico**: `--diag <carpeta>` escribe `summary.json`, `frames.csv`, `presents.csv` y `seconds.csv`.
 
-`tekken5 --help` da las demás opciones, que son de prueba.
+`tools/private_kit.py` monta una carpeta portable para uso propio. No se puede distribuir: el programa está compilado a partir del código del juego.
 
 ## Ejecutar el juego recompilado
 
@@ -64,6 +67,7 @@ python tools/reference_run.py compare private/ref1 private/ref2
 | `--threads 1\|ee-gs\|ee-vu\|ee-vu-gs` | Reparto en hilos. El resultado es idéntico |
 | `--isa auto\|sse2\|sse41\|avx2\|ee=<isa>,vu1=<isa>` | Variante del código traducido. Pedir una que la CPU no puede ejecutar es un error |
 | `--mark <fotograma>` | Mide desde ahí hasta el final |
+| `--video pal50\|pal60\|525p` | Modo de vídeo del juego |
 | `--pace 50` | Ritmo PAL |
 | `--final-state 1` | Huella del estado final |
 | `--osd-language <n>` | Idioma de la consola. Es una entrada del juego: cambia los ciclos |

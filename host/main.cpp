@@ -11,6 +11,7 @@
 #endif
 #include "isa.hpp"
 #include "threads.hpp"
+#include "video_mode.hpp"
 
 #include "ps2/system.hpp"
 
@@ -26,7 +27,7 @@ namespace {
 
 int usage() {
     std::fputs("usage: t5run <boot.elf> --disc <iso> --frames <n> [--gs software|irongs] [--frames-dir <dir>] [--frame-every <n>]\n"
-               "             [--press <frame>:<button>[:<frames>]]... [--press-file <file>] [--memcard <file>] [--osd-language <n>] [--trace-iop] [--save-state <frame>:<file>] [--load-state <file>] [--rtc <seconds since 1970>]\n"
+               "             [--press <frame>:<button>[:<frames>]]... [--press-file <file>] [--memcard <file>] [--osd-language <n>] [--trace-iop] [--save-state <frame>:<file>] [--load-state <file>] [--rtc <seconds since 1970>] [--video pal50|pal60|525p]\n"
                "             [--audit <dir> --image <composed.elf> [--corrupt-code <frame>] [--perturb <frame>] [--dump-ram <frame>]]\n"
                "             [--threads 1|ee-gs|ee-vu|ee-vu-gs] [--mark <frame>] [--pace <hz>] [--final-state 1] [--time-vu 1] [--isa auto|sse2|sse41|avx2|ee=<isa>,vu1=<isa>]\n", stderr);
     return 2;
@@ -45,6 +46,7 @@ int main(int argc, char **argv) {
     t5::RunOptions run_options;
     bool final_state = false;
     std::string load;
+    t5::VideoMode video;
     std::string isa_request = "auto";
     [[maybe_unused]] std::string profile;
     [[maybe_unused]] std::uint64_t profile_from = 0;
@@ -78,6 +80,9 @@ int main(int argc, char **argv) {
         else if (a == "--pace") run_options.pace_hz = std::strtod(v, nullptr);
         else if (a == "--save-state") o.save_state_frame = std::strtoull(v, nullptr, 10), o.save_state_path = std::string(v).substr(std::string(v).find(':') + 1);  // <frame>:<file>
         else if (a == "--load-state") load = v;
+        else if (a == "--video") {
+            if (!video.choose(v)) return usage();
+        }
         else if (a == "--dump-ram") audit_options.dump_ram_frame = number();
 #ifdef T5_PROFILE
         else if (a == "--profile") profile = v;
@@ -148,7 +153,9 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "[t5] cannot load %s\n", argv[1]);
         return 1;
     }
-    ps2::boot(entry, {argv[1]});
+    std::vector<std::string> guest_args = video.arguments();
+    guest_args.insert(guest_args.begin(), argv[1]);
+    ps2::boot(entry, guest_args);
     if (!load.empty() && !ps2::load_state(load)) return 1;
     t5::Audit audit;
     t5::Runner runner(run_options);
@@ -161,6 +168,7 @@ int main(int argc, char **argv) {
         }
     }
     o.on_vblank = [&] {
+        video.step(ps2::frame_count());
         if (auditing) audit.vblank();
 #ifdef T5_PROFILE
         if (!profile.empty() && ps2::frame_count() == std::max<std::uint64_t>(profile_from, 1)) t5::profile::start();

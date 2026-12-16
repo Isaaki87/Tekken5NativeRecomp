@@ -14,6 +14,7 @@
 
 #include "../isa.hpp"
 #include "../threads.hpp"
+#include "../video_mode.hpp"
 
 #include "coregs/coregs.h"
 
@@ -36,11 +37,13 @@ struct Arguments {
     std::filesystem::path user;
     std::string iso;
     bool setup = false, no_pace = false, plain_scheduling = false, final_state = false, mute = false, input_test = false, pad_test = false, window_test = false;
+    std::string pad_script;  // tests: what a virtual controller does
     int fast_boot = -1;                // -1: as configured
     std::uint64_t quit_at = 0;         // as closing the window at that frame
     std::uint64_t mark = 0;            // measure from this frame on
     std::filesystem::path diagnostics;  // folder; also turns the measurements on
     std::filesystem::path menu_capture;
+    int menu_page = 0;
     std::vector<std::uint64_t> shots, pauses, menus;
     std::uint64_t stall = 0;  // test: the GS thread stops at this frame
     int stall_ms = 0;
@@ -58,6 +61,9 @@ private:
     std::uint16_t last_ = 0xFFFF;
     bool seen_ = false, done_ = false;
 };
+
+// The next process must not inherit what this one told the renderer: its configuration may be another.
+void forget_renderer_options();
 
 class Game {
 public:
@@ -78,7 +84,12 @@ public:
     void screenshot_next() { shot_ = true; }
     void set_volume(int percent) { sound_.set_volume(percent); }
     void set_window_mode(const std::string &mode);
-    const Telemetry &telemetry() const { return telemetry_; }
+    Telemetry &telemetry() { return telemetry_; }
+    SoundStats sound() const { return sound_.stats(); }
+    void set_monitor(bool on) { watched_ = on; }  // the core's clock is only measured for somebody
+    double target_hz() const { return hz_; }
+    std::string describe_setup() const;           // two short lines: what is running
+    std::string gpu();
     std::string card_error() const { return card_.last_error(); }
 
 private:
@@ -106,6 +117,9 @@ private:
     IsaChoice isa_;
     std::string device_;
     bool measure_ = false;
+    std::atomic<bool> watched_{false};
+    std::atomic<double> hz_{50};
+    VideoMode video_;
 
     std::atomic<std::uint64_t> size_{0};  // new window size for the GS thread: width << 32 | height
     std::atomic<std::uint32_t> aspect_{0};

@@ -75,10 +75,38 @@ void Telemetry::frame(const FrameSample &s) {
         window_ms_ = window_max_ = 0, window_n_ = 0;
     }
     if (keep_) frames_.push_back(s);
+
+    const std::lock_guard lock(second_lock_);
+    Second &w = filling_;
+    w.frame = s.frame, ++w.vblanks, w.span_ms += s.release_ms, w.work += s.work_ms;
+    w.interval_max = std::max(w.interval_max, s.release_ms), w.work_max = std::max(w.work_max, s.work_ms);
+    if (s.late_ms > 0) ++w.late;
+    if (s.late_ms > w.late_max) w.late_max = s.late_ms, w.worst_frame = s.frame;
+    for (std::size_t i = 0; i < 3; ++i) w.cpu[i] += s.cpu[i], w.cpu_max[i] = std::max(w.cpu_max[i], s.cpu[i]);
+    if (s.mhz > 0) w.mhz = s.mhz;
+    w.audio_ms = s.audio_ms;
+    if (w.span_ms < 1000) return;
+    const auto n = static_cast<float>(w.vblanks);
+    w.work /= n;
+    for (float &c : w.cpu) c /= n;
+    if (w.presents) w.latency /= static_cast<float>(w.presents);
+    whole_ = w, fresh_ = true;
+    w = {};
+}
+
+bool Telemetry::take_second(Second &s) {
+    const std::lock_guard lock(second_lock_);
+    if (!fresh_) return false;
+    s = whole_, fresh_ = false;
+    return true;
 }
 
 void Telemetry::draw(const DrawSample &s) {
     if (keep_) draws_.push_back(s);
+    const std::lock_guard lock(second_lock_);
+    Second &w = filling_;
+    ++w.presents, w.latency += s.latency_ms;
+    w.latency_max = std::max(w.latency_max, s.latency_ms), w.present_interval_max = std::max(w.present_interval_max, s.interval_ms);
 }
 
 void Telemetry::sample_system() {

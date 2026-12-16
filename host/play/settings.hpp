@@ -22,11 +22,15 @@ struct Bindings {
 
 struct Settings {
     std::string iso;
-    std::string window = "window";       // window, borderless, fullscreen
+    std::string window = "fullscreen";   // window, borderless (the desktop as it is), fullscreen (at `output`)
+    std::string output = "1080";         // 720, 900, 1080 (16:9) or native: size of the screen mode, or of the window
     int window_width = 1280, window_height = 960;
     int scale = 2;                       // internal resolution: times the PS2's
     std::string aspect = "4:3";          // 4:3, 16:9 (for the game's own wide setting), fill
-    std::string filter = "bilinear";     // bilinear, nearest, sharp
+    std::string video = "pal50";         // the game's own modes: pal50, pal60, 525p (host/video_mode.hpp)
+    std::string upscale = "fsr";         // how the picture is fitted to the screen: fsr (Lanczos when it shrinks), lanczos, bilinear
+    std::string sharpness = "off";       // off, soft, medium, strong: FSR's own sharpening, not with bilinear
+    bool fxaa = false;
     // mailbox (no tearing and never waits for the monitor), fifo (vsync: a late compositor holds the game back),
     // immediate (tears). With fewer pictures a second than the monitor's, the first two look the same.
     std::string present = "mailbox";
@@ -40,11 +44,27 @@ struct Settings {
     bool rumble = true;
     int deadzone = 8;                    // percent of the stick's travel
     bool diagnostics = false;
+    std::string monitor = "off";         // off, fps, full
     std::array<Bindings, 2> player;
 
     Settings();
     void reset_bindings(int player);
 };
+
+// Starting points for the picture, not measured promises: a profile is only the values it sets.
+struct Profile {
+    const char *name, *text;
+    int scale;
+    const char *output, *upscale, *sharpness;
+    bool fxaa;
+};
+extern const std::array<Profile, 3> kProfiles;
+void apply_profile(Settings &s, const Profile &p);
+int profile_of(const Settings &s);  // -1: none, the player's own values
+// Output size in pixels; false for native.
+bool output_size(const Settings &s, int &width, int &height);
+// True when `now` needs a new start of the game to take effect over `running`.
+bool needs_restart(const Settings &running, const Settings &now);
 
 struct LoadReport {
     bool existed = false;

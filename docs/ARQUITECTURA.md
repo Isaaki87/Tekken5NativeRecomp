@@ -69,16 +69,32 @@ Tekken 5 sube unas 30 texturas por fotograma encima de un búfer que también se
 
 Tekken 5 muestra medio cuadro distinto en cada VBlank. Lo primero que hace tras un VBlank es copiar su imagen al búfer visible, así que lo que se compone en el VBlank siguiente es **el campo que termina**. `IronGsObserver` lo indica así y escribe `SYNCV`, que en la consola programa la BIOS: sin él, IronGS trata la señal como progresiva y la imagen tiembla una línea.
 
+## Modos de vídeo (`host/video_mode.cpp`)
+
+El cambio de modo lo hace siempre el código del juego; el host solo lo pide.
+
+| Modo | `SetGsCrt` | Cómo se pide |
+|---|---|---|
+| PAL 50 Hz | (1, 3) | Arranque normal |
+| PAL 60 Hz | (1, 2) | Una vez, cuando la pantalla del juego ya existe, se escriben los mismos tres campos que deja su menú AJUSTES DE PANTALLA: el valor de la opción, el modo y la marca de cambio pendiente. El bucle principal lo aplica en el cuadro siguiente |
+| Progresivo 525p, 60 Hz | (0, 0x50) | Argumento de arranque `vga`, que el programa ya admite. El menú PAL no lo ofrece |
+
+La petición de 60 Hz es **la única escritura del host en la memoria del juego**. Antes comprueba el objeto de pantalla (número, 640 × 448, modo PAL, nada pendiente); si no es el esperado, no toca nada y sigue a 50 Hz. Ningún modo progresivo del programa va a 50 Hz. La tarjeta de memoria no guarda ni cambia el modo.
+
+## Opciones de IronGS que actúan
+
+IronGS 0.2.0 lee `COREGS_HW_PRESENT_FILTER`, `COREGS_HW_CAS_SHARPNESS` y `COREGS_HW_SHADEBOOST`, pero el renderizador que dibuja no las usa: la imagen no cambia ni un píxel. Se usan `COREGS_CORE2_PRESENT_FILTER`, `COREGS_CORE2_FSR_SHARPNESS` y `COREGS_HW_POSTFX=fxaa`, comprobadas con imágenes. `COREGS_CORE2_ANISO` deja bloques visibles en el suelo y no se ofrece. Se leen al arrancar, por eso esos cambios piden reiniciar.
+
 ## Host jugable (`host/play/`)
 
 | Hilo | Trabajo |
 |---|---|
-| Principal | Ventana, menú y sucesos de SDL |
+| Principal | Ventana, menú, monitor, registro y sucesos de SDL |
 | EE, VU1, GS | Los de la sección «Hilos». GS es el único que toca IronGS |
 | Audio (SDL) | Pide muestras al dispositivo |
 | Auxiliares | Escritura de la tarjeta, medidas, capturas PNG |
 
-`Game::vblank()` es el único punto donde el host toca el guest: entrada, ritmo y sonido, siempre en el mismo instante del tiempo guest. Por eso `tekken5` y `t5run` dan los mismos ciclos y las mismas huellas con la misma entrada y el mismo idioma.
+`Game::vblank()` es el único punto donde el host toca el guest: entrada, ritmo, modo de vídeo y sonido, siempre en el mismo instante del tiempo guest. Por eso `tekken5` y `t5run` dan los mismos ciclos y las mismas huellas con la misma entrada y el mismo idioma.
 
 **Paradas de la GPU.** El juego pide tan poco que una tarjeta potente baja a su frecuencia mínima. Cuando la carga sube, puede parar 50–220 ms mientras cambia de estado. `Backlog` deja que hasta 12 cuadros esperen al hilo GS, de modo que ni la simulación ni el sonido se detienen. Si la tarjeta va siempre atrasada, el límite vuelve a 2 para no añadir latencia.
 

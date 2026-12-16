@@ -99,6 +99,23 @@ void settings(const fs::path &dir) {
     Settings c;
     const LoadReport bad = load(f, c);
     check(bad.problems.size() == 6 && c.scale == 2 && c.isa == "auto" && c.volume == 50, "bad lines reported, defaults kept, the rest read");
+
+    Settings d, e;
+    check(d.window == "fullscreen" && d.video == "pal50" && d.threads == "ee-vu-gs" && d.isa == "auto" && d.fast_boot && d.memory_card && profile_of(d) == 1, "first start: whole screen, 50 Hz, three threads, the balanced profile");
+    for (std::size_t i = 0; i < kProfiles.size(); ++i) {
+        apply_profile(d, kProfiles[i]);
+        d.video = i ? "525p" : "pal60", d.monitor = "full", d.window = "borderless";
+        check(save(f, d) && load(f, e).problems.empty() && profile_of(e) == static_cast<int>(i) && e.video == d.video && e.monitor == "full" && e.window == "borderless", "a profile and the video mode come back");
+        int w = 0, h = 0;
+        check(output_size(e, w, h) && w * 9 == h * 16 && h == (i ? 1080 : 720), "its output");
+    }
+    e.fxaa = !e.fxaa;
+    check(profile_of(e) < 0 && needs_restart(d, e), "any other value is nobody's profile");
+    e = d, e.monitor = "off", e.volume = 10, e.window = "window", e.output = "900", e.aspect = "16:9";
+    check(!needs_restart(d, e), "what changes while playing");
+    std::ofstream(f, std::ios::binary) << "filter = sharp\nvideo = 576p\noutput = 1440\n";
+    Settings old;
+    check(load(f, old).problems.size() == 2 && old.video == "pal50" && old.output == "1080", "the old filter is passed over, unknown modes are reported");
 }
 
 // The graphics card that stops for a moment, and the one that is always late.
