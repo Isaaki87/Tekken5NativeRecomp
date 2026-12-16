@@ -59,7 +59,7 @@ No hay cuarto hilo: el IOP y el SPU2 cuestan unos 2 ms por fotograma, menos de l
 
 ## Ajustes de IronGS
 
-Son interruptores internos: hay que repetir la comparación de imágenes al cambiar de versión. `set_renderer_switches()` los pone.
+Son interruptores internos: hay que repetir la comparación de imágenes al cambiar de versión. `set_renderer_switches()` los pone. Decisión tomada al cerrar F4: se mantienen, e IronGS no se modifica.
 
 Tekken 5 sube unas 30 texturas por fotograma encima de un búfer que también se dibuja. IronGS combina esas escrituras bit a bit y espera a la GPU muchas veces. `COREGS_CORE2_PATCH_BITS=0` evita esa ruta. La imagen es idéntica en todas las comparaciones hechas.
 

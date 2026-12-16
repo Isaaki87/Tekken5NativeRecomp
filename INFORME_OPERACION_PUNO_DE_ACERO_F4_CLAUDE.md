@@ -155,7 +155,7 @@ Es una correlación fuerte, no una prueba absoluta. **No hace falta el plan Alto
 
 ## 13. Deuda técnica
 
-- **IronGS:** dependencia de dos interruptores sin documentar. La solución de fondo sería corregirlo, y pediría autorización antes.
+- **IronGS:** dependencia de dos interruptores sin documentar. Decisión del responsable: mantenerlos y no modificar IronGS.
 - MAX/MINI y la aritmética de VU1, sin contrastar con una PS2 real.
 - IOP incompleto: `modload #30` y `thbase #45`.
 - El guardián de código no cubre los saltos directos entre unidades. Solo actúa en `t5run`.
@@ -167,7 +167,7 @@ Es una correlación fuerte, no una prueba absoluta. **No hace falta el plan Alto
 1. Una sesión jugada por una persona, con mando físico: tacto, sonido y latencia.
 2. Terminar una historia y comprobar el desbloqueo y el final.
 3. Medir en ROG Ally X y en un SSE4.1 de cuatro núcleos real.
-4. Decidir si se corrige IronGS o se mantienen los interruptores.
+4. IronGS: **decidido, se mantienen los interruptores** y no se modifica. Al cambiar de versión hay que repetir la comparación de imágenes y la escena de la pantalla negra.
 
 ## 15. Archivos
 
