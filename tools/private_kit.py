@@ -62,7 +62,7 @@ def main():
         print(f"{count} pieces of the game looked for, {len(found)} found")
         for f in found[:20]:
             print("  ", f)
-    (kit / "SHA256.txt").write_text("".join(f"{sha256(p)}  {p.relative_to(kit).as_posix()}\n" for p in files if p.parent.name != "user"), encoding="utf-8")
+    (kit / "SHA256.txt").write_text("".join(f"{sha256(p)}  {p.relative_to(kit).as_posix()}\n" for p in files if p.parent.name != "user"), encoding="utf-8", newline="\n")
     print(f"{kit}: {len(files) + 1} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB")
 
 
