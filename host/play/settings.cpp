@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Tekken 5 Native Recomp contributors
+#include "settings.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <fstream>
+#include <initializer_list>
+#include <sstream>
+
+namespace t5::play {
+
+const std::array<const char *, kButtons> kButtonNames = {"select", "l3", "r3", "start", "up", "right", "down", "left", "l2", "r2", "l1", "r1", "triangle", "circle", "cross", "square"};
+
+namespace {
+
+std::string trim(const std::string &s) {
+    const auto from = s.find_first_not_of(" \t\r\n"), to = s.find_last_not_of(" \t\r\n");
+    return from == std::string::npos ? std::string() : s.substr(from, to - from + 1);
+}
+
+bool choice(std::string &out, const std::string &v, std::initializer_list<const char *> allowed) {
+    if (std::find(allowed.begin(), allowed.end(), v) == allowed.end()) return false;
+    out = v;
+    return true;
+}
+
+bool number(int &out, const std::string &v, int low, int high) {
+    int n = 0;
+    const auto [end, ec] = std::from_chars(v.data(), v.data() + v.size(), n);
+    if (ec != std::errc() || end != v.data() + v.size() || n < low || n > high) return false;
+    out = n;
+    return true;
+}
+
+bool flag(bool &out, const std::string &v) {
+    if (v != "0" && v != "1") return false;
+    out = v == "1";
+    return true;
+}
+
+bool set(Settings &s, const std::string &key, const std::string &v) {
+    if (key == "iso") return s.iso = v, true;
+    if (key == "window") return choice(s.window, v, {"window", "borderless", "fullscreen"});
+    if (key == "window_width") return number(s.window_width, v, 320, 16384);
+    if (key == "window_height") return number(s.window_height, v, 240, 16384);
+    if (key == "scale") return number(s.scale, v, 1, 8);
+    if (key == "aspect") return choice(s.aspect, v, {"4:3", "16:9", "fill"});
+    if (key == "filter") return choice(s.filter, v, {"bilinear", "nearest", "sharp"});
+    if (key == "present") return choice(s.present, v, {"fifo", "mailbox", "immediate"});
+    if (key == "isa") return choice(s.isa, v, {"auto", "sse2", "sse41", "avx2"});
+    if (key == "threads") return choice(s.threads, v, {"1", "ee-gs", "ee-vu", "ee-vu-gs"});
+    if (key == "language") return choice(s.language, v, {"en", "fr", "es", "de", "it"});
+    if (key == "fast_boot") return flag(s.fast_boot, v);
+    if (key == "memory_card") return flag(s.memory_card, v);
+    if (key == "volume") return number(s.volume, v, 0, 100);
+    if (key == "audio_ms") return number(s.audio_ms, v, 20, 200);
+    if (key == "rumble") return flag(s.rumble, v);
+    if (key == "deadzone") return number(s.deadzone, v, 0, 50);
+    if (key == "diagnostics") return flag(s.diagnostics, v);
+    // p1.key.cross = J, p2.pad.l2 = lefttrigger
+    if (key.size() > 7 && key[0] == 'p' && (key[1] == '1' || key[1] == '2') && key[2] == '.' && key[6] == '.') {
+        Bindings &b = s.player[static_cast<std::size_t>(key[1] - '1')];
+        const std::string kind = key.substr(3, 3), name = key.substr(7);
+        for (std::size_t i = 0; i < kButtons; ++i)
+            if (name == kButtonNames[i] && (kind == "key" || kind == "pad")) return (kind == "key" ? b.key : b.pad)[i] = v, true;
+    }
+    return false;
+}
+
+}
+
+Settings::Settings() {
+    reset_bindings(0);
+    reset_bindings(1);
+}
+
+void Settings::reset_bindings(int p) {
+    Bindings &b = player[static_cast<std::size_t>(p)];
+    //       select   L3                 R3                  start     up       right      down       left       L2             R2              L1               R1                triangle circle cross  square
+    b.pad = {"back", "leftstick", "rightstick", "start", "dpup", "dpright", "dpdown", "dpleft", "lefttrigger", "righttrigger", "leftshoulder", "rightshoulder", "y", "b", "a", "x"};
+    if (p == 0) b.key = {"Backspace", "", "", "Return", "W", "D", "S", "A", "Q", "E", "U", "O", "I", "L", "K", "J"};
+    else b.key = {"", "", "", "Keypad Enter", "Up", "Right", "Down", "Left", "Keypad 7", "Keypad 9", "Keypad 1", "Keypad 3", "Keypad 8", "Keypad 6", "Keypad 5", "Keypad 4"};
+}
+
+LoadReport load(const std::filesystem::path &file, Settings &s) {
+    LoadReport report;
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return report;
+    report.existed = true;
+    std::string line;
+    for (int n = 1; std::getline(in, line); ++n) {
+        line = trim(line);
+        if (line.empty() || line[0] == '#') continue;
+        const auto eq = line.find('=');
+        if (eq == std::string::npos || !set(s, trim(line.substr(0, eq)), trim(line.substr(eq + 1)))) report.problems.push_back("línea " + std::to_string(n) + ": " + line);
+    }
+    return report;
+}
+
+bool save(const std::filesystem::path &file, const Settings &s) {
+    std::ostringstream o;
+    o << "# Tekken 5 Native Recomp: configuración local. Se edita desde el propio juego (F1).\n"
+      << "iso = " << s.iso << "\nwindow = " << s.window << "\nwindow_width = " << s.window_width << "\nwindow_height = " << s.window_height << "\nscale = " << s.scale
+      << "\naspect = " << s.aspect << "\nfilter = " << s.filter << "\npresent = " << s.present << "\nisa = " << s.isa << "\nthreads = " << s.threads << "\nlanguage = " << s.language
+      << "\nfast_boot = " << s.fast_boot << "\nmemory_card = " << s.memory_card << "\nvolume = " << s.volume << "\naudio_ms = " << s.audio_ms << "\nrumble = " << s.rumble
+      << "\ndeadzone = " << s.deadzone << "\ndiagnostics = " << s.diagnostics << "\n";
+    for (int p = 0; p < 2; ++p)
+        for (std::size_t i = 0; i < kButtons; ++i) {
+            const Bindings &b = s.player[static_cast<std::size_t>(p)];
+            o << 'p' << p + 1 << ".key." << kButtonNames[i] << " = " << b.key[i] << "\np" << p + 1 << ".pad." << kButtonNames[i] << " = " << b.pad[i] << '\n';
+        }
+    std::filesystem::path part = file;
+    part += ".part";
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        out << o.str();
+        out.close();
+        if (!out) return false;
+    }
+    std::error_code ec;
+    std::filesystem::rename(part, file, ec);
+    return !ec;
+}
+
+}

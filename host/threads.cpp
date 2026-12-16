@@ -42,6 +42,10 @@ struct ThreadCpu {
         if (!h || !GetThreadTimes(h, &a, &b, &k, &u)) return 0;
         return ((static_cast<double>(k.dwHighDateTime) + u.dwHighDateTime) * 4294967296.0 + k.dwLowDateTime + u.dwLowDateTime) / 1e4;
     }
+    std::uint64_t cycles() const {
+        ULONG64 c = 0;
+        return h && QueryThreadCycleTime(h, &c) ? c : 0;
+    }
 #else
     clockid_t id{};
     bool ok = false;
@@ -63,20 +67,6 @@ double process_cpu_ms() {
     rusage r{};
     getrusage(RUSAGE_SELF, &r);
     return static_cast<double>(r.ru_utime.tv_sec + r.ru_stime.tv_sec) * 1e3 + static_cast<double>(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e3;
-#endif
-}
-
-void sleep_until(Clock::time_point at) {
-#ifdef _WIN32
-    static const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
-    const auto left = std::chrono::duration_cast<std::chrono::nanoseconds>(at - Clock::now()).count();
-    if (left <= 0) return;
-    LARGE_INTEGER due;
-    due.QuadPart = -(left / 100);
-    if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) WaitForSingleObject(timer, INFINITE);
-    else std::this_thread::sleep_until(at);
-#else
-    std::this_thread::sleep_until(at);
 #endif
 }
 
@@ -111,8 +101,9 @@ void take(Snapshot &s) {
     s.frame = ps2::frame_count();
 }
 
-void enter(int thread) {
+void enter(int thread, const RunOptions &o) {
     g_cpu[thread].attach();
+    if (o.on_thread) o.on_thread(thread);
 #ifdef T5_PROFILE
     profile::name_thread(kNames[thread]);
 #endif
@@ -133,6 +124,37 @@ double mean(const std::vector<float> &v) {
 
 }
 
+void sleep_until(Clock::time_point at) {
+#ifdef _WIN32
+    static const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    const auto left = std::chrono::duration_cast<std::chrono::nanoseconds>(at - Clock::now()).count();
+    if (left <= 0) return;
+    LARGE_INTEGER due;
+    due.QuadPart = -(left / 100);
+    if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) WaitForSingleObject(timer, INFINITE);
+    else std::this_thread::sleep_until(at);
+#else
+    std::this_thread::sleep_until(at);
+#endif
+}
+
+double Runner::cpu_ms(int thread) {
+#if defined(_WIN32) && defined(__x86_64__)
+    // The scheduler's own times move in steps of a clock tick, 15.6 ms: too coarse for one frame. Its cycle count is
+    // the processor's constant-rate counter, whose speed is measured once here against the system's clock.
+    static const double per_ms = [] {
+        const auto from = Clock::now();
+        const std::uint64_t a = __builtin_ia32_rdtsc();
+        while (Clock::now() - from < std::chrono::milliseconds(5)) {}
+        const std::uint64_t b = __builtin_ia32_rdtsc();
+        return static_cast<double>(b - a) / ms(Clock::now() - from);
+    }();
+    return static_cast<double>(g_cpu[thread].cycles()) / per_ms;
+#else
+    return g_cpu[thread].now_ms();
+#endif
+}
+
 bool parse_threads(const std::string &text, Threads &out) {
     if (text == "1") out = Threads::one;
     else if (text == "ee-gs") out = Threads::ee_gs;
@@ -146,7 +168,7 @@ void Runner::run() {
     g_mark = o_.mark;
     if (!o_.mark) take(g_start);
     if (o_.threads == Threads::one) {
-        enter(kEe);
+        enter(kEe, o_);
         ps2::run();
         take(g_end);
         return;
@@ -156,12 +178,12 @@ void Runner::run() {
     if (vu) ps2::start_vu_thread();
     std::thread vu_thread;
     if (o_.threads == Threads::ee_vu_gs)
-        vu_thread = std::thread([] {
-            enter(kVu);
+        vu_thread = std::thread([this] {
+            enter(kVu, o_);
             ps2::run_vu_thread();
         });
-    std::thread ee([vu] {
-        enter(kEe);
+    std::thread ee([this, vu] {
+        enter(kEe, o_);
         ps2::run();
         if (vu) {
             ps2::flush_vu_thread();
@@ -172,10 +194,10 @@ void Runner::run() {
     });
     // The GS stays on the thread that created the renderer.
     if (o_.threads == Threads::ee_vu) {
-        enter(kVu);
+        enter(kVu, o_);
         ps2::run_vu_thread(true);
     } else {
-        enter(kGs);
+        enter(kGs, o_);
         for (;;) {
             const bool last = g_done;  // read before the queue: nothing is posted after it
             while (ps2::render_pending(false, nullptr, nullptr, 1000.0) != ps2::Rendered::idle) {}
@@ -188,13 +210,18 @@ void Runner::run() {
     if (vu_thread.joinable()) vu_thread.join();
 }
 
-void Runner::vblank() {
+void Runner::count_vblank() {
     const std::uint64_t frame = ps2::frame_count();
     if (o_.mark && frame == o_.mark) {
         take(g_start);
         g_next = g_start.at;
     }
     g_stamp[frame % kStamps].store(Clock::now().time_since_epoch().count(), std::memory_order_release);
+}
+
+void Runner::vblank() {
+    const std::uint64_t frame = ps2::frame_count();
+    count_vblank();
     if (o_.threads != Threads::one) ps2::post_present();  // at most two finished frames wait for the GS
     if (o_.pace_hz > 0 && frame >= o_.mark) {
         if (g_next == Clock::time_point{}) g_next = Clock::now();

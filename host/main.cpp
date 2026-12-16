@@ -19,21 +19,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <fstream>
 #include <string>
 
 namespace {
 
-[[maybe_unused]] void set_env(const char *name, const char *value) {
-#ifdef _WIN32
-    _putenv_s(name, value);
-#else
-    setenv(name, value, 1);
-#endif
-}
-
 int usage() {
     std::fputs("usage: t5run <boot.elf> --disc <iso> --frames <n> [--gs software|irongs] [--frames-dir <dir>] [--frame-every <n>]\n"
-               "             [--press <frame>:<button>[:<frames>]]... [--memcard <file>] [--trace-iop] [--rtc <seconds since 1970>]\n"
+               "             [--press <frame>:<button>[:<frames>]]... [--press-file <file>] [--memcard <file>] [--osd-language <n>] [--trace-iop] [--save-state <frame>:<file>] [--load-state <file>] [--rtc <seconds since 1970>]\n"
                "             [--audit <dir> --image <composed.elf> [--corrupt-code <frame>] [--perturb <frame>] [--dump-ram <frame>]]\n"
                "             [--threads 1|ee-gs|ee-vu|ee-vu-gs] [--mark <frame>] [--pace <hz>] [--final-state 1] [--time-vu 1] [--isa auto|sse2|sse41|avx2|ee=<isa>,vu1=<isa>]\n", stderr);
     return 2;
@@ -51,6 +44,7 @@ int main(int argc, char **argv) {
     std::string gs = "software";
     t5::RunOptions run_options;
     bool final_state = false;
+    std::string load;
     std::string isa_request = "auto";
     [[maybe_unused]] std::string profile;
     [[maybe_unused]] std::uint64_t profile_from = 0;
@@ -69,6 +63,7 @@ int main(int argc, char **argv) {
         else if (a == "--frames-dir") o.frames_dir = v;
         else if (a == "--frame-every") o.frame_every = static_cast<std::uint32_t>(number());
         else if (a == "--memcard") o.memcard_path = v;
+        else if (a == "--osd-language") o.osd_language = static_cast<int>(number());  // as the playable host sets it: 1 en, 2 fr, 3 es, 4 de, 5 it
         else if (a == "--rtc") o.rtc = std::strtoll(v, nullptr, 10);
         else if (a == "--audit") audit_options.out = v;
         else if (a == "--image") audit_options.image = v;
@@ -81,6 +76,8 @@ int main(int argc, char **argv) {
             if (!t5::parse_threads(v, run_options.threads)) return usage();
         } else if (a == "--mark") run_options.mark = number();
         else if (a == "--pace") run_options.pace_hz = std::strtod(v, nullptr);
+        else if (a == "--save-state") o.save_state_frame = std::strtoull(v, nullptr, 10), o.save_state_path = std::string(v).substr(std::string(v).find(':') + 1);  // <frame>:<file>
+        else if (a == "--load-state") load = v;
         else if (a == "--dump-ram") audit_options.dump_ram_frame = number();
 #ifdef T5_PROFILE
         else if (a == "--profile") profile = v;
@@ -90,6 +87,15 @@ int main(int argc, char **argv) {
             ps2::Press press;
             if (!ps2::parse_press(v, press)) return usage();
             o.presses.push_back(press);
+        } else if (a == "--press-file") {  // the same, one per line, for input longer than a command line
+            std::ifstream in(v);
+            for (std::string line; std::getline(in, line);) {
+                if (!line.empty() && line.back() == '\r') line.pop_back();
+                if (line.empty() || line[0] == '#') continue;
+                ps2::Press press;
+                if (!ps2::parse_press(line, press)) return usage();
+                o.presses.push_back(press);
+            }
         } else return usage();
     }
     // The base can interpret untranslated EE code when this is set. Here missing code always stops the run.
@@ -104,10 +110,7 @@ int main(int argc, char **argv) {
 #endif
     if (gs == "irongs") {
 #ifdef T5_IRONGS
-        // The renderer merges small texture uploads over a drawn target bit by bit (made for another game's few small
-        // ones). Tekken 5 streams about thirty per frame over its 256x256 target at block 11552: its older path, which
-        // stores the target once, gives the same pixels for a third of the time. The variable still overrides it.
-        if (!std::getenv("COREGS_CORE2_PATCH_BITS")) set_env("COREGS_CORE2_PATCH_BITS", "0");
+        t5::set_renderer_switches();
         renderer = std::make_unique<coregs::Renderer>();
         coregs::Options options;
         std::string error;
@@ -146,6 +149,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     ps2::boot(entry, {argv[1]});
+    if (!load.empty() && !ps2::load_state(load)) return 1;
     t5::Audit audit;
     t5::Runner runner(run_options);
     const bool auditing = !audit_options.out.empty();

@@ -187,6 +187,21 @@
           "file": "patches/ps2-web-recomp/0039-ring-lost-wake-ups.patch",
           "sha256": "5ad6448da4e68f044ceeb83c0a467793a44c93308bc0723c3c8e104721972668",
           "why": "queue: a late notice could leave the consumer asleep until its timeout, or the producer of a full queue for good"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0040-memory-card-kept-whole.patch",
+          "sha256": "29931f72a8b6601253bb3b4d74e2ff5ce5df7fa7e043a1b2b267852ea6006047",
+          "why": "memory card file: one of another size is refused and left alone, writes are atomic and retried, the host may store it itself"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0041-frames-waiting-chosen-by-the-host.patch",
+          "sha256": "6eb11287f5ee6ad0d468c751634678397136069d3f77012e7f47a0019aa929c5",
+          "why": "the host chooses how many finished frames may wait for the render thread; two as before by default"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0042-video-decoder-with-less-work.patch",
+          "sha256": "cc211cd48f651730767da99da2ded5a5e4d61371f9bcefd30295e27190bf88b2",
+          "why": "IPU: bit reads, inverse transform and colour conversion give the same bits with less work; plain reference kept for the test"
         }
       ]
     },
@@ -205,7 +220,8 @@
       "url": "https://github.com/libsdl-org/SDL.git",
       "commit": "4efb4a0d95e8187a77f2574d197e6843e483c5bf",
       "license": "Zlib",
-      "note": "host only; not used in F1"
+      "note": "playable host (tekken5) only",
+      "dest": "external/SDL3"
     },
     {
       "name": "Vulkan-Headers",

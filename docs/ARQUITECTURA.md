@@ -57,13 +57,44 @@ No hay cuarto hilo: el IOP y el SPU2 cuestan unos 2 ms por fotograma, menos de l
 
 `ps2/vu.hpp` tiene dos versiones: `reference()`, en enteros, y `vector()`, que calcula cuatro componentes a la vez en binary64. Solo usa binary64 donde el resultado es exacto con cualquier modo de redondeo, y luego recorta los bits como la PS2. Sin FMA ni *fast-math*.
 
-## Ajuste de IronGS
+## Ajustes de IronGS
 
-Tekken 5 sube unas 30 texturas por fotograma encima de un búfer que también se dibuja. IronGS combina esas escrituras bit a bit y espera a la GPU muchas veces. `COREGS_CORE2_PATCH_BITS=0` evita esa ruta. La imagen es idéntica en todas las comparaciones hechas, pero es un interruptor interno: hay que repetir la comparación al cambiar de versión.
+Son interruptores internos: hay que repetir la comparación de imágenes al cambiar de versión. `set_renderer_switches()` los pone.
 
-## Requisito futuro registrado (sin implementar)
+Tekken 5 sube unas 30 texturas por fotograma encima de un búfer que también se dibuja. IronGS combina esas escrituras bit a bit y espera a la GPU muchas veces. `COREGS_CORE2_PATCH_BITS=0` evita esa ruta. La imagen es idéntica en todas las comparaciones hechas.
 
-Arranque rápido: omitir StarBlade automáticamente mediante una transición válida del propio juego, sin saltos forzados ni parches de memoria.
+`COREGS_CORE2_CLEAR_WHOLE=0` evita un fallo. IronGS convierte el relleno de un búfer entero en un borrado de su imagen. Después de que el sol del escenario urbano dibuje un búfer de 128 × 128 sobre la memoria de texturas, ese camino deja todas las texturas en negro hasta el final de la sesión. El relleno como dibujo es correcto, y no cuesta más de forma medible.
+
+## Campos entrelazados
+
+Tekken 5 muestra medio cuadro distinto en cada VBlank. Lo primero que hace tras un VBlank es copiar su imagen al búfer visible, así que lo que se compone en el VBlank siguiente es **el campo que termina**. `IronGsObserver` lo indica así y escribe `SYNCV`, que en la consola programa la BIOS: sin él, IronGS trata la señal como progresiva y la imagen tiembla una línea.
+
+## Host jugable (`host/play/`)
+
+| Hilo | Trabajo |
+|---|---|
+| Principal | Ventana, menú y sucesos de SDL |
+| EE, VU1, GS | Los de la sección «Hilos». GS es el único que toca IronGS |
+| Audio (SDL) | Pide muestras al dispositivo |
+| Auxiliares | Escritura de la tarjeta, medidas, capturas PNG |
+
+`Game::vblank()` es el único punto donde el host toca el guest: entrada, ritmo y sonido, siempre en el mismo instante del tiempo guest. Por eso `tekken5` y `t5run` dan los mismos ciclos y las mismas huellas con la misma entrada y el mismo idioma.
+
+**Paradas de la GPU.** El juego pide tan poco que una tarjeta potente baja a su frecuencia mínima. Cuando la carga sube, puede parar 50–220 ms mientras cambia de estado. `Backlog` deja que hasta 12 cuadros esperen al hilo GS, de modo que ni la simulación ni el sonido se detienen. Si la tarjeta va siempre atrasada, el límite vuelve a 2 para no añadir latencia.
+
+**Sonido.** Una cola propia entre el SPU2 y el dispositivo. La velocidad de *reproducción* se ajusta como mucho un 0,5 %, según lo llena que esté la cola; la del guest, nunca.
+
+**Arranque rápido.** StarBlade es un bucle que termina por sí mismo al pulsar START cuando ya se ha cargado lo que hay detrás. `FastBoot` mira el estado de ese bucle y pulsa START, como haría un jugador. No se escribe en la memoria del juego ni se salta nada.
+
+**Tarjeta.** Un hilo la escribe en un archivo temporal y la sustituye de una vez, conservando la copia anterior. Al arrancar se recupera la última completa. Un archivo de otro tamaño se rechaza sin tocarlo (parche 0040).
+
+## Alcance de la v0.1.0
+
+Tekken 5 principal. **Devil Within** y **Arcade History** arrancan `TK5DATA4.BIN`, otro ejecutable del disco sin recompilar. Si se eligen, el juego se detiene con un mensaje.
+
+## Investigación futura: Operación Interfaz de Acero (registrada, sin implementar)
+
+Sustitución de texturas de interfaz en alta definición, subtítulos y retratos en HD, fuentes vectoriales, menús remasterizados e interfaz a resolución nativa independiente del GS, con opción original o remasterizada. La técnica debería servir también para Tekken Tag y Tekken 4.
 
 ## Relojes
 
@@ -74,4 +105,4 @@ Arranque rápido: omitir StarBlade automáticamente mediante una transición vá
 | Audio | Una muestra cada 6144 ciclos | No |
 | Presentación | Host; lee el último campo | No: repite u omite campos |
 
-El tiempo del host no aparece en `src/core/timebase.hpp`. El ajuste entre el audio producido y el dispositivo será del host.
+El tiempo del host no aparece en `src/core/timebase.hpp`. El ajuste entre el audio producido y el dispositivo es del host.

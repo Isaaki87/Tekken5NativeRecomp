@@ -1,0 +1,298 @@
+diff --git a/runtime/src/ipu/ipu.cpp b/runtime/src/ipu/ipu.cpp
+index b2cb749..886bd31 100644
+--- a/runtime/src/ipu/ipu.cpp
++++ b/runtime/src/ipu/ipu.cpp
+@@ -1,5 +1,6 @@
+ #include "ipu.hpp"
+ 
++#include "kernels.hpp"
+ #include "tables.hpp"
+ #include "../dmac.hpp"
+ #include "../hw.hpp"
+@@ -78,27 +79,11 @@ DctLookup build(const Dct (&table)[N]) {
+     return l;
+ }
+ 
+-// cos(k pi / 16) from correctly rounded constants: the last bit of std::cos differs between C libraries, and a sum
+-// that falls on a rounding boundary then decodes to another sample.
+-double cosine(int k) {
+-    static constexpr double kQuarter[9] = {1.0, 0.9807852804032304, 0.9238795325112867, 0.8314696123025452, 0.7071067811865476, 0.5555702330196022, 0.3826834323650898, 0.19509032201612828, 0.0};
+-    k &= 31;
+-    if (k > 16) k = 32 - k;
+-    return k <= 8 ? kQuarter[k] : -kQuarter[16 - k];
+-}
+-
+ struct Tables {
+     Lookup mbai = build(kMbAddressIncrement), mb_i = build(kMbTypeI), mb_p = build(kMbTypeP), mb_b = build(kMbTypeB);
+     Lookup motion = build(kMotionCode), dmv = build(kDmVector), dc_luma = build(kDcSizeLuma), dc_chroma = build(kDcSizeChroma);
+     Lookup cbp = build(kCodedBlockPattern);
+     DctLookup dct0 = build(kDctTable0), dct1 = build(kDctTable1);
+-    double cosines[8][8];
+-
+-    Tables() {
+-        for (int x = 0; x < 8; ++x)
+-            for (int u = 0; u < 8; ++u)
+-                cosines[x][u] = u ? 0.5 * cosine((2 * x + 1) * u) : 0.3535533905932738;
+-    }
+ };
+ 
+ const Tables &tables() {
+@@ -140,13 +125,7 @@ bool have(std::size_t bits) {
+ 
+ std::size_t available() { return g_in.size() * 8 > g_bit ? g_in.size() * 8 - g_bit : 0; }
+ 
+-std::uint32_t bits_at(std::size_t bit, unsigned n) {
+-    if (!n) return 0;
+-    std::uint64_t v = 0;
+-    const std::size_t byte = bit >> 3;
+-    for (std::size_t i = 0; i < 8; ++i) v = (v << 8) | (byte + i < g_in.size() ? g_in[byte + i] : 0u);
+-    return static_cast<std::uint32_t>((v << (bit & 7u)) >> (64 - n));
+-}
++std::uint32_t bits_at(std::size_t bit, unsigned n) { return kernels::bits_at(g_in.data(), g_in.size(), bit, n); }
+ 
+ std::uint32_t peek(unsigned n) {
+     if (!have(n)) throw NeedData{};
+@@ -239,24 +218,6 @@ bool read_coefficient(const DctLookup &l, int &run, int &level) {
+     return true;
+ }
+ 
+-void idct(const int *in, std::int16_t *out) {
+-#pragma clang fp contract(off)
+-    const auto &c = tables().cosines;
+-    double rows[8][8];
+-    for (int v = 0; v < 8; ++v)
+-        for (int x = 0; x < 8; ++x) {
+-            double s = 0;
+-            for (int u = 0; u < 8; ++u) s += c[x][u] * in[v * 8 + u];
+-            rows[v][x] = s;
+-        }
+-    for (int y = 0; y < 8; ++y)
+-        for (int x = 0; x < 8; ++x) {
+-            double s = 0;
+-            for (int v = 0; v < 8; ++v) s += c[y][v] * rows[v][x];
+-            out[y * 8 + x] = static_cast<std::int16_t>(std::clamp(static_cast<int>(std::floor(s + 0.5)), -256, 255));
+-        }
+-}
+-
+ void decode_block(std::int16_t *out, int channel, bool intra, std::uint32_t qsc) {
+     int coef[64] = {};
+     int index = 0;
+@@ -305,7 +266,7 @@ void decode_block(std::int16_t *out, int channel, bool intra, std::uint32_t qsc)
+         sum += x;
+     }
+     if (!mpeg1() && !(sum & 1)) f[63] += f[63] & 1 ? -1 : 1;
+-    idct(f, out);
++    kernels::idct(f, out);
+ }
+ 
+ void decode_macroblock(std::int16_t *raw, bool intra, bool field, bool dc_reset, std::uint32_t qsc) {
+@@ -327,27 +288,7 @@ void decode_macroblock(std::int16_t *raw, bool intra, bool field, bool dc_reset,
+ 
+ void convert(const std::uint8_t *raw, bool rgb16) {
+     std::uint8_t pixels[1024];
+-    std::size_t size = 0;
+-    for (int y = 0; y < 16; ++y)
+-        for (int x = 0; x < 16; ++x) {
+-            const int lum = 149 * std::max(0, raw[y * 16 + x] - 16);
+-            const int cb = raw[256 + (y / 2) * 8 + x / 2] - 128, cr = raw[320 + (y / 2) * 8 + x / 2] - 128;
+-            const int r = std::clamp((lum + 204 * cr + 64) >> 7, 0, 255);
+-            const int g = std::clamp((lum - 50 * cb - 104 * cr + 64) >> 7, 0, 255);
+-            const int b = std::clamp((lum + 258 * cb + 64) >> 7, 0, 255);
+-            int a = 0x80;
+-            if (r < g_th0 && g < g_th0 && b < g_th0) a = 0;
+-            else if (r < g_th1 && g < g_th1 && b < g_th1) a = 0x40;
+-            if (rgb16) {
+-                const std::uint16_t p = static_cast<std::uint16_t>((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10) | (a & 0x80 ? 0x8000 : 0));
+-                std::memcpy(pixels + size, &p, 2);
+-                size += 2;
+-            } else {
+-                const std::uint8_t p[4] = {static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b), static_cast<std::uint8_t>(a)};
+-                std::memcpy(pixels + size, p, 4);
+-                size += 4;
+-            }
+-        }
++    const std::size_t size = kernels::convert(raw, rgb16, g_th0, g_th1, pixels);
+     g_out.insert(g_out.end(), pixels, pixels + size);
+ }
+ 
+diff --git a/runtime/src/ipu/kernels.hpp b/runtime/src/ipu/kernels.hpp
+new file mode 100644
+index 0000000..98da339
+--- /dev/null
++++ b/runtime/src/ipu/kernels.hpp
+@@ -0,0 +1,175 @@
++#pragma once
++
++#include <algorithm>
++#include <cmath>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++
++// The arithmetic of the video decoder, without its state. `reference` is the plain definition. The functions outside
++// it give the same bits with less work: zero coefficients, most of them, are skipped, and the loops are laid out so
++// that a compiler can do several samples at once. A test compares the two.
++namespace ps2::ipu::kernels {
++
++// cos(k pi / 16) from correctly rounded constants: the last bit of std::cos differs between C libraries, and a sum
++// that falls on a rounding boundary then decodes to another sample.
++inline double cosine(int k) {
++    constexpr double kQuarter[9] = {1.0, 0.9807852804032304, 0.9238795325112867, 0.8314696123025452, 0.7071067811865476, 0.5555702330196022, 0.3826834323650898, 0.19509032201612828, 0.0};
++    k &= 31;
++    if (k > 16) k = 32 - k;
++    return k <= 8 ? kQuarter[k] : -kQuarter[16 - k];
++}
++
++struct Cosines {
++    double at[8][8];  // [frequency][sample]
++    Cosines() {
++        for (int x = 0; x < 8; ++x)
++            for (int u = 0; u < 8; ++u) at[u][x] = u ? 0.5 * cosine((2 * x + 1) * u) : 0.3535533905932738;
++    }
++};
++
++inline const Cosines &cosines() {
++    static const Cosines c;
++    return c;
++}
++
++namespace reference {
++
++inline std::uint32_t bits_at(const std::uint8_t *in, std::size_t size, std::size_t bit, unsigned n) {
++    if (!n) return 0;
++    std::uint64_t v = 0;
++    const std::size_t byte = bit >> 3;
++    for (std::size_t i = 0; i < 8; ++i) v = (v << 8) | (byte + i < size ? in[byte + i] : 0u);
++    return static_cast<std::uint32_t>((v << (bit & 7u)) >> (64 - n));
++}
++
++inline void idct(const int *in, std::int16_t *out) {
++#pragma clang fp contract(off)
++    const auto &c = cosines().at;
++    double rows[8][8];
++    for (int v = 0; v < 8; ++v)
++        for (int x = 0; x < 8; ++x) {
++            double s = 0;
++            for (int u = 0; u < 8; ++u) s += c[u][x] * in[v * 8 + u];
++            rows[v][x] = s;
++        }
++    for (int y = 0; y < 8; ++y)
++        for (int x = 0; x < 8; ++x) {
++            double s = 0;
++            for (int v = 0; v < 8; ++v) s += c[v][y] * rows[v][x];
++            out[y * 8 + x] = static_cast<std::int16_t>(std::clamp(static_cast<int>(std::floor(s + 0.5)), -256, 255));
++        }
++}
++
++// 16x16 luma, 8x8 Cb, 8x8 Cr to 256 pixels of 4 bytes, or of 2 when rgb16. Returns the bytes written.
++inline std::size_t convert(const std::uint8_t *raw, bool rgb16, int th0, int th1, std::uint8_t *pixels) {
++    std::size_t size = 0;
++    for (int y = 0; y < 16; ++y)
++        for (int x = 0; x < 16; ++x) {
++            const int lum = 149 * std::max(0, raw[y * 16 + x] - 16);
++            const int cb = raw[256 + (y / 2) * 8 + x / 2] - 128, cr = raw[320 + (y / 2) * 8 + x / 2] - 128;
++            const int r = std::clamp((lum + 204 * cr + 64) >> 7, 0, 255);
++            const int g = std::clamp((lum - 50 * cb - 104 * cr + 64) >> 7, 0, 255);
++            const int b = std::clamp((lum + 258 * cb + 64) >> 7, 0, 255);
++            int a = 0x80;
++            if (r < th0 && g < th0 && b < th0) a = 0;
++            else if (r < th1 && g < th1 && b < th1) a = 0x40;
++            if (rgb16) {
++                const std::uint16_t p = static_cast<std::uint16_t>((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10) | (a & 0x80 ? 0x8000 : 0));
++                std::memcpy(pixels + size, &p, 2);
++                size += 2;
++            } else {
++                const std::uint8_t p[4] = {static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b), static_cast<std::uint8_t>(a)};
++                std::memcpy(pixels + size, p, 4);
++                size += 4;
++            }
++        }
++    return size;
++}
++
++}
++
++inline std::uint32_t bits_at(const std::uint8_t *in, std::size_t size, std::size_t bit, unsigned n) {
++    const std::size_t byte = bit >> 3;
++    if (byte + 8 > size) return reference::bits_at(in, size, bit, n);
++    if (!n) return 0;
++    const std::uint8_t *p = in + byte;
++    const std::uint64_t v = std::uint64_t{p[0]} << 56 | std::uint64_t{p[1]} << 48 | std::uint64_t{p[2]} << 40 | std::uint64_t{p[3]} << 32 |
++                            std::uint64_t{p[4]} << 24 | std::uint64_t{p[5]} << 16 | std::uint64_t{p[6]} << 8 | p[7];
++    return static_cast<std::uint32_t>((v << (bit & 7u)) >> (64 - n));
++}
++
++// The same products added in the same order as the reference. Those left out are exact zeros, which change no sum.
++inline void idct(const int *in, std::int16_t *out) {
++#pragma clang fp contract(off)
++    const auto &c = cosines().at;
++    double sums[8][8] = {};
++    for (int v = 0; v < 8; ++v) {
++        double row[8] = {};
++        bool any = false;
++        for (int u = 0; u < 8; ++u) {
++            if (!in[v * 8 + u]) continue;
++            any = true;
++            const double f = in[v * 8 + u];
++            for (int x = 0; x < 8; ++x) row[x] += c[u][x] * f;
++        }
++        if (!any) continue;
++        for (int y = 0; y < 8; ++y)
++            for (int x = 0; x < 8; ++x) sums[y][x] += c[v][y] * row[x];
++    }
++    for (int y = 0; y < 8; ++y)
++        for (int x = 0; x < 8; ++x) {
++            const double s = sums[y][x] + 0.5;
++            int i = static_cast<int>(s);
++            i -= static_cast<double>(i) > s;  // floor
++            out[y * 8 + x] = static_cast<std::int16_t>(i < -256 ? -256 : i > 255 ? 255 : i);
++        }
++}
++
++template <bool Narrow>
++inline void convert_rows(const std::uint8_t *raw, int th0, int th1, std::uint8_t *pixels) {
++    for (int half = 0; half < 8; ++half) {
++        std::int32_t part[3][8], add[3][16];
++        for (int x = 0; x < 8; ++x) {
++            const std::int32_t cb = raw[256 + half * 8 + x] - 128, cr = raw[320 + half * 8 + x] - 128;
++            part[0][x] = 204 * cr + 64, part[1][x] = -50 * cb - 104 * cr + 64, part[2][x] = 258 * cb + 64;
++        }
++        for (int c = 0; c < 3; ++c)
++            for (int x = 0; x < 8; ++x) add[c][x * 2] = add[c][x * 2 + 1] = part[c][x];
++        for (int y = half * 2; y < half * 2 + 2; ++y) {
++            std::int32_t lum[16], v[3][16];
++            for (int x = 0; x < 16; ++x) {
++                const std::int32_t above = raw[y * 16 + x] - 16;
++                lum[x] = 149 * (above < 0 ? 0 : above);
++            }
++            for (int c = 0; c < 3; ++c)
++                for (int x = 0; x < 16; ++x) {
++                    const std::int32_t s = (lum[x] + add[c][x]) >> 7;
++                    const std::int32_t low = s < 0 ? 0 : s;
++                    v[c][x] = low > 255 ? 255 : low;
++                }
++            std::uint32_t out[16];
++            for (int x = 0; x < 16; ++x) {
++                const std::int32_t r = v[0][x], g = v[1][x], b = v[2][x];
++                // All three below a threshold, as masks: 0x80, less 0x40 under the second, or nothing under the first.
++                const std::int32_t under0 = -static_cast<std::int32_t>(r < th0) & -static_cast<std::int32_t>(g < th0) & -static_cast<std::int32_t>(b < th0);
++                const std::int32_t under1 = -static_cast<std::int32_t>(r < th1) & -static_cast<std::int32_t>(g < th1) & -static_cast<std::int32_t>(b < th1);
++                const std::int32_t a = ((under1 & 0x40) | (~under1 & 0x80)) & ~under0;
++                if constexpr (Narrow) out[x] = static_cast<std::uint32_t>(r >> 3 | (g >> 3) << 5 | (b >> 3) << 10 | (a & 0x80) << 8);
++                else out[x] = static_cast<std::uint32_t>(r | g << 8 | b << 16) | static_cast<std::uint32_t>(a) << 24;
++            }
++            if constexpr (Narrow) {
++                std::uint16_t half_words[16];
++                for (int x = 0; x < 16; ++x) half_words[x] = static_cast<std::uint16_t>(out[x]);
++                std::memcpy(pixels + y * 32, half_words, 32);
++            } else std::memcpy(pixels + y * 64, out, 64);
++        }
++    }
++}
++
++inline std::size_t convert(const std::uint8_t *raw, bool rgb16, int th0, int th1, std::uint8_t *pixels) {
++    rgb16 ? convert_rows<true>(raw, th0, th1, pixels) : convert_rows<false>(raw, th0, th1, pixels);
++    return rgb16 ? 512 : 1024;
++}
++
++}

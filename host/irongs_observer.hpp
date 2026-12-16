@@ -9,9 +9,13 @@
 #include "ps2/gs_observer.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace t5 {
+
+// The renderer's own switches this game needs, set in the environment unless they are there already. Before init().
+void set_renderer_switches();
 
 struct IronGsTotals {
     std::uint64_t gif_calls = 0, gif_bytes = 0, privileged = 0, vblanks = 0, downloads = 0, crt_unknown = 0, dumps = 0;
@@ -28,6 +32,8 @@ public:
     bool read_image(std::uint8_t *data, std::uint32_t qwords) override;
     // Every `every` frames, the composed picture to dir/frame_NNNNN.ppm (same names as the software GS).
     void set_dumps(const std::string &dir, std::uint32_t every) { dir_ = dir, every_ = every; }
+    // After each VBlank's drawing, on the thread that draws: the host's chance to show the picture.
+    void set_after_vblank(std::function<void(std::uint64_t frame, coregs::PresentPhase phase)> f) { after_ = std::move(f); }
     const IronGsTotals &totals() const { return t_; }
 
 private:
@@ -36,6 +42,7 @@ private:
     std::uint64_t smode2_ = 0;
     std::string dir_;
     std::uint32_t every_ = 0;
+    std::function<void(std::uint64_t, coregs::PresentPhase)> after_;
     IronGsTotals t_;
 };
 

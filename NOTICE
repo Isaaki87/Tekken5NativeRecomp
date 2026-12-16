@@ -14,11 +14,13 @@ Components (pinned in deps.lock.json; fetched, not vendored)
   recompiler and runtime. runtime/src/ipu/tables.hpp is BSD-2-Clause (Play!). Both notices are in
   licenses/ and must accompany any binary that includes the runtime.
 - patches/ps2-web-recomp/0002 to 0018: from Tekken 4 Native Recomp (Apache-2.0, same owner), rebased.
-  0019 to 0039 are new here (Apache-2.0).
+  0019 to 0042 are new here (Apache-2.0).
 - host/irongs_observer.hpp and .cpp: adapted from Tekken 4 Native Recomp (Apache-2.0, same owner).
+- host/play: the rate control of the sound follows the one of Tekken 4 Native Recomp (Apache-2.0, same owner).
 - IronGS 0.2.0 (@ 4d8f68a8): Apache-2.0 with MIT lineage (its NOTICE), linked unmodified by host/.
 - Vulkan-Headers (Apache-2.0 OR MIT) and glslang 16.7.0 (build tool, not linked): needed to build IronGS.
-- SDL3: pinned for a later phase, not used.
+- SDL3: Zlib licence (licenses/SDL3-Zlib.txt), linked statically and unmodified by tekken5: window, controllers
+  and sound.
 
 No GPL code is part of this project: the VU0 kernels of Tekken Tag Native Recomp are not used. No code
 of the unlicensed Rust project "tekken5-recomp" is used.

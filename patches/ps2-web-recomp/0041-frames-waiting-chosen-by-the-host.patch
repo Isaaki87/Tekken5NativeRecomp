@@ -1,0 +1,61 @@
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index 7b47b97..19acefe 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -153,7 +153,9 @@ void add_subsystem_ns(Subsystem s, std::uint64_t ns);
+ // subsystems stay at zero.
+ bool &time_vu_programs();
+ double subsystem_ms(Subsystem s);
+-void post_present();
++// Marks the end of a frame for the render thread, and waits while more than `most` finished frames are waiting for it.
++// Returns how many were waiting before this one.
++std::uint32_t post_present(std::uint32_t most = 2);
+ enum class Rendered { idle, presented, busy };
+ Rendered render_pending(bool surface, const std::function<void(const std::uint32_t *rgba, std::uint32_t width, std::uint32_t height)> &copy,
+                         const std::function<void()> &before_present, double budget_ms);
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index d49fde8..270e82c 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -1264,11 +1264,13 @@ void flush_and_wait() {
+ 
+ void start_thread() { queue::render().start(32u << 20); }
+ 
+-void post_present() {
++std::uint32_t post_present(std::uint32_t most) {
++    const std::uint32_t waiting = g_posted_presents - g_presented.load();
+     const DisplayRegs regs = display_regs();
+     queue::post(queue::kPresent, 0, 0, &regs, sizeof regs);
+     ++g_posted_presents;
+-    for (std::uint32_t done = g_presented.load(); g_posted_presents - done > 2; done = g_presented.load()) queue::wait(g_presented, done);
++    for (std::uint32_t done = g_presented.load(); g_posted_presents - done > most; done = g_presented.load()) queue::wait(g_presented, done);
++    return waiting;
+ }
+ 
+ Rendered render_pending(const std::function<void(const DisplayRegs &)> &on_present, double budget_ms) {
+diff --git a/runtime/src/gs/gs.hpp b/runtime/src/gs/gs.hpp
+index c40edcf..b1e9c0d 100644
+--- a/runtime/src/gs/gs.hpp
++++ b/runtime/src/gs/gs.hpp
+@@ -87,7 +87,7 @@ bool present();
+ bool present(const DisplayRegs &regs);
+ void start_thread();
+ void flush_and_wait();
+-void post_present();
++std::uint32_t post_present(std::uint32_t most);
+ Rendered render_pending(const std::function<void(const DisplayRegs &)> &on_present, double budget_ms);
+ double gpu_busy_ms();
+ std::uint64_t primitives_drawn();
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 5a66b17..c9fdc19 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -648,7 +648,7 @@ void run_vu_thread(bool render) {
+         g_vu_idle_ms.store(g_vu_idle_ms.load() + std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+     }
+ }
+-void post_present() { gs::post_present(); }
++std::uint32_t post_present(std::uint32_t most) { return gs::post_present(most); }
+ 
+ Rendered render_pending(bool surface, const std::function<void(const std::uint32_t *, std::uint32_t, std::uint32_t)> &copy,
+                         const std::function<void()> &before_present, double budget_ms) {
