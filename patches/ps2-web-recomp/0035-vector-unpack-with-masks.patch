@@ -1,0 +1,180 @@
+diff --git a/runtime/src/vif.cpp b/runtime/src/vif.cpp
+index 81834aa..4a8bca5 100644
+--- a/runtime/src/vif.cpp
++++ b/runtime/src/vif.cpp
+@@ -127,7 +127,175 @@ constexpr FastUnpack kFastUnpack[4][4][2] = {
+     {{fast_pair<16>(1, false), fast_pair<16>(1, true)}, {fast_pair<16>(2, false), fast_pair<16>(2, true)}, {fast_pair<16>(3, false), fast_pair<16>(3, true)}, {fast_pair<16>(4, false), fast_pair<16>(4, true)}},
+ };
+ 
++// UNPACK with a mask, a mode or filling writes, a quadword at a time: what each of the four mask rows does to each lane
++// is worked out once per command, not per element. unpack_reference() below is the same thing written plainly.
++typedef std::uint32_t v4u __attribute__((vector_size(16)));
++
++template <std::uint32_t Bits, std::uint32_t Components, bool Usn>
++v4u fetch(const std::uint8_t *at) {
++    if constexpr (Bits == 5) {
++        std::uint16_t c;
++        std::memcpy(&c, at, 2);
++        return v4u{(c & 0x1Fu) << 3, ((c >> 5) & 0x1Fu) << 3, ((c >> 10) & 0x1Fu) << 3, ((c >> 15) & 1u) << 7};
++    } else if constexpr (Bits == 32 && Components == 4) {
++        v4u v;
++        std::memcpy(&v, at, 16);
++        return v;
++    } else {
++        const auto get = [at](std::uint32_t j) -> std::uint32_t {
++            if constexpr (Bits == 32) {
++                std::uint32_t w;
++                std::memcpy(&w, at + j * 4, 4);
++                return w;
++            } else if constexpr (Bits == 16) {
++                std::uint16_t h;
++                std::memcpy(&h, at + j * 2, 2);
++                return Usn ? h : static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(h)));
++            } else {
++                return Usn ? at[j] : static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int8_t>(at[j])));
++            }
++        };
++        if constexpr (Components == 1) {
++            const std::uint32_t x = get(0);
++            return v4u{x, x, x, x};
++        } else if constexpr (Components == 2) {
++            const std::uint32_t x = get(0), y = get(1);
++            return v4u{x, y, x, y};
++        } else if constexpr (Components == 3) {
++            return v4u{get(0), get(1), get(2), 0};
++        } else {
++            return v4u{get(0), get(1), get(2), get(3)};
++        }
++    }
++}
++
++struct MaskRow {
++    v4u data, keep, fixed;  // lanes that take the data, lanes of memory that stay, and the values of the others
++};
++
++struct MaskedUnpack {
++    std::uint8_t *mem;
++    std::uint32_t wrap_mask, addr, num, cl, wl, mode;
++    MaskRow rows[2][4];  // [filling write][mask row]
++    std::uint32_t *row;
++};
++
++template <std::uint32_t Bits, std::uint32_t Components, bool Usn>
++void unpack_masked(const MaskedUnpack &p, const std::uint8_t *bytes) {
++    constexpr std::size_t step = Bits == 5 ? 2 : static_cast<std::size_t>(Bits) / 8 * Components;
++    v4u row;
++    std::memcpy(&row, p.row, 16);
++    std::uint32_t addr = p.addr, cycle = 0;
++    for (std::uint32_t n = 0; n < p.num; ++n) {
++        const bool fill = p.wl > p.cl && cycle >= p.cl;
++        const MaskRow &m = p.rows[fill][cycle < 3 ? cycle : 3];
++        v4u value{};
++        if (!fill) {
++            value = fetch<Bits, Components, Usn>(bytes);
++            bytes += step;
++        }
++        if (p.mode == 1 || p.mode == 2) value += row;
++        if (p.mode == 2) row = (value & m.data) | (row & ~m.data);
++        std::uint8_t *q = p.mem + (addr & p.wrap_mask) * 16;
++        v4u old;
++        std::memcpy(&old, q, 16);
++        const v4u out = (value & m.data) | m.fixed | (old & m.keep);
++        std::memcpy(q, &out, 16);
++        ++addr;
++        if (++cycle >= p.wl) {
++            if (p.cl >= p.wl) addr += p.cl - p.wl;
++            cycle = 0;
++        }
++    }
++    if (p.mode == 2) std::memcpy(p.row, &row, 16);
++}
++
++using MaskedFn = void (*)(const MaskedUnpack &, const std::uint8_t *);
++
++template <std::uint32_t Bits>
++constexpr MaskedFn masked_pair(std::uint32_t components, bool usn) {
++    switch (components) {
++    case 1: return usn ? unpack_masked<Bits, 1, true> : unpack_masked<Bits, 1, false>;
++    case 2: return usn ? unpack_masked<Bits, 2, true> : unpack_masked<Bits, 2, false>;
++    case 3: return usn ? unpack_masked<Bits, 3, true> : unpack_masked<Bits, 3, false>;
++    default: return usn ? unpack_masked<Bits, 4, true> : unpack_masked<Bits, 4, false>;
++    }
++}
++
++constexpr MaskedFn kMaskedUnpack[3][4][2] = {
++    {{masked_pair<32>(1, false), masked_pair<32>(1, true)}, {masked_pair<32>(2, false), masked_pair<32>(2, true)}, {masked_pair<32>(3, false), masked_pair<32>(3, true)}, {masked_pair<32>(4, false), masked_pair<32>(4, true)}},
++    {{masked_pair<16>(1, false), masked_pair<16>(1, true)}, {masked_pair<16>(2, false), masked_pair<16>(2, true)}, {masked_pair<16>(3, false), masked_pair<16>(3, true)}, {masked_pair<16>(4, false), masked_pair<16>(4, true)}},
++    {{masked_pair<8>(1, false), masked_pair<8>(1, true)}, {masked_pair<8>(2, false), masked_pair<8>(2, true)}, {masked_pair<8>(3, false), masked_pair<8>(3, true)}, {masked_pair<8>(4, false), masked_pair<8>(4, true)}},
++};
++
++void unpack_vector(Unit &u, std::uint32_t cmd, const std::uint32_t *data, std::uint8_t *mem, std::uint32_t wrap, std::uint32_t addr, std::uint32_t num) {
++    const std::uint32_t vn = (cmd >> 26) & 3u, vl = (cmd >> 24) & 3u;
++    MaskedUnpack p{mem, wrap - 1, addr, num, u.cycle & 0xFFu, (u.cycle >> 8) & 0xFFu, u.mode, {}, u.row};
++    const bool masked = (cmd >> 28) & 1u;
++    for (std::uint32_t r = 0; r < 4; ++r)
++        for (int fill = 0; fill < 2; ++fill)
++            for (std::uint32_t j = 0; j < 4; ++j) {
++                std::uint32_t m = masked ? (u.mask >> ((r * 4 + j) * 2)) & 3u : 0u;
++                if (fill && m == 0) m = 1;
++                MaskRow &out = p.rows[fill][r];
++                out.data[j] = m == 0 ? ~0u : 0u;
++                out.keep[j] = m == 3 ? ~0u : 0u;
++                // Row values a mode 2 command changes as it goes can also be what a lane is filled with: the plain path.
++                out.fixed[j] = m == 1 ? u.row[j] : m == 2 ? u.col[r] : 0u;
++            }
++    const auto *bytes = reinterpret_cast<const std::uint8_t *>(data);
++    if (vn == 3 && vl == 3) unpack_masked<5, 4, true>(p, bytes);
++    else kMaskedUnpack[vl == 3 ? 1 : vl][vn][(cmd >> 14) & 1u](p, bytes);
++}
++
++void unpack_reference(int unit, std::uint32_t cmd, const std::uint32_t *data);
++
++// PS2_VIF_CHECK=1: every UNPACK the vector path takes also goes through the plain one, and the results are compared.
++struct UnpackCheck {
++    std::uint64_t checked = 0, mismatches = 0;
++    ~UnpackCheck() {
++        if (checked) std::fprintf(stderr, "[vif-check-final] checked %llu UNPACKs, %llu mismatches\n", static_cast<unsigned long long>(checked), static_cast<unsigned long long>(mismatches));
++    }
++};
++
+ void unpack(int unit, std::uint32_t cmd, const std::uint32_t *data) {
++    Unit &u = state(unit);
++    const bool dry = shadow(unit);
++    const std::uint32_t cl = u.cycle & 0xFFu, wl = (u.cycle >> 8) & 0xFFu;
++    const bool plain = !((cmd >> 28) & 1u) && u.mode == 0 && wl <= cl && ((cmd >> 24) & 0xFu) != 0xFu;
++    // A mode 2 command may fill lanes with the row values it is changing: left to the plain path with wl > cl or a mask.
++    const bool moving_row = u.mode == 2 && (((cmd >> 28) & 1u) || wl > cl);
++    if (plain || moving_row || (dry && u.mode != 2)) return unpack_reference(unit, cmd, data);
++    static const bool check = std::getenv("PS2_VIF_CHECK") != nullptr, inject = std::getenv("PS2_VIF_CHECK_INJECT") != nullptr;
++    std::uint32_t num = (cmd >> 16) & 0xFFu;
++    if (!num) num = 256;
++    std::uint32_t addr = cmd & 0x3FFu;
++    if (unit == 1 && ((cmd >> 15) & 1u)) addr += u.tops;
++    std::uint8_t *mem = dry ? g_dry_run : vu_data(unit);
++    const std::uint32_t wrap = vu_qwords(unit);
++    if (check) {
++        static thread_local UnpackCheck counts;
++        static thread_local std::uint8_t before[16384], after[16384];
++        std::uint32_t row_before[4], row_after[4];
++        std::memcpy(before, mem, wrap * 16);
++        std::memcpy(row_before, u.row, 16);
++        unpack_vector(u, cmd, data, mem, wrap, addr, num);
++        if (inject && counts.checked == 1000) mem[(addr & (wrap - 1)) * 16] ^= 1;
++        std::memcpy(after, mem, wrap * 16);
++        std::memcpy(row_after, u.row, 16);
++        std::memcpy(mem, before, wrap * 16);
++        std::memcpy(u.row, row_before, 16);
++        unpack_reference(unit, cmd, data);
++        ++counts.checked;
++        if ((std::memcmp(after, mem, wrap * 16) || std::memcmp(row_after, u.row, 16)) && ++counts.mismatches <= 10)
++            std::fprintf(stderr, "[vif-check] MISMATCH unit %d command %08X cycle %04X mode %u mask %08X\n", unit, cmd, u.cycle, u.mode, u.mask);
++    } else {
++        unpack_vector(u, cmd, data, mem, wrap, addr, num);
++    }
++    u.num = 0;
++}
++
++void unpack_reference(int unit, std::uint32_t cmd, const std::uint32_t *data) {
+     Unit &u = state(unit);
+     const bool dry = shadow(unit);
+     if (dry && u.mode != 2) {

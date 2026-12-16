@@ -62,6 +62,16 @@ std::uint64_t registers_hash() {
 
 }
 
+std::string state_line() {
+    const auto u = [](std::uint64_t v) { return static_cast<unsigned long long>(v); };
+    char line[256];
+    std::snprintf(line, sizeof line, "%llu %llu %016llx %016llx %016llx %016llx %016llx %016llx %016llx %016llx", u(ps2::frame_count()), u(ps2::now()), u(registers_hash()),
+                  u(hash(ps2::g_ram, ps2::kRamSize)), u(hash(ps2::g_spr, 16384)), u(hash(ps2::g_vu0_mem, sizeof ps2::g_vu0_mem)),
+                  u(hash(&ps2::vu1_registers(), sizeof(ps2::Vu0Regs))), u(hash(ps2::g_vu1_mem, sizeof ps2::g_vu1_mem)), u(hash(ps2::iop::ram_ptr(0), ps2::iop::kRamSize)),
+                  u(hash(ps2::iop::spu2::ram(), 2u << 20)));
+    return line;
+}
+
 bool Audit::open(const AuditOptions &options) {
     o_ = options;
     std::ifstream in(o_.image, std::ios::binary);
@@ -84,6 +94,7 @@ bool Audit::open(const AuditOptions &options) {
     events_ = std::fopen((o_.out + "/audit.txt").c_str(), "w");
     if (!frames_ || !events_) return false;
     std::fputs("frame cycles ee_registers ram scratchpad vu0_memory vu1_registers vu1_memory iop_ram spu2_ram events event_count\n", frames_);
+    deferring_ = options.vu_thread;
     ps2::set_diagnostics(this, low, high);
     return true;
 }
@@ -94,9 +105,34 @@ Audit::Segment *Audit::segment_of(std::uint32_t address) {
     return nullptr;
 }
 
-void Audit::event(std::uint64_t kind, std::uint64_t value) {
-    events_hash_ = std::rotl(events_hash_ ^ (value + (kind << 56)), 27) * 0x9E3779B185EBCA87ull;
+void Audit::mix(std::uint64_t value) {
+    events_hash_ = std::rotl(events_hash_ ^ value, 27) * 0x9E3779B185EBCA87ull;
     ++events_count_;
+}
+
+void Audit::event(std::uint64_t kind, std::uint64_t value) {
+    if (deferring_) pending_.push_back(value + (kind << 56));
+    else mix(value + (kind << 56));
+}
+
+void Audit::vu_event(int unit, std::uint64_t kind, std::uint64_t value) {
+    if (unit == 1 && deferring_) vu_pending_.push_back(value + (kind << 56));
+    else event(kind, value);
+}
+
+void Audit::vu_deferred() { pending_.push_back(kDeferred); }
+
+// The VU thread is idle here.
+void Audit::merge() {
+    std::size_t next = 0;
+    for (const std::uint64_t v : pending_) {
+        if (v != kDeferred) mix(v);
+        else if (next < vu_pending_.size()) mix(vu_pending_[next++]);
+        else std::fprintf(events_, "frame %llu: VU1 reported fewer events than the emulation thread sent\n", static_cast<unsigned long long>(ps2::frame_count()));
+    }
+    if (next != vu_pending_.size()) std::fprintf(events_, "frame %llu: VU1 reported %zu events more than the emulation thread sent\n", static_cast<unsigned long long>(ps2::frame_count()), vu_pending_.size() - next);
+    pending_.clear();
+    vu_pending_.clear();
 }
 
 // Translated code runs whatever memory holds. The block it starts in must hold what was translated.
@@ -152,7 +188,7 @@ void Audit::syscall(std::uint32_t number, const char *name, std::uint32_t pc) {
 
 void Audit::vu_upload(int unit, std::uint32_t address, const std::uint32_t *data, std::uint32_t count) {
     const std::uint64_t h = hash(data, count * 8u, address);
-    event(3, h);
+    vu_event(unit, 3, h);
     Upload &u = uploads_[{unit, h}];
     if (!u.count++) {
         u.address = address, u.bytes = count * 8, u.first_frame = ps2::frame_count();
@@ -171,7 +207,7 @@ void Audit::vu_start(int unit, std::uint32_t address) {
         code_hash_[n] = hash(code, size);
         code_dirty_[n] = false;
     }
-    event(4, (static_cast<std::uint64_t>(unit) << 32) | address);
+    vu_event(unit, 4, (static_cast<std::uint64_t>(unit) << 32) | address);
     Program &p = programs_[{unit, code_hash_[n], address & static_cast<std::uint32_t>(size - 1)}];
     if (!p.starts++) {
         p.first_frame = ps2::frame_count();
@@ -220,6 +256,8 @@ void Audit::compare_segments() {
 
 void Audit::vblank() {
     const std::uint64_t frame = ps2::frame_count();
+    ps2::flush_vu_thread();
+    merge();
     // Negative controls: the guard and the comparison of two runs must notice these.
     if (o_.corrupt_frame && frame == o_.corrupt_frame) {
         std::uint32_t hot = 0;
@@ -232,15 +270,7 @@ void Audit::vblank() {
     }
     if (o_.perturb_frame && frame == o_.perturb_frame) ps2::g_spr[0x3FFF] ^= 1;
     compare_segments();
-    std::fprintf(frames_, "%llu %llu %016llx %016llx %016llx %016llx %016llx %016llx %016llx %016llx %016llx %llu\n", static_cast<unsigned long long>(frame),
-                 static_cast<unsigned long long>(ps2::now()), static_cast<unsigned long long>(registers_hash()),
-                 static_cast<unsigned long long>(hash(ps2::g_ram, ps2::kRamSize)), static_cast<unsigned long long>(hash(ps2::g_spr, 16384)),
-                 static_cast<unsigned long long>(hash(ps2::g_vu0_mem, sizeof ps2::g_vu0_mem)),
-                 static_cast<unsigned long long>(hash(&ps2::vu1_registers(), sizeof(ps2::Vu0Regs))),
-                 static_cast<unsigned long long>(hash(ps2::g_vu1_mem, sizeof ps2::g_vu1_mem)),
-                 static_cast<unsigned long long>(hash(ps2::iop::ram_ptr(0), ps2::iop::kRamSize)),
-                 static_cast<unsigned long long>(hash(ps2::iop::spu2::ram(), 2u << 20)), static_cast<unsigned long long>(events_hash_),
-                 static_cast<unsigned long long>(events_count_));
+    std::fprintf(frames_, "%s %016llx %llu\n", state_line().c_str(), static_cast<unsigned long long>(events_hash_), static_cast<unsigned long long>(events_count_));
     if (frame % 50 == 0) std::fflush(frames_), std::fflush(events_);
     if (o_.dump_ram_frame && frame == o_.dump_ram_frame)
         if (std::FILE *f = std::fopen((o_.out + "/ram.bin").c_str(), "wb")) std::fwrite(ps2::g_ram, 1, ps2::kRamSize, f), std::fclose(f);

@@ -21,7 +21,11 @@ struct AuditOptions {
     std::string out;         // folder for the logs
     std::uint64_t corrupt_frame = 0, perturb_frame = 0;  // negative controls: 0 = off
     std::uint64_t dump_ram_frame = 0;
+    bool vu_thread = false;  // VU1 reports from a thread of its own
 };
+
+// Frame, cycles and the hashes of the whole guest state as one line; the emulation thread's, or after the run.
+std::string state_line();
 
 class Audit final : public ps2::Diagnostics {
 public:
@@ -35,6 +39,7 @@ public:
     void vu_upload(int unit, std::uint32_t address, const std::uint32_t *data, std::uint32_t count) override;
     void vu_start(int unit, std::uint32_t address) override;
     void vu_end(int unit) override;
+    void vu_deferred() override;
 
 private:
     static constexpr std::uint32_t kBlock = 64;
@@ -55,12 +60,20 @@ private:
     };
     Segment *segment_of(std::uint32_t address);
     void event(std::uint64_t kind, std::uint64_t value);
+    void vu_event(int unit, std::uint64_t kind, std::uint64_t value);
+    void mix(std::uint64_t value);
+    void merge();
     void compare_segments();
 
     AuditOptions o_;
     std::vector<Segment> segments_;
     std::FILE *frames_ = nullptr, *events_ = nullptr;
     std::uint64_t events_hash_ = 0xCBF29CE484222325ull, events_count_ = 0, dispatches_ = 0;
+    // With VU1 on its own thread: the events of the frame with a place kept for each of VU1's, filled in at the VBlank,
+    // so that the hash is the one of a single-threaded run.
+    static constexpr std::uint64_t kDeferred = ~0ull;
+    bool deferring_ = false;
+    std::vector<std::uint64_t> pending_, vu_pending_;
     std::uint64_t stale_ = 0;
     std::map<std::uint32_t, std::uint64_t> targets_;
     std::map<std::pair<std::uint32_t, std::string>, std::uint64_t> syscalls_;

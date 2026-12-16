@@ -1,0 +1,275 @@
+diff --git a/runtime/include/ps2/diagnostics.hpp b/runtime/include/ps2/diagnostics.hpp
+index e1e58e9..ff28730 100644
+--- a/runtime/include/ps2/diagnostics.hpp
++++ b/runtime/include/ps2/diagnostics.hpp
+@@ -21,6 +21,9 @@ struct Diagnostics {
+     virtual void vu_upload(int unit, std::uint32_t address, const std::uint32_t *data, std::uint32_t count) = 0;
+     virtual void vu_start(int unit, std::uint32_t address) = 0;
+     virtual void vu_end(int unit) = 0;
++    // With the VU thread on, unit 1's uploads and starts are reported from that thread. The emulation thread calls this
++    // at the point of its own sequence each of them belongs to.
++    virtual void vu_deferred() {}
+ };
+ 
+ extern Diagnostics *g_diagnostics;
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index ad4f634..c7fa65b 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -127,7 +127,14 @@ bool present_frame();
+ void init_graphics();
+ void start_render_thread();
+ void start_vu_thread();
+-void run_vu_thread();
++// Runs VU1 on the calling thread until stop_vu_thread(). render: this thread draws too (no render_pending elsewhere).
++void run_vu_thread(bool render = false);
++void stop_vu_thread();
++// Work a threaded unit could not do in guest order: the machine halts with this reason at the next VBlank.
++void thread_fault(const char *reason);
++struct QueueStats { std::uint64_t messages, bytes, peak_bytes; };
++QueueStats render_queue_stats();
++QueueStats vu_queue_stats();
+ void flush_vu_thread();
+ bool select_program(const std::string &name);
+ bool load_exec(Cpu &c, const std::string &path, const std::vector<std::string> &args);
+diff --git a/runtime/src/gs/gif.cpp b/runtime/src/gs/gif.cpp
+index 2f72ada..ddd3d0b 100644
+--- a/runtime/src/gs/gif.cpp
++++ b/runtime/src/gs/gif.cpp
+@@ -3,6 +3,7 @@
+ #include "gs.hpp"
+ #include "queue.hpp"
+ 
++#include "ps2/system.hpp"
+ #include "ps2/gs_observer.hpp"
+ #include "ps2/state.hpp"
+ 
+@@ -86,7 +87,9 @@ struct GsSink {
+     void image(const std::uint8_t *data, std::uint32_t qwords) { gs::write_image(data, qwords); }
+ };
+ 
+-void scan(Path &p, const std::uint8_t *data, std::uint32_t qwc) {
++// on_vu: PATH1 data on the VU thread. What it tells the EE (SIGNAL, FINISH, LABEL, a transfer set up) cannot reach it at
++// the right guest time from there, so it stops the machine instead of being lost.
++void scan(Path &p, const std::uint8_t *data, std::uint32_t qwc, bool on_vu = false) {
+     std::uint32_t i = 0;
+     while (i < qwc) {
+         Reg128 q;
+@@ -112,7 +115,8 @@ void scan(Path &p, const std::uint8_t *data, std::uint32_t qwc) {
+                 if (((p.regs >> (p.reg * 4)) & 0xFu) == 0xEu && at[8] >= 0x50 && at[8] <= 0x62) {
+                     std::uint64_t value;
+                     std::memcpy(&value, at, 8);
+-                    if (at[8] >= 0x60) gs::signal(at[8], value);
++                    if (on_vu) thread_fault(at[8] >= 0x60 ? "PATH1 raised a GS event on the VU thread" : "PATH1 set up a GS transfer on the VU thread");
++                    else if (at[8] >= 0x60) gs::signal(at[8], value);
+                     else if (at[8] <= 0x53) gs::note_transfer(at[8], value);
+                 }
+                 if (++p.reg >= p.nreg) {
+@@ -145,6 +149,7 @@ void scan(Path &p, const std::uint8_t *data, std::uint32_t qwc) {
+ }
+ 
+ Path g_scan[4];
++Path g_vu_scan;  // PATH1 as the VU thread sends it; only that thread touches it
+ 
+ // PATH3 under VIF1's MSKPATH3: while the mask is up a real GIF leaves channel 2's data
+ // waiting, and a mask that comes up while a packet is under way stops PATH3 at the packet's
+@@ -165,11 +170,13 @@ bool hold_here() { return !gs::queue::vu_active() || gs::queue::role() == gs::qu
+ 
+ void out(int path, const std::uint8_t *data, std::uint32_t qwc) {
+     if (!qwc) return;
+-    if (!gs::queue::active()) {
++    const bool vu = gs::queue::role() == gs::queue::Role::Vu;
++    if (vu && path == 1) scan(g_vu_scan, data, qwc, true);
++    if (!gs::queue::active() || (vu && gs::queue::vu_renders())) {
+         render(path, data, qwc);
+         return;
+     }
+-    if (gs::queue::role() != gs::queue::Role::Vu) scan(g_scan[path], data, qwc);
++    if (!vu) scan(g_scan[path], data, qwc);
+     gs::queue::post(gs::queue::kGif, static_cast<std::uint32_t>(path), qwc, data, qwc * 16);
+ }
+ 
+@@ -221,6 +228,7 @@ void release(bool only_one) {
+ 
+ void drop_held() {
+     const bool masked = g_held.masked;
++    g_vu_scan = Path{};
+     g_held = Held{};
+     g_held.masked = masked;
+ }
+diff --git a/runtime/src/gs/queue.cpp b/runtime/src/gs/queue.cpp
+index a240698..81fce10 100644
+--- a/runtime/src/gs/queue.cpp
++++ b/runtime/src/gs/queue.cpp
+@@ -89,6 +89,10 @@ Ring &outbox() {
+ 
+ bool active() { return g_render.active(); }
+ bool vu_active() { return g_vu.active(); }
++bool &vu_renders() {
++    static bool on = false;
++    return on;
++}
+ 
+ void post(Type type, std::uint32_t arg0, std::uint32_t arg1, const void *data, std::uint32_t bytes) { outbox().post(type, arg0, arg1, data, bytes); }
+ 
+@@ -120,6 +124,8 @@ void Ring::post(Type type, std::uint32_t arg0, std::uint32_t arg1, const void *d
+     std::memcpy(at, &h, sizeof h);
+     if (bytes) std::memcpy(at + sizeof h, data, bytes);
+     head_.store(head + need, std::memory_order_release);
++    messages_.store(messages_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
++    if (const std::uint64_t used = head + need - tail_.load(std::memory_order_relaxed); used > peak_.load(std::memory_order_relaxed)) peak_.store(used, std::memory_order_relaxed);
+     posted_.fetch_add(1);
+     wake_consumer();
+ }
+diff --git a/runtime/src/gs/queue.hpp b/runtime/src/gs/queue.hpp
+index 8ddd9bd..3573448 100644
+--- a/runtime/src/gs/queue.hpp
++++ b/runtime/src/gs/queue.hpp
+@@ -11,7 +11,7 @@
+ 
+ namespace ps2::gs::queue {
+ 
+-enum Type : std::uint32_t { kWrap, kGif, kGifReset, kReset, kSoftReset, kVblank, kPresent, kDownload, kVif1, kVif1Write, kVuReset, kState, kVuFence, kDownloadAsync, kPath3Idle, kPrivileged, kSetCrt };
++enum Type : std::uint32_t { kWrap, kGif, kGifReset, kReset, kSoftReset, kVblank, kPresent, kDownload, kVif1, kVif1Write, kVuReset, kState, kVuFence, kDownloadAsync, kPath3Idle, kPrivileged, kSetCrt, kStop };
+ 
+ enum class Role { Emulation, Vu, Render };
+ 
+@@ -28,6 +28,9 @@ public:
+     void pop(const Header &header);
+     void wait_for_work(int timeout_ms);
+     void wake();
++    std::uint64_t messages() const { return messages_.load(std::memory_order_relaxed); }
++    std::uint64_t posted_bytes() const { return head_.load(std::memory_order_relaxed); }
++    std::uint64_t peak_bytes() const { return peak_.load(std::memory_order_relaxed); }
+ 
+ private:
+     void wake_consumer();
+@@ -35,6 +38,7 @@ private:
+     std::unique_ptr<std::uint8_t[]> buffer_;
+     std::uint64_t capacity_ = 0;
+     alignas(64) std::atomic<std::uint64_t> head_{0};
++    std::atomic<std::uint64_t> messages_{0}, peak_{0};  // written by the producer only
+     alignas(64) std::atomic<std::uint64_t> tail_{0};
+     alignas(64) std::atomic<std::uint32_t> posted_{0};
+     alignas(64) std::atomic<std::uint32_t> freed_{0};
+@@ -52,6 +56,8 @@ Ring &outbox();
+ 
+ bool active();
+ bool vu_active();
++// The VU thread also plays the render thread's part (run_vu_thread(true)): what it sends to the GS is drawn at once.
++bool &vu_renders();
+ void post(Type type, std::uint32_t arg0, std::uint32_t arg1, const void *data, std::uint32_t bytes);
+ 
+ void wait(std::atomic<std::uint32_t> &value, std::uint32_t seen);
+diff --git a/runtime/src/memory.cpp b/runtime/src/memory.cpp
+index 09e3e9e..4d5ec1f 100644
+--- a/runtime/src/memory.cpp
++++ b/runtime/src/memory.cpp
+@@ -94,6 +94,7 @@ Target resolve(std::uint32_t a) {
+     const std::uint32_t p = physical(a);
+     if (p < 0x10000000u) return {Region::Ram, g_ram + (p & (kRamSize - 1)), p};
+     if (p >= 0x11000000u && p < 0x11010000u) {
++        if (p >= 0x11008000u) flush_vu_thread();  // VU1's: what was sent to its thread comes first
+         if (std::uint8_t *host = vu_memory(p)) return {Region::Vu, host, p};
+     }
+     if (p >= 0x10000000u && p < 0x13000000u) return {Region::Io, nullptr, p};
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 56b8cb8..73f1529 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -163,8 +163,11 @@ void apply_patches(bool boot) {
+     }
+ }
+ 
++std::atomic<const char *> g_thread_fault{nullptr};
++
+ void vblank() {
+     ++g_frames;
++    if (const char *fault = g_thread_fault.load()) halt(fault);
+     time_frames();
+     apply_presses();
+     apply_patches(false);
+@@ -245,6 +248,11 @@ bool preempt(Cpu &c) {
+     return g_halted || g_state_request || g_state_operation.load(std::memory_order_relaxed) || kernel::must_unwind();
+ }
+ 
++void thread_fault(const char *reason) {
++    const char *none = nullptr;
++    g_thread_fault.compare_exchange_strong(none, reason);
++}
++
+ void halt(const std::string &reason) {
+     if (!g_halted) std::fprintf(stderr, "[ee] halted: %s\n", reason.c_str());
+     g_halted = true;
+@@ -590,7 +598,12 @@ double vu_thread_idle_ms() { return g_vu_idle_ms.load(); }
+ double thread_waited_ms(int role) { return gs::queue::waited_ms(static_cast<gs::queue::Role>(role)); }
+ std::uint64_t vu1_interpreted_calls() { return vu::interpreted_calls(); }
+ 
+-void run_vu_thread() {
++void stop_vu_thread() { gs::queue::vu().post(gs::queue::kStop, 0, 0, nullptr, 0); }
++QueueStats render_queue_stats() { const auto &r = gs::queue::render(); return {r.messages(), r.posted_bytes(), r.peak_bytes()}; }
++QueueStats vu_queue_stats() { const auto &r = gs::queue::vu(); return {r.messages(), r.posted_bytes(), r.peak_bytes()}; }
++
++void run_vu_thread(bool render) {
++    gs::queue::vu_renders() = render;
+     gs::queue::role() = gs::queue::Role::Vu;
+     gs::queue::Ring &in = gs::queue::vu();
+     for (;;) {
+@@ -614,9 +627,16 @@ void run_vu_thread() {
+                 g_vu_fence.fetch_add(1);
+                 gs::queue::notify(g_vu_fence);
+                 break;
++            case gs::queue::kStop:
++                in.pop(h);
++                return;
+             default: gs::queue::render().post(static_cast<gs::queue::Type>(h.type), h.arg0, h.arg1, payload, h.bytes); break;
+             }
+             in.pop(h);
++            if (render && h.type != gs::queue::kVif1 && h.type != gs::queue::kGif) {
++                gs::render_pending([](const gs::DisplayRegs &) {}, 1e9);
++                gs::queue::role() = gs::queue::Role::Vu;
++            }
+         }
+         const auto start = std::chrono::steady_clock::now();
+         in.wait_for_work(50);
+diff --git a/runtime/src/vif.cpp b/runtime/src/vif.cpp
+index a9dd828..81834aa 100644
+--- a/runtime/src/vif.cpp
++++ b/runtime/src/vif.cpp
+@@ -62,7 +62,10 @@ void run_vu(int unit, std::uint32_t address) {
+         u.itop = u.itops;
+         u.dbf = !u.dbf;
+         u.tops = u.base + (u.dbf ? u.ofst : 0);
+-        if (shadow(unit)) return;
++        if (shadow(unit)) {
++            if (g_diagnostics) g_diagnostics->vu_deferred();
++            return;
++        }
+         vu::set_tops(1, u.top, u.itop);
+     } else {
+         u.itop = u.itops;
+@@ -239,7 +242,10 @@ void execute(int unit, std::uint32_t cmd, const std::uint32_t *data) {
+     case 0x30: std::memcpy(u.row, data, 16); break;
+     case 0x31: std::memcpy(u.col, data, 16); break;
+     case 0x4A: {
+-        if (shadow(unit)) break;
++        if (shadow(unit)) {
++            if (g_diagnostics) g_diagnostics->vu_deferred();
++            break;
++        }
+         std::uint8_t *code = unit ? g_vu1_code : g_vu0_code;
+         const std::uint32_t size = unit ? 16384u : 4096u;
+         const std::uint32_t count = num ? num : 256u;
+diff --git a/runtime/src/vu_micro.cpp b/runtime/src/vu_micro.cpp
+index 6b5cc2b..9e8fce1 100644
+--- a/runtime/src/vu_micro.cpp
++++ b/runtime/src/vu_micro.cpp
+@@ -1260,7 +1260,7 @@ void run_fast(int n, std::uint32_t address) {
+     std::uint32_t pc = address & u.code_mask, npc = (pc + 8u) & u.code_mask;
+     bool ending = false;
+     UpperOut out;
+-    static std::uint64_t total = 0, calls = 0;
++    static thread_local std::uint64_t total = 0, calls = 0;  // VU0 and VU1 may run on two threads
+     static const bool count = std::getenv("PS2_VU_COUNT") != nullptr;
+     static const bool record_jumps = !record_dir().empty() || static_cast<bool>(g_options.on_vu_program);
+     if (count && ++calls % 20000 == 0) std::fprintf(stderr, "[vu1] %llu calls, %llu instructions\n", (unsigned long long)calls, (unsigned long long)total);

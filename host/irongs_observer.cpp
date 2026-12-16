@@ -3,6 +3,8 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 #include "irongs_observer.hpp"
 
+#include "threads.hpp"
+
 #include <chrono>
 #include <cstdio>
 #include <vector>
@@ -60,6 +62,7 @@ void IronGsObserver::vblank(bool odd_field) {
     r_.next_frame();
     ++t_.vblanks;
     const std::uint64_t frame = ps2::gs::observed_frame();
+    Runner::drawn(frame);
     const auto phase = !(smode2_ & 1u) ? coregs::PresentPhase::progressive
                        : odd_field     ? coregs::PresentPhase::field_odd
                                        : coregs::PresentPhase::field_even;

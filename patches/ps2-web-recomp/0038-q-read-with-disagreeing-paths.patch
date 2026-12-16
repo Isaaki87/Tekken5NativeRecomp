@@ -1,0 +1,14 @@
+diff --git a/runtime/include/ps2/vu_ops.hpp b/runtime/include/ps2/vu_ops.hpp
+index e534b35..112607d 100644
+--- a/runtime/include/ps2/vu_ops.hpp
++++ b/runtime/include/ps2/vu_ops.hpp
+@@ -342,6 +342,9 @@ inline QRead q_read_kind(const std::uint8_t *code, std::uint32_t mask, std::uint
+         }
+         if (any_new && any_old) return kQDynamic;
+     }
++    // The last paths may have disagreed without reaching the check above. They can belong to code this program never
++    // runs (a branch another program left in memory), so only the cycles actually spent decide.
++    if (any_new && any_old) return kQDynamic;
+     return any_old ? kQOld : kQNew;
+ }
+ 

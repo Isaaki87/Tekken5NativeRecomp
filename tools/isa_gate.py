@@ -7,7 +7,8 @@ Disassembles every project object and fails when
   1. an object contains an instruction above the ISA its name declares (*_sse41*, *_avx2*; anything else is the
      SSE2 base path), or
   2. an ISA object defines a shared (weak/COMDAT) function whose name does not carry the ISA (isa_sse41, isa_avx2):
-     the linker could keep that copy for the base path.
+     the linker could keep that copy for the base path. Not applied to SINGLE_ISA: test executables built whole for
+     one ISA, with no base path to leak into. Rule 1 still applies to them.
 isa_gate.py --self-test <clang++> compiles one leak of each kind and fails unless both are found."""
 import os, re, shutil, subprocess, sys, tempfile
 
@@ -50,6 +51,19 @@ def declared(path):
     return 'avx2' if '_avx2' in n else 'sse41' if '_sse41' in n else 'base'
 
 
+SINGLE_ISA = re.compile(r'/cop2_diff_(sse41|avx2)\.dir/')
+
+
+def has_code(path):
+    """Whether any section holds machine code: an object with only tables (compiled shaders) has none to check."""
+    out = subprocess.run([tool('llvm-readobj'), '--sections', path], capture_output=True, text=True, check=True).stdout
+    for body in re.findall(r'Section \{(.*?)\n  \}', out, re.S):
+        size = re.search(r'(?:RawDataSize|\n    Size): (\d+)', body)
+        if ('IMAGE_SCN_CNT_CODE' in body or 'SHF_EXECINSTR' in body) and (not size or int(size[1])):
+            return True
+    return False
+
+
 def check(path):
     want, errors, seen = declared(path), [], {}
     dis = subprocess.run([tool('llvm-objdump'), '-d', '--no-show-raw-insn', path], capture_output=True, text=True, check=True).stdout
@@ -67,8 +81,11 @@ def check(path):
         if lv not in ALLOWED[want] and len(errors) < 5:
             errors.append('%s instruction in %s: %s' % (lv, function, i[1]))
     if not seen:
-        errors.append('no instruction decoded')
-    if want != 'base':
+        if has_code(path):
+            errors.append('no instruction decoded')
+        else:
+            seen['data only'] = 1
+    if want != 'base' and not SINGLE_ISA.search(path.replace('\\', '/')):
         out = subprocess.run([tool('llvm-readobj'), '--symbols', '--sections', path], capture_output=True, text=True, check=True).stdout
         if 'Format: COFF' in out:
             comdat = {s for s, body in re.findall(r'Section \{\s*Number: (\d+)(.*?)\n  \}', out, re.S) if 'IMAGE_SCN_LNK_COMDAT' in body and 'IMAGE_SCN_CNT_CODE' in body}

@@ -1,0 +1,76 @@
+diff --git a/recomp/vurecomp.cpp b/recomp/vurecomp.cpp
+index ad6dd06..b07680c 100644
+--- a/recomp/vurecomp.cpp
++++ b/recomp/vurecomp.cpp
+@@ -464,7 +464,16 @@ void replace_all(std::string &s, const std::string &from, const std::string &to)
+     for (std::size_t at = s.find(from); at != std::string::npos; at = s.find(from, at + to.size())) s.replace(at, from.size(), to);
+ }
+ 
+-std::string local_vi(std::string o) {
++std::size_t occurrences(const std::string &s, const std::string &what) {
++    std::size_t n = 0;
++    for (std::size_t at = s.find(what); at != std::string::npos; at = s.find(what, at + what.size())) ++n;
++    return n;
++}
++
++// The program works on local copies of the registers it uses and writes back the ones it changed where it leaves: at
++// its end or into another program. Kept in r, every access would be a memory access, since nothing tells the compiler
++// that VU memory does not overlap them. An XGKICK only reads VU memory. `out` is the caller's register file.
++std::string local_registers(std::string o) {
+     std::string declare, sync;
+     replace_all(o, "set_vi(r, 0, ", "drop_vi(");
+     replace_all(o, "r.vi[0]", "0u");
+@@ -474,15 +483,37 @@ std::string local_vi(std::string o) {
+         if (!written && o.find(get) == std::string::npos) continue;
+         replace_all(o, set, std::format("set_vi(i{}, ", n));
+         replace_all(o, get, std::format("i{}", n));
+-        declare += std::format("    std::uint16_t i{} = r.vi[{}];\n", n, n);
+-        if (written) sync += std::format("r.vi[{}] = i{}; ", n, n);
++        declare += std::format("    std::uint16_t i{} = out.vi[{}];\n", n, n);
++        if (written) sync += std::format("out.vi[{}] = i{}; ", n, n);
++    }
++    for (int n = 0; n <= kAcc; ++n) {
++        const std::string from = raw(n), local = n == kAcc ? "facc" : std::format("f{}", n), home = "out" + from.substr(1);
++        // efu() is the one helper that takes a vector register by number.
++        if (n < kAcc)
++            for (int index = 0x70; index < 0x80; ++index) {
++                const std::string call = std::format("efu(r, {}u, {}u, ", index, n);
++                replace_all(o, call, std::format("{} = {}; ", from, local) + call);
++            }
++        const std::string keep = std::format("{} = {}; ", from, local);
++        if (o.find(from) == std::string::npos) continue;
++        // Only a register that nothing but vload() touches is known to be unchanged.
++        const bool written = occurrences(o, from) != occurrences(o, "vload(" + from + ")");
++        replace_all(o, keep, std::format("@{}@", n));
++        replace_all(o, from, local);
++        replace_all(o, std::format("@{}@", n), keep);
++        declare += std::format("    Reg128 {} = {};\n", local, home);
++        if (written) sync += std::format("{} = {}; ", home, local);
+     }
+-    const std::size_t body = o.find("    goto L_");
+-    o.insert(body, declare);
+-    if (!sync.empty()) {
+-        replace_all(o, "vu::interpret(", sync + "vu::interpret(");
+-        replace_all(o, "r.tpc = ", sync + "r.tpc = ");
++    for (const char *name : {"q", "p", "i", "r", "mac", "status", "clip"}) {
++        declare += std::format("    r.{} = out.{};\n", name, name);
++        sync += std::format("out.{} = r.{}; ", name, name);
+     }
++    // The register file has to be read before anything copies it.
++    const std::size_t pipe = o.find("    FlagPipe fl;\n");
++    o.insert(pipe, "    Vu0Regs r;\n" + declare);
++    replace_all(o, "(Vu0Regs &r, std::uint8_t *mem)", "(Vu0Regs &out, std::uint8_t *mem)");
++    replace_all(o, "vu::interpret(", sync + "vu::interpret(");
++    replace_all(o, "r.tpc = ", sync + "out.tpc = ");
+     return o;
+ }
+ 
+@@ -684,7 +715,7 @@ std::string generate(const Program &p, std::string &name) {
+         replace_all(o, "vu::kick(", "lz.flush(r); vu::kick(");
+         replace_all(o, "    FlagPipe fl;\n", "    FlagPipe fl;\n    LazyFlags lz;\n");
+     }
+-    return local_vi(o);
++    return local_registers(o);
+ }
+ 
+ }

@@ -147,6 +147,46 @@
           "file": "patches/ps2-web-recomp/0031-ipu-idct-exact-constants.patch",
           "sha256": "b4f9ab806b374036114dc7425b955afc3099742298f799ec6e61a5286dfbdd48",
           "why": "IPU: the same samples whatever the C library of the host"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0032-ring-wake-on-hosts-without-futex.patch",
+          "sha256": "b90da17b256cb776717c930cd31802352e98677c4b9bb668cc05c687aa6b2938",
+          "why": "ring consumer woken on hosts without a futex (Windows)"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0033-stoppable-vu-thread-that-may-render.patch",
+          "sha256": "e21507ca7d0d40b00dd62f11614a40fe8f8fcfc06fb7019bf6304dab220cb0a6",
+          "why": "VU thread: stoppable, may render, its ordering limits checked, queue statistics"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0034-vu1-programs-on-local-registers.patch",
+          "sha256": "52b9b937917804f937d8a44f4adf3b373b2228c7429bb292fa46e7abcb308580",
+          "why": "VU1 AOT: registers in locals, written back at exits"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0035-vector-unpack-with-masks.patch",
+          "sha256": "29fe428466d9620b0e44315c54c8f5a7b6300acaa788bd1eb593c0630f00e3f1",
+          "why": "VIF UNPACK with a mask, a mode or filling writes, on vectors; PS2_VIF_CHECK compares with the plain one"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0036-optional-vu-program-timing.patch",
+          "sha256": "998cba1fb89d0ebef7c5ed0bd3abfaa91fcf1498d8b25e62e934d0775a81ad2a",
+          "why": "clock readings around VU programs can be left out"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0037-cop2-vector-arithmetic.patch",
+          "sha256": "6de893ff7aac4f2ba9e35de4fa0af6270260167e064288e95c1ea4b2019e817f",
+          "why": "COP2 arithmetic on vectors, bit-exact; plain reference and comparison builds"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0038-q-read-with-disagreeing-paths.patch",
+          "sha256": "f3df931a0ad0ba45f84baaffa62c0212179880a0d56449bc06a13894c6d09c54",
+          "why": "VU: a Q read whose paths disagree is decided by the cycles spent (interpreter and AOT shared rule)"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0039-ring-lost-wake-ups.patch",
+          "sha256": "5ad6448da4e68f044ceeb83c0a467793a44c93308bc0723c3c8e104721972668",
+          "why": "queue: a late notice could leave the consumer asleep until its timeout, or the producer of a full queue for good"
         }
       ]
     },

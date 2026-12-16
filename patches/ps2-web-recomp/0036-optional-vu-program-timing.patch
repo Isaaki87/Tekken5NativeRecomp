@@ -1,0 +1,68 @@
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index c7fa65b..2126abc 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -146,6 +146,9 @@ std::uint64_t vu1_interpreted_calls();
+ // on the VU thread when it runs), for a host's statistics; it never feeds back into the emulation.
+ enum class Subsystem { iop, spu2, vu0_micro, vu1_micro, count };
+ void add_subsystem_ns(Subsystem s, std::uint64_t ns);
++// VU programs run several hundred times a frame: reading the clock around each one is measurable. Off: their two
++// subsystems stay at zero.
++bool &time_vu_programs();
+ double subsystem_ms(Subsystem s);
+ void post_present();
+ enum class Rendered { idle, presented, busy };
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 73f1529..895b218 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -598,6 +598,11 @@ double vu_thread_idle_ms() { return g_vu_idle_ms.load(); }
+ double thread_waited_ms(int role) { return gs::queue::waited_ms(static_cast<gs::queue::Role>(role)); }
+ std::uint64_t vu1_interpreted_calls() { return vu::interpreted_calls(); }
+ 
++bool &time_vu_programs() {
++    static bool on = true;
++    return on;
++}
++
+ void stop_vu_thread() { gs::queue::vu().post(gs::queue::kStop, 0, 0, nullptr, 0); }
+ QueueStats render_queue_stats() { const auto &r = gs::queue::render(); return {r.messages(), r.posted_bytes(), r.peak_bytes()}; }
+ QueueStats vu_queue_stats() { const auto &r = gs::queue::vu(); return {r.messages(), r.posted_bytes(), r.peak_bytes()}; }
+diff --git a/runtime/src/vu_micro.cpp b/runtime/src/vu_micro.cpp
+index 9e8fce1..981199c 100644
+--- a/runtime/src/vu_micro.cpp
++++ b/runtime/src/vu_micro.cpp
+@@ -1127,15 +1127,17 @@ void interpret(int unit, std::uint32_t pc) {
+         *g_capture = pc;
+         return;
+     }
+-    const auto start = std::chrono::steady_clock::now();
+-    const auto elapsed = [&start] { return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()); };
+-    if (unit != 1) {
+-        run_entry(unit, pc);
+-        add_subsystem_ns(Subsystem::vu0_micro, elapsed());
++    if (unit == 1 && g_chaining) {
++        g_chained = pc;
+         return;
+     }
+-    if (g_chaining) {
+-        g_chained = pc;
++    static const bool timed = time_vu_programs();
++    const auto clock = [] { return timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{}; };
++    const auto start = clock();
++    const auto elapsed = [&] { return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(clock() - start).count()); };
++    if (unit != 1) {
++        run_entry(unit, pc);
++        if (timed) add_subsystem_ns(Subsystem::vu0_micro, elapsed());
+         return;
+     }
+     g_chaining = true;
+@@ -1146,7 +1148,7 @@ void interpret(int unit, std::uint32_t pc) {
+         g_chained = -1;
+     }
+     g_chaining = false;
+-    add_subsystem_ns(Subsystem::vu1_micro, elapsed());
++    if (timed) add_subsystem_ns(Subsystem::vu1_micro, elapsed());
+ }
+ 
+ void run_entry(int unit, std::uint32_t pc) {

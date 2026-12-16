@@ -35,6 +35,36 @@ Para añadir una ISA: un archivo `kernels_<isa>.cpp`, una entrada en `table_for`
 - **Huella por fotograma** (`frames.txt`): ciclos, registros EE, RAM, scratchpad, memoria VU0, registros y memoria VU1, RAM del IOP, RAM del SPU2, sucesos y su número. `tools/reference_run.py compare` nombra el primer fotograma y la columna que divergen.
 - **Reloj de consola fijo**: 2005-01-01 más los fotogramas ejecutados.
 
+## Hilos (`--threads`)
+
+| Hilo | Trabajo |
+|---|---|
+| EE | CPU principal, IOP, SPU2, VU0 y COP2. Decide el orden de todo |
+| VU1 | VIF1 y microprogramas |
+| GS | IronGS; es el hilo principal del proceso |
+
+Cada flecha es una cola de un productor y un consumidor. El EE nunca lee un resultado de los otros hilos sin vaciar antes la cola, así que los ciclos y el orden de sucesos no dependen del host. `flush_vu_thread()` se llama antes de leer memoria VU1 y en cada VBlank auditado. Los sucesos que genera VU1 se insertan en el punto que les corresponde en el orden de un solo hilo. Un PATH1 con SIGNAL, FINISH o transferencia de salida detendría la ejecución con un error: el EE no podría verlo a tiempo. No ha ocurrido.
+
+**Despertares de la cola.** Un aviso puede llegar tarde, cuando su mensaje ya se ha consumido. Por eso el contador que mira el consumidor solo cambia después de borrar su marca de espera, y solo el productor borra la suya. `ring_test` lo comprueba: con el código anterior, el consumidor dormía hasta agotar su plazo y, en Windows, un productor con la cola llena se quedaba bloqueado.
+
+No hay cuarto hilo: el IOP y el SPU2 cuestan unos 2 ms por fotograma, menos de lo que haría falta para compensar la sincronización, y su orden respecto al EE es observable.
+
+## VU1 compilado
+
+`vurecomp` traduce los microprogramas grabados. Los registros viven en variables locales y se escriben al salir. Un programa no inventariado va al intérprete, con el mismo resultado y más coste; `PS2_VU_RECORD` lo graba.
+
+## COP2
+
+`ps2/vu.hpp` tiene dos versiones: `reference()`, en enteros, y `vector()`, que calcula cuatro componentes a la vez en binary64. Solo usa binary64 donde el resultado es exacto con cualquier modo de redondeo, y luego recorta los bits como la PS2. Sin FMA ni *fast-math*.
+
+## Ajuste de IronGS
+
+Tekken 5 sube unas 30 texturas por fotograma encima de un búfer que también se dibuja. IronGS combina esas escrituras bit a bit y espera a la GPU muchas veces. `COREGS_CORE2_PATCH_BITS=0` evita esa ruta. La imagen es idéntica en todas las comparaciones hechas, pero es un interruptor interno: hay que repetir la comparación al cambiar de versión.
+
+## Requisito futuro registrado (sin implementar)
+
+Arranque rápido: omitir StarBlade automáticamente mediante una transición válida del propio juego, sin saltos forzados ni parches de memoria.
+
 ## Relojes
 
 | Reloj | Fuente | Puede frenar a otro |

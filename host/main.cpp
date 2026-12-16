@@ -6,23 +6,36 @@
 #include "coregs/coregs.h"
 #include "irongs_observer.hpp"
 #endif
+#ifdef T5_PROFILE
+#include "profile_win.hpp"
+#endif
+#include "isa.hpp"
+#include "threads.hpp"
+
 #include "ps2/system.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <string>
 
-void register_generated_code();
-void register_generated_vu();
-
 namespace {
+
+[[maybe_unused]] void set_env(const char *name, const char *value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
 
 int usage() {
     std::fputs("usage: t5run <boot.elf> --disc <iso> --frames <n> [--gs software|irongs] [--frames-dir <dir>] [--frame-every <n>]\n"
                "             [--press <frame>:<button>[:<frames>]]... [--memcard <file>] [--trace-iop] [--rtc <seconds since 1970>]\n"
-               "             [--audit <dir> --image <composed.elf> [--corrupt-code <frame>] [--perturb <frame>] [--dump-ram <frame>]]\n", stderr);
+               "             [--audit <dir> --image <composed.elf> [--corrupt-code <frame>] [--perturb <frame>] [--dump-ram <frame>]]\n"
+               "             [--threads 1|ee-gs|ee-vu|ee-vu-gs] [--mark <frame>] [--pace <hz>] [--final-state 1] [--time-vu 1] [--isa auto|sse2|sse41|avx2|ee=<isa>,vu1=<isa>]\n", stderr);
     return 2;
 }
 
@@ -33,8 +46,14 @@ int main(int argc, char **argv) {
     auto &o = ps2::g_options;
     o.rtc = 1104537600;  // 2005-01-01 00:00 UTC: a run never depends on the day it is made
     o.frame_every = 0;
+    ps2::time_vu_programs() = false;  // --time-vu 1 to see VU0 and VU1 in the times printed
     t5::AuditOptions audit_options;
     std::string gs = "software";
+    t5::RunOptions run_options;
+    bool final_state = false;
+    std::string isa_request = "auto";
+    [[maybe_unused]] std::string profile;
+    [[maybe_unused]] std::uint64_t profile_from = 0;
     for (int i = 2; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--trace-iop") {
@@ -55,7 +74,18 @@ int main(int argc, char **argv) {
         else if (a == "--image") audit_options.image = v;
         else if (a == "--corrupt-code") audit_options.corrupt_frame = number();
         else if (a == "--perturb") audit_options.perturb_frame = number();
+        else if (a == "--isa") isa_request = v;
+        else if (a == "--time-vu") ps2::time_vu_programs() = number() != 0;
+        else if (a == "--final-state") final_state = number() != 0;
+        else if (a == "--threads") {
+            if (!t5::parse_threads(v, run_options.threads)) return usage();
+        } else if (a == "--mark") run_options.mark = number();
+        else if (a == "--pace") run_options.pace_hz = std::strtod(v, nullptr);
         else if (a == "--dump-ram") audit_options.dump_ram_frame = number();
+#ifdef T5_PROFILE
+        else if (a == "--profile") profile = v;
+        else if (a == "--profile-from") profile_from = number();
+#endif
         else if (a == "--press") {
             ps2::Press press;
             if (!ps2::parse_press(v, press)) return usage();
@@ -74,6 +104,10 @@ int main(int argc, char **argv) {
 #endif
     if (gs == "irongs") {
 #ifdef T5_IRONGS
+        // The renderer merges small texture uploads over a drawn target bit by bit (made for another game's few small
+        // ones). Tekken 5 streams about thirty per frame over its 256x256 target at block 11552: its older path, which
+        // stores the target once, gives the same pixels for a third of the time. The variable still overrides it.
+        if (!std::getenv("COREGS_CORE2_PATCH_BITS")) set_env("COREGS_CORE2_PATCH_BITS", "0");
         renderer = std::make_unique<coregs::Renderer>();
         coregs::Options options;
         std::string error;
@@ -98,8 +132,14 @@ int main(int argc, char **argv) {
 #endif
     } else if (gs != "software") return usage();
 
-    register_generated_code();
-    register_generated_vu();
+    t5::IsaChoice isa;
+    std::string isa_error;
+    if (!t5::choose_isa(isa_request, isa, isa_error)) {
+        std::fprintf(stderr, "[t5] --isa: %s\n", isa_error.c_str());
+        return 2;
+    }
+    t5::register_translated(isa);
+    std::fprintf(stderr, "[t5] translated code: %s\n", t5::describe(isa).c_str());
     std::uint32_t entry = 0;
     if (!ps2::load_elf(argv[1], entry)) {
         std::fprintf(stderr, "[t5] cannot load %s\n", argv[1]);
@@ -107,18 +147,31 @@ int main(int argc, char **argv) {
     }
     ps2::boot(entry, {argv[1]});
     t5::Audit audit;
+    t5::Runner runner(run_options);
     const bool auditing = !audit_options.out.empty();
     if (auditing) {
+        audit_options.vu_thread = run_options.threads == t5::Threads::ee_vu || run_options.threads == t5::Threads::ee_vu_gs;
         if (!audit.open(audit_options)) {
             std::fputs("[t5] --audit needs an existing folder and --image\n", stderr);
             return 1;
         }
-        o.on_vblank = [&] { audit.vblank(); };
     }
+    o.on_vblank = [&] {
+        if (auditing) audit.vblank();
+#ifdef T5_PROFILE
+        if (!profile.empty() && ps2::frame_count() == std::max<std::uint64_t>(profile_from, 1)) t5::profile::start();
+#endif
+        runner.vblank();
+    };
     const auto start = std::chrono::steady_clock::now();
-    ps2::run();
+    runner.run();
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+#ifdef T5_PROFILE
+    if (!profile.empty()) t5::profile::write(profile);
+#endif
+    if (final_state) std::fprintf(stderr, "[t5] final state %s\n", t5::state_line().c_str());
     if (auditing) audit.report();
+    runner.report();
     std::fprintf(stderr, "[t5] %llu frames in %.2f s; inside: IOP %.0f ms (SPU2 %.0f ms), VU0 %.0f ms, VU1 %.0f ms\n", static_cast<unsigned long long>(ps2::frame_count()),
                  seconds, ps2::subsystem_ms(ps2::Subsystem::iop), ps2::subsystem_ms(ps2::Subsystem::spu2), ps2::subsystem_ms(ps2::Subsystem::vu0_micro),
                  ps2::subsystem_ms(ps2::Subsystem::vu1_micro));
