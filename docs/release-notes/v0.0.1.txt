@@ -1,0 +1,30 @@
+[en]
+First public Technical Preview.
+- New launcher in English, Spanish, French, German and Italian; Tekken 5 starts in the same language.
+- Built-in updater: signed releases from GitHub, verified, installed side by side, with the previous version kept.
+- The game is generated on your PC from your own Tekken 5 PAL disc (SCES-53202); nothing of the game is downloaded.
+- PAL 50 Hz, PAL 60 Hz and 525p progressive; native 16:9; SSE2/SSE4.1/AVX2 chosen automatically; IronGS 0.2.0.
+[es]
+Primera Technical Preview pública.
+- Nuevo launcher en inglés, español, francés, alemán e italiano; Tekken 5 arranca en el mismo idioma.
+- Actualizador integrado: versiones firmadas desde GitHub, verificadas e instaladas en paralelo, conservando la anterior.
+- El juego se genera en tu PC a partir de tu propio disco Tekken 5 PAL (SCES-53202); no se descarga nada del juego.
+- PAL 50 Hz, PAL 60 Hz y progresivo 525p; 16:9 nativo; SSE2/SSE4.1/AVX2 automático; IronGS 0.2.0.
+[fr]
+Première Technical Preview publique.
+- Nouveau lanceur en anglais, espagnol, français, allemand et italien ; Tekken 5 démarre dans la même langue.
+- Mise à jour intégrée : versions signées depuis GitHub, vérifiées et installées côte à côte, la précédente est conservée.
+- Le jeu est généré sur votre PC à partir de votre propre disque Tekken 5 PAL (SCES-53202) ; rien du jeu n'est téléchargé.
+- PAL 50 Hz, PAL 60 Hz et progressif 525p ; 16:9 natif ; SSE2/SSE4.1/AVX2 automatique ; IronGS 0.2.0.
+[de]
+Erste öffentliche Technical Preview.
+- Neuer Launcher auf Englisch, Spanisch, Französisch, Deutsch und Italienisch; Tekken 5 startet in derselben Sprache.
+- Integrierte Updates: signierte Versionen von GitHub, geprüft und parallel installiert; die vorherige Version bleibt erhalten.
+- Das Spiel wird auf deinem PC aus deiner eigenen Tekken-5-PAL-Disc (SCES-53202) erzeugt; nichts vom Spiel wird heruntergeladen.
+- PAL 50 Hz, PAL 60 Hz und 525p progressiv; natives 16:9; SSE2/SSE4.1/AVX2 automatisch; IronGS 0.2.0.
+[it]
+Prima Technical Preview pubblica.
+- Nuovo launcher in inglese, spagnolo, francese, tedesco e italiano; Tekken 5 si avvia nella stessa lingua.
+- Aggiornamenti integrati: versioni firmate da GitHub, verificate e installate in parallelo, mantenendo la precedente.
+- Il gioco viene generato sul tuo PC dal tuo disco Tekken 5 PAL (SCES-53202); nulla del gioco viene scaricato.
+- PAL 50 Hz, PAL 60 Hz e progressivo 525p; 16:9 nativo; SSE2/SSE4.1/AVX2 automatico; IronGS 0.2.0.

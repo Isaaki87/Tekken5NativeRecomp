@@ -7,8 +7,12 @@ Tekken is a trademark and copyrighted work of Bandai Namco Entertainment. This p
 affiliated with or endorsed by Bandai Namco or Sony Interactive Entertainment. It contains no game
 data: users supply their own disc image.
 
-Components (pinned in deps.lock.json; fetched, not vendored)
------------------------------------------------------------
+Components (pinned in deps.lock.json)
+------------------------------------
+
+The Git repository fetches them (tools/fetch_deps.py). The release package carries, for the build on the
+player's PC, the pinned sources of ps2-web-recomp and SDL3 and IronGS 0.2.0 already built (libraries and public
+headers), each with its licence; it carries no game code and no game data.
 
 - ps2-web-recomp (snuri00/ps2-web-recomp @ 36006f70): MIT, Copyright (c) 2026 Samir Nuri. Static
   recompiler and runtime. runtime/src/ipu/tables.hpp is BSD-2-Clause (Play!). Both notices are in
@@ -17,10 +21,15 @@ Components (pinned in deps.lock.json; fetched, not vendored)
   0019 to 0042 are new here (Apache-2.0).
 - host/irongs_observer.hpp and .cpp: adapted from Tekken 4 Native Recomp (Apache-2.0, same owner).
 - host/play: the rate control of the sound follows the one of Tekken 4 Native Recomp (Apache-2.0, same owner).
-- IronGS 0.2.0 (@ 4d8f68a8): Apache-2.0 with MIT lineage (its NOTICE), linked unmodified by host/.
+- IronGS 0.2.0 (@ 4d8f68a8): Apache-2.0 with MIT lineage (its NOTICE), linked unmodified by host/. Its
+  repository is private; the release package has its four static libraries, its public headers, LICENSE and NOTICE.
 - Vulkan-Headers (Apache-2.0 OR MIT) and glslang 16.7.0 (build tool, not linked): needed to build IronGS.
 - SDL3: Zlib licence (licenses/SDL3-Zlib.txt), linked statically and unmodified by tekken5: window, controllers
   and sound.
 
 No GPL code is part of this project: the VU0 kernels of Tekken Tag Native Recomp are not used. No code
 of the unlicensed Rust project "tekken5-recomp" is used.
+
+Derived data in data/: vu1_recipe.txt holds offsets, lengths and SHA-256 values of pieces of the player's own
+disc, and the release's generated.sha256 holds SHA-256 values of the code eerecomp and vurecomp write. Neither
+contains game code or data.

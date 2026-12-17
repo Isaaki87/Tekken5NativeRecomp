@@ -2,11 +2,14 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 // t5disc verify <iso> [--full]     identify the disc and check the program it carries
 // t5disc extract <iso> <dir>       write the analysis inputs (protected content: use private/, which is ignored)
+// t5disc vu <iso> <recipe> <dir>   put the VU1 programs back together from the disc (data/vu1_recipe.txt), for vurecomp
 #include "disc/disc.hpp"
 
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <map>
+#include <sstream>
 
 using namespace t5::disc;
 
@@ -19,10 +22,69 @@ void save(const std::filesystem::path &p, const Bytes &b) {
     std::printf("%s  %zu  %s\n", sha256(b).c_str(), b.size(), p.filename().string().c_str());
 }
 
+// The files extract writes, kept in memory: the pieces the recipe names.
+std::map<std::string, Bytes> sources(Iso &iso) {
+    std::map<std::string, Bytes> out;
+    const File &archive = iso.file("TK5DATA3.BIN");
+    const std::uint64_t base = std::uint64_t{archive.lba} * 2048u;
+    const auto index = read_archive_index(iso.read(base, 2048), archive.size);
+    for (std::size_t i = 0; i < 7 && i < index.size(); ++i) {
+        const Bytes packed = iso.read(base + index[i].offset, index[i].size);
+        std::size_t used = 0;
+        out["module" + std::to_string(i) + ".bin"] = lzss_decode(packed, 16u << 20, used);
+        if (used != packed.size()) throw std::runtime_error("module " + std::to_string(i) + ": trailing compressed bytes");
+    }
+    out["main_image.elf"] = to_elf(compose_main_image(iso));
+    return out;
+}
+
+int vu(Iso &iso, const std::filesystem::path &recipe, const std::filesystem::path &dir) {
+    const auto src = sources(iso);
+    std::ifstream in(recipe);
+    if (!in) throw std::runtime_error("cannot read " + recipe.string());
+    std::filesystem::create_directories(dir);
+    std::string line, name, hash;
+    Bytes code;
+    int programs = 0;
+    auto finish = [&] {
+        if (name.empty()) return;
+        if (sha256(code) != hash) throw std::runtime_error("VU1 program " + name + ": not the expected bytes (different disc?)");
+        save(dir / (name + ".bin"), code);
+        ++programs;
+    };
+    while (std::getline(in, line)) {
+        std::istringstream words(line);
+        std::string kind;
+        words >> kind;
+        if (kind == "program") {
+            finish();
+            words >> name >> hash;
+            code.assign(16384, 0);
+        } else if (kind == "run") {
+            std::size_t dest = 0, offset = 0, length = 0;
+            std::string file;
+            words >> dest >> file >> offset >> length;
+            const auto it = src.find(file);
+            if (name.empty() || !words || it == src.end() || dest + length > code.size() || offset + length > it->second.size())
+                throw std::runtime_error("recipe: bad line: " + line);
+            std::memcpy(code.data() + dest, it->second.data() + offset, length);
+        } else if (!kind.empty() && kind[0] != '#') {
+            throw std::runtime_error("recipe: bad line: " + line);
+        }
+    }
+    finish();
+    std::printf("%d VU1 programs put back together\n", programs);
+    return programs ? 0 : 1;
+}
+
 int run(int argc, char **argv) {
+    if (argc == 5 && !std::strcmp(argv[1], "vu")) {
+        Iso iso(argv[2]);
+        return vu(iso, argv[3], argv[4]);
+    }
     const bool verify = argc >= 3 && !std::strcmp(argv[1], "verify"), extract = argc == 4 && !std::strcmp(argv[1], "extract");
     if (!verify && !extract) {
-        std::fprintf(stderr, "usage: t5disc verify <iso> [--full] | t5disc extract <iso> <dir>\n");
+        std::fprintf(stderr, "usage: t5disc verify <iso> [--full] | t5disc extract <iso> <dir> | t5disc vu <iso> <recipe> <dir>\n");
         return 2;
     }
     Iso iso(argv[2]);

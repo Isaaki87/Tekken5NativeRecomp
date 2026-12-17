@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Tekken 5 Native Recomp contributors
+"""Puts a release together: make_release.py --version <x.y.z> --out <dir> [options]
+
+Maintainer tool. Writes into <out>:
+  Tekken5NativeRecomp-v<version>-win64.zip   the package: launcher, tools, build kit, licences. No game content.
+  release.json, release.json.sig             signed description of the package (what the launcher's updater reads)
+  SHA256SUMS.txt
+Inside the package, app/<version>/files.json(.sig) lists every file with its SHA-256 and is signed too.
+
+Options:
+  --channel stable|preview       (stable)
+  --launcher <exe>               Tekken5Launcher.exe built by tools/build_launcher.py for this version
+  --tools <dir>                  folder with t5disc.exe, eerecomp.exe and vurecomp.exe
+  --irongs <dir>                 the host build folder whose irongs/src holds the four IronGS libraries
+  --key <file>                   private signing key (t5sign keygen); --signer <t5sign.exe>
+  --notes <file>                 release.json notes: blocks "[en]" ... "[it]"
+  --min-from <version>           oldest installed version that may update to this one (0.0.0)
+  --kit-extra <file>             a file to add to the kit as <path>=<source> (tests)
+
+The kit is what the player's PC needs to build tekken5.exe from the player's disc: the project's sources as Git
+has them, the pinned third-party sources, IronGS 0.2.0 already built (its repository is private) and the derived
+data (VU1 recipe and hashes of the code eerecomp and vurecomp must produce). Every file is checked against a list of
+what may be distributed, and no file may contain 32 bytes of the extracted game (--against <extracted image dir>)."""
+import argparse
+import datetime
+import hashlib
+import json
+import pathlib
+import subprocess
+import sys
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # in the past: a future time makes CMake configure again and again
+LANGS = ("en", "es", "fr", "de", "it")
+# Never in a package, whatever the lists below say.
+FORBIDDEN_SUFFIXES = (".iso", ".bin", ".img", ".elf", ".irx", ".ps2", ".chd", ".cso", ".state", ".gifcap", ".pem", ".key")
+FORBIDDEN_NAMES = ("SYSTEM.CNF",)
+
+
+def sha256(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def git_files(repo, *paths):
+    out = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "--", *paths], check=True, capture_output=True).stdout
+    return [p for p in out.decode("utf-8").split("\0") if p]
+
+
+def check_allowed(rel):
+    low = rel.lower()
+    name = rel.rsplit("/", 1)[-1]
+    if low.endswith(FORBIDDEN_SUFFIXES) or name in FORBIDDEN_NAMES or name.upper().startswith(("SCES_", "SLUS_", "SLPS_")):
+        sys.exit(f"refused: {rel} is of a kind that is never distributed")
+    for part in low.split("/")[:-1]:
+        if part in ("private", "generated", "iso", "build", "cache", "user", "work"):
+            sys.exit(f"refused: {rel} is under {part}/")
+
+
+def tree_list(folder):
+    lines = []
+    for p in sorted(folder.rglob("*")):
+        if p.is_file():
+            lines.append((p.relative_to(folder).as_posix(), sha256(p.read_bytes())))
+    lines.sort(key=lambda x: x[0])
+    return "".join(f"{h}  {r}\n" for r, h in lines)
+
+
+def game_pieces(folder):
+    chunks = set()
+    for p in pathlib.Path(folder).rglob("*"):
+        if p.is_file():
+            b = p.read_bytes()
+            chunks.update(c for i in range(0, len(b) - 31, 16) if len(set(c := b[i:i + 32])) > 12)
+    return chunks
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--version", required=True)
+    a.add_argument("--out", required=True)
+    a.add_argument("--channel", default="stable")
+    a.add_argument("--launcher", required=True)
+    a.add_argument("--tools", required=True)
+    a.add_argument("--irongs", required=True)
+    a.add_argument("--generated", required=True, help="folder with ee/ and vu1/ as eerecomp and vurecomp write them")
+    a.add_argument("--key", required=True)
+    a.add_argument("--signer", required=True)
+    a.add_argument("--notes", required=True)
+    a.add_argument("--min-from", default="0.0.0")
+    a.add_argument("--against", help="extracted game files: no 32 bytes of them may be in the package")
+    a.add_argument("--kit-extra", action="append", default=[])
+    o = a.parse_args()
+    o.signer = str(pathlib.Path(o.signer).resolve())
+    v = o.version
+    app = f"app/{v}/"
+    files = {}  # path in zip -> bytes
+
+    def add(rel, data):
+        check_allowed(rel)
+        if rel in files:
+            sys.exit(f"twice: {rel}")
+        files[rel] = data
+
+    launcher = pathlib.Path(o.launcher).read_bytes()
+    add("Tekken5Launcher.exe", launcher)
+    add(app + "Tekken5Launcher.exe", launcher)
+    for t in ("t5disc.exe", "eerecomp.exe", "vurecomp.exe"):
+        add(app + "tools/" + t, (pathlib.Path(o.tools) / t).read_bytes())
+
+    # Project sources as Git has them (committed), only what the build of tekken5 needs.
+    for rel in git_files(ROOT, "host", "src", "data/vu1_recipe.txt", "LICENSE", "NOTICE"):
+        add(app + "kit/" + rel, (ROOT / rel).read_bytes())
+    gen = pathlib.Path(o.generated)
+    add(app + "kit/data/generated.sha256", tree_list(gen).encode())
+    # Pinned third-party sources, exactly the checkouts tools/fetch_deps.py verified.
+    for dep, skip in (("ps2-web-recomp", ("docs/", "web/")), ("SDL3", ("test/", "examples/", "Xcode/", "VisualC", "android-project", ".github/"))):
+        repo = ROOT / "external" / dep
+        status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], check=True, capture_output=True, text=True).stdout
+        if status.strip():
+            sys.exit(f"external/{dep} has local changes: {status[:200]}")
+        for rel in git_files(repo):
+            if rel.startswith(skip):
+                continue
+            add(app + f"kit/external/{dep}/" + rel, (repo / rel).read_bytes())
+    # IronGS 0.2.0, built: public headers, the four libraries, its licence and notice.
+    ig = ROOT / "external" / "IronGS"
+    for h in sorted((ig / "include" / "coregs").glob("*.h")):
+        add(app + "kit/sdk/irongs/include/coregs/" + h.name, h.read_bytes())
+    built = pathlib.Path(o.irongs) / "irongs" / "src"
+    for lib in ("coregs.lib", "coregs_gpu.lib", "coregs_core.lib", "shaders/coregs_shaders.lib"):
+        add(app + "kit/sdk/irongs/lib/" + lib.split("/")[-1], (built / lib).read_bytes())
+    for t in ("LICENSE", "NOTICE"):
+        add(app + "kit/sdk/irongs/" + t, (ig / t).read_bytes())
+    commit = subprocess.run(["git", "-C", str(ig), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    add(app + "kit/sdk/irongs/VERSION.txt", f"IronGS 0.2.0, commit {commit}, Release, clang {get_clang()}\n".encode())
+    for extra in o.kit_extra:
+        rel, src = extra.split("=", 1)
+        files.pop(app + "kit/" + rel, None)
+        add(app + "kit/" + rel, pathlib.Path(src).read_bytes())
+
+    # Documents and licences.
+    for doc in ("README.md", "CHANGELOG.md", "LICENSE", "NOTICE"):
+        add(app + doc, (ROOT / doc).read_bytes())
+    for doc in ("README.md", "LICENSE", "NOTICE"):
+        add(doc, (ROOT / doc).read_bytes())
+    for p in sorted((ROOT / "licenses").glob("*.txt")):
+        add(app + "licenses/" + p.name, p.read_bytes())
+    add(app + "licenses/IronGS-LICENSE.txt", (ig / "LICENSE").read_bytes())
+    add(app + "licenses/IronGS-NOTICE.txt", (ig / "NOTICE").read_bytes())
+    add(app + "licenses/Tekken5NativeRecomp-LICENSE.txt", (ROOT / "LICENSE").read_bytes())
+
+    if o.against:
+        chunks = game_pieces(o.against)
+        found = [(rel, i) for rel, b in files.items() for i in range(0, len(b) - 31, 4) if b[i:i + 32] in chunks]
+        print(f"{len(chunks)} pieces of the game looked for in {len(files)} files: {len(found)} found")
+        if found:
+            sys.exit(f"refused: game data in {found[:10]}")
+
+    # files.json, signed.
+    listing = {"product": "Tekken5NativeRecomp", "version": v, "channel": o.channel,
+               "files": [{"path": p, "size": len(b), "sha256": sha256(b)} for p, b in sorted(files.items())]}
+    fj = (json.dumps(listing, indent=1, sort_keys=True) + "\n").encode()
+    out = pathlib.Path(o.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "files.json").write_bytes(fj)
+    subprocess.run([o.signer, "sign", o.key, str(out / "files.json")], check=True)
+    files[app + "files.json"] = fj
+    files[app + "files.json.sig"] = (out / "files.json.sig").read_bytes()
+
+    name = f"Tekken5NativeRecomp-v{v}-win64.zip"
+    zpath = out / name
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for rel in sorted(files):
+            info = zipfile.ZipInfo(rel, FIXED_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, files[rel])
+    pkg = zpath.read_bytes()
+
+    notes, cur = {}, None
+    for line in pathlib.Path(o.notes).read_text(encoding="utf-8").splitlines():
+        if line.strip() in tuple(f"[{l}]" for l in LANGS):
+            cur = line.strip()[1:-1]
+            notes[cur] = []
+        elif cur:
+            notes[cur].append(line)
+    notes = {k: "\n".join(x).strip() + "\n" for k, x in notes.items()}
+    if set(notes) != set(LANGS):
+        sys.exit("notes: one block per language is needed: " + ", ".join(LANGS))
+    release = {"product": "Tekken5NativeRecomp", "version": v, "channel": o.channel, "published": datetime.date.today().isoformat(),
+               "min_upgrade_from": o.min_from, "notes": notes, "files_sha256": sha256(fj),
+               "package": {"name": name, "size": len(pkg), "sha256": sha256(pkg)}}
+    (out / "release.json").write_bytes((json.dumps(release, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode())
+    subprocess.run([o.signer, "sign", o.key, str(out / "release.json")], check=True)
+    (out / "files.json").unlink()
+    (out / "files.json.sig").unlink()
+    sums = "".join(f"{sha256((out / n).read_bytes())}  {n}\n" for n in (name, "release.json", "release.json.sig"))
+    (out / "SHA256SUMS.txt").write_text(sums, encoding="ascii", newline="\n")
+    print(sums, end="")
+    print(f"{len(files)} files, package {len(pkg) / 1e6:.1f} MB")
+
+
+def get_clang():
+    try:
+        o = subprocess.run([r"C:\Program Files\LLVM\bin\clang++.exe", "--version"], capture_output=True, text=True).stdout
+        return o.split("clang version ")[1].split()[0]
+    except (OSError, IndexError):
+        return "?"
+
+
+if __name__ == "__main__":
+    main()

@@ -4,6 +4,7 @@
 #include "game.hpp"
 #include "game_disc.hpp"
 #include "menu.hpp"
+#include "menu_text.hpp"
 #include "monitor.hpp"
 
 #include "ps2/system.hpp"
@@ -35,7 +36,10 @@ namespace fs = std::filesystem;
 
 constexpr const char *kTitle = "Tekken 5 Native Recomp";
 
-void complain(const std::string &text) {
+std::string g_language = "es";  // of the settings, for the messages
+
+void complain(const std::string &spanish) {
+    const std::string text = menu_text(spanish, g_language);
     std::fprintf(stderr, "[play] %s\n", text.c_str());
     if (!std::getenv("T5_NO_DIALOGS")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kTitle, text.c_str(), nullptr);
 }
@@ -497,6 +501,7 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
     menu.page = a.menu_page;
     Settings s;
     const LoadReport report = load(menu.settings_file, s);
+    g_language = s.language;
     for (const std::string &p : report.problems) std::fprintf(stderr, "[play] %s: ignored %s\n", menu.settings_file.string().c_str(), p.c_str());
     if (!report.problems.empty()) menu.notice = "Se ignoraron " + std::to_string(report.problems.size()) + " líneas no válidas de la configuración.";
     const std::string known = s.iso;

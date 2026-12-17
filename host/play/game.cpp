@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 #include "game.hpp"
+#include "menu_text.hpp"
 #include "runtime_video.hpp"
 
 #include "game_disc.hpp"
@@ -109,7 +110,7 @@ bool Game::prepare(std::string &error) {
         const bool usable = recover_card(card, note);
         if (!note.empty()) {
             std::fprintf(stderr, "[mc] %s\n", note.c_str());
-            if (!std::getenv("T5_NO_DIALOGS")) SDL_ShowSimpleMessageBox(usable ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_WARNING, "Tekken 5 Native Recomp", note.c_str(), nullptr);
+            if (!std::getenv("T5_NO_DIALOGS")) SDL_ShowSimpleMessageBox(usable ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_WARNING, "Tekken 5 Native Recomp", menu_text(note, s_.language).c_str(), nullptr);
         }
         if (usable) {
             o.memcard_path = card.string();

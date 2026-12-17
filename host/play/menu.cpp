@@ -4,6 +4,7 @@
 
 #include "game_disc.hpp"
 #include "input.hpp"
+#include "menu_text.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -69,6 +70,7 @@ private:
     void build_player(int p);
     void draw();
     void text(float x, float y, const std::string &t, SDL_Color c);
+    std::string tr(const std::string &t) const { return menu_text(t, s_.language); }
     void handle(const SDL_Event &e);
     void move(int by);
     void check_disc_again();
@@ -230,7 +232,7 @@ void Menu::build_system() {
     items_.push_back(pick("Monitor de rendimiento", s_.monitor, {{"off", "No"}, {"fps", "Solo FPS"}, {"full", "Completo"}}, "Se ve sobre el juego. Para medir sin influir, déjalo apagado: el registro se guarda igual."));
     items_.push_back(toggle("Modo diagnóstico", s_.diagnostics, "Guarda medidas de cada fotograma en user/diag al salir. Necesita reiniciar el juego."));
     items_.push_back(pick("Instrucciones (ISA)", s_.isa, {{"auto", "Automática"}, {"sse2", "SSE2"}, {"sse41", "SSE4.1"}, {"avx2", "AVX2"}}, "Automática elige la mejor de este procesador. Necesita reiniciar el juego."));
-    items_.push_back(pick("Idioma de la consola", s_.language, {{"es", "Español"}, {"en", "Inglés"}, {"fr", "Francés"}, {"de", "Alemán"}, {"it", "Italiano"}}, "Necesita reiniciar el juego."));
+    items_.push_back(pick("Idioma de la consola", s_.language, {{"en", "English"}, {"es", "Español"}, {"fr", "Français"}, {"de", "Deutsch"}, {"it", "Italiano"}}, "Necesita reiniciar el juego."));
     items_.push_back(toggle("Arranque rápido", s_.fast_boot, "Pasa StarBlade pulsando START por ti en cuanto el juego lo permite. No: arranque original."));
     items_.push_back(toggle("Tarjeta de memoria", s_.memory_card, "Tarjeta de 8 MB en la ranura 1, en la carpeta user. Necesita reiniciar el juego."));
     items_.push_back({"Verificar el disco entero", "Compara toda la imagen con el volcado de referencia. Tarda unos segundos.", nullptr, nullptr, [this] { whole_disc(); }});
@@ -342,15 +344,15 @@ void Menu::draw() {
     static constexpr const char *kTitles[] = {"TEKKEN 5 NATIVE RECOMP", "IMAGEN Y PANTALLA", "SONIDO Y MANDO", "SISTEMA Y DIAGNÓSTICO", "ELEGIR EL DISCO", "CONTROLES DEL JUGADOR 1", "CONTROLES DEL JUGADOR 2"};
     SDL_SetRenderDrawColor(renderer_, 16, 16, 24, 255);
     SDL_RenderClear(renderer_);
-    text(16, 12, kTitles[static_cast<std::size_t>(page_)], kGold);
+    text(16, 12, tr(kTitles[static_cast<std::size_t>(page_)]), kGold);
     DiscCheck disc;
     {
         const std::lock_guard lock(shared_.m);
         disc = shared_.disc;
     }
-    if (page_ == Page::files) text(16, 26, folder_.empty() ? std::string("Unidades") : folder_.string().substr(0, 78), kGrey);
-    else if (!binding_page()) text(16, 26, working_ ? "Comprobando el disco..." : disc.message.substr(0, 78), working_ ? kGrey : disc.ok ? kGreen : kRed);
-    else text(184, 26, "Teclado           Mando", kGrey);
+    if (page_ == Page::files) text(16, 26, folder_.empty() ? tr("Unidades") : folder_.string().substr(0, 78), kGrey);
+    else if (!binding_page()) text(16, 26, working_ ? tr("Comprobando el disco...") : tr(disc.message).substr(0, 78), working_ ? kGrey : disc.ok ? kGreen : kRed);
+    else text(184, 26, tr("Teclado           Mando"), kGrey);
     const int rows = (kHeight - 44 - 48) / kRow;
     if (at_ < top_) top_ = at_;
     if (at_ >= top_ + rows) top_ = at_ - rows + 1;
@@ -362,17 +364,17 @@ void Menu::draw() {
             SDL_SetRenderDrawColor(renderer_, 110, 24, 24, 255);
             SDL_RenderFillRect(renderer_, &bar);
         }
-        text(16, y, item.label, kWhite);
-        if (bind_ == i && binding_page()) text(184, y, "pulsa una tecla o un botón...", kGold);
-        else if (item.value) text(binding_page() ? 184.f : 232.f, y, (item.change && i == at_ ? "< " : "") + item.value() + (item.change && i == at_ ? " >" : ""), i == at_ ? kGold : kGrey);
+        text(16, y, tr(item.label), kWhite);
+        if (bind_ == i && binding_page()) text(184, y, tr("pulsa una tecla o un botón..."), kGold);
+        else if (item.value) text(binding_page() ? 184.f : 232.f, y, (item.change && i == at_ ? "< " : "") + tr(item.value()) + (item.change && i == at_ ? " >" : ""), i == at_ ? kGold : kGrey);
     }
-    const std::string &help = items_[static_cast<std::size_t>(at_)].help;
+    const std::string help = tr(items_[static_cast<std::size_t>(at_)].help);
     const std::size_t cut = help.size() > 76 ? help.rfind(' ', 76) : std::string::npos;  // two lines at most
     text(16, kHeight - 43, help.substr(0, cut), kGrey);
     if (cut != std::string::npos) text(16, kHeight - 31, help.substr(cut + 1), kGrey);
-    std::string note = !status_.empty() ? status_ : c_.notice;
-    if (note.empty() && c_.in_game && restart_needed()) note = "Cambios pendientes: se aplican con REINICIAR EL JUEGO o la próxima vez.";
-    text(16, kHeight - 16, note.empty() ? "Mando: cruceta, A aceptar, B volver, LB/RB saltar" : note.substr(0, 78), note.empty() ? kGrey : kGold);
+    std::string note = tr(!status_.empty() ? status_ : c_.notice);
+    if (note.empty() && c_.in_game && restart_needed()) note = tr("Cambios pendientes: se aplican con REINICIAR EL JUEGO o la próxima vez.");
+    text(16, kHeight - 16, note.empty() ? tr("Mando: cruceta, A aceptar, B volver, LB/RB saltar") : note.substr(0, 78), note.empty() ? kGrey : kGold);
     SDL_RenderPresent(renderer_);
 }
 
@@ -490,7 +492,7 @@ MenuResult Menu::run() {
     const bool full = s_.window != "window" && c_.capture.empty();
     SDL_Rect area{0, 0, kWidth * scale, kHeight * scale};
     if (full) SDL_GetDisplayBounds(c_.over ? SDL_GetDisplayForWindow(c_.over) : SDL_GetPrimaryDisplay(), &area);
-    if (!SDL_CreateWindowAndRenderer("Tekken 5 Native Recomp - configuración", area.w, area.h,
+    if (!SDL_CreateWindowAndRenderer(tr("Tekken 5 Native Recomp - configuración").c_str(), area.w, area.h,
                                      SDL_WINDOW_HIGH_PIXEL_DENSITY | (full ? SDL_WINDOW_BORDERLESS : SDL_WINDOW_RESIZABLE) | (c_.in_game ? SDL_WINDOW_ALWAYS_ON_TOP : 0), &window_, &renderer_)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Tekken 5 Native Recomp", SDL_GetError(), nullptr);
         return c_.in_game ? MenuResult::play : MenuResult::quit;
