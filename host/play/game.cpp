@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 #include "game.hpp"
+#include "runtime_video.hpp"
 
 #include "game_disc.hpp"
 
@@ -8,6 +9,7 @@
 #include "../irongs_observer.hpp"
 
 #include "ps2/memory.hpp"
+#include "ipu/ipu.hpp"
 #include "ps2/system.hpp"
 
 #ifdef _WIN32
@@ -90,7 +92,12 @@ std::uint16_t FastBoot::step(std::uint64_t frame) {
 bool Game::prepare(std::string &error) {
     auto &o = ps2::g_options;
     if (!extract_boot(s_.iso, user_ / "cache", boot_, error)) return false;
+    if (!configure_video(o, video_, s_.aspect, s_.video)) {
+        error = "Unsupported aspect ratio or video mode";
+        return false;
+    }
     o.disc_path = s_.iso;
+    requested_width_ = s_.aspect == "16:9" ? 1 : s_.aspect == "4:3" ? 0 : -1;
     o.frame_every = 0;
     ps2::time_vu_programs() = false;
     static constexpr std::pair<const char *, int> kLanguages[] = {{"en", 1}, {"fr", 2}, {"es", 3}, {"de", 4}, {"it", 5}};
@@ -118,7 +125,6 @@ bool Game::prepare(std::string &error) {
         error = "cannot load " + boot_.string();
         return false;
     }
-    video_.choose(s_.video);
     std::vector<std::string> arguments = video_.arguments();
     arguments.insert(arguments.begin(), boot_.string());
     ps2::boot(entry, arguments);
@@ -154,10 +160,11 @@ bool Game::prepare(std::string &error) {
         std::string why;
         if (!sound_.open(s_.audio_ms, s_.volume, why)) std::fprintf(stderr, "[play] no sound: %s\n", why.c_str());
         else ps2::set_audio_sink([this](const std::int16_t *samples, std::size_t frames) {
-            if (booted_) sound_.push(samples, frames);
+            if (first_output_.load() != UINT64_MAX) sound_.push(samples, frames);
         });
     }
     booted_ = a_.fast_boot < 0 ? !s_.fast_boot : a_.fast_boot == 0;
+    if (booted_) first_output_ = 0;
     return true;
 }
 
@@ -309,8 +316,7 @@ void Game::show(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase p
     if (const std::uint64_t size = size_.exchange(0)) r.resize_window(static_cast<std::uint32_t>(size >> 32), static_cast<std::uint32_t>(size));
     if (aspect_changed_.exchange(false)) r.set_display_aspect(true, aspect_);
     if (shot_.exchange(false) || std::find(a_.shots.begin(), a_.shots.end(), frame) != a_.shots.end()) screenshot(r, frame, phase);
-    if (!booted_ && frame <= 2) r.present(phase);  // black: the first present of a session is slow, and nobody waits for this one
-    if (!booted_ || hidden_) {                     // nothing to see yet, or nobody looking
+    if (!visible_frame(frame, first_output_.load()) || hidden_) {                     // nothing to see yet, or nobody looking
         shown_ = {};
         return;
     }
@@ -372,11 +378,28 @@ bool Game::boot_step(std::uint64_t frame) {
     const std::uint16_t buttons = fast_.step(frame);
     ps2::set_pad_buttons(fast_.done() ? std::uint16_t{0} : buttons);
     if (!fast_.done()) return false;
-    booted_ = true;
     boot_frame_ = frame;
+    booted_ = true;  // publish boot_frame_ to the GS worker
     boot_ms_ = std::chrono::duration<double, std::milli>(Clock::now() - began_).count();
     std::fprintf(stderr, "[play] start-up done at frame %llu after %.2f s\n", static_cast<unsigned long long>(frame), boot_ms_ / 1000);
     return true;
+}
+
+// PAL SCES_532.02. IPU_CTRL and IPU_BP reads do not consume the bitstream.
+// After setup, require a populated input FIFO and consumed bits in a picture.
+// Publish one common lower bound for PCM and the asynchronous GS queue.
+void Game::observe_movie(std::uint64_t frame) {
+    const auto ctrl = ps2::ipu::read32(0x10002010);
+    const auto bp = ps2::ipu::read32(0x10002020);
+    if (ctrl == 0x00800000 && !bp) movie_setup_ = true;
+    if (!movie_setup_ || !(ctrl & 0x07000000) || !(ctrl & 15) || !(bp & 0x7f)) return;
+    movie_ready_ = true;
+    if (requested_width_ >= 0) {
+        const auto result = sync_native_aspect(ps2::g_ram, ps2::kRamSize, requested_width_ != 0);
+        std::fprintf(stderr, "[display] width %d -> %d (-1 means unsupported layout)\n", result, requested_width_);
+    }
+    if (first_output_ != 0) first_output_ = frame;
+    std::fprintf(stderr, "[display] movie %llu ctrl=%x bp=%x\n", static_cast<unsigned long long>(frame), ctrl, bp);
 }
 
 bool Game::wait_while_paused() {
@@ -396,6 +419,23 @@ void Game::vblank() {
     const std::uint64_t frame = ps2::frame_count();
     const auto arrived = Clock::now();
     video_.step(frame);
+    // A missed movie must never expose the loader. Use the existing orderly
+    // shutdown path (including card flush). This deadline cannot open output.
+    if (!quit_ && !movie_ready_) {
+        if (booted_) observe_movie(frame);
+        if (first_output_ == UINT64_MAX) {
+            movie_wait_seconds_ += 1.0 / (ps2::g_options.pal ? 50.0 : 60.0);
+            if (movie_wait_seconds_ >= 45.0) {
+                std::lock_guard lock(m_);
+                error_ = "No se detectó la introducción. Se ha cerrado la sesión sin mostrar la carga. "
+                         "Reinicia con --setup y revisa el disco y la tarjeta. Desactiva el arranque rápido "
+                         "solo si quieres ver la carga original.";
+                std::fprintf(stderr, "[display] %s\n", error_.c_str());
+                failed_ = true;
+                quit_ = true;
+            }
+        }
+    }
     hz_ = ps2::g_options.pal ? 50 : 60;
     bool fresh = false;  // the count of time starts again here
     if (!booted_) fresh = boot_step(frame);

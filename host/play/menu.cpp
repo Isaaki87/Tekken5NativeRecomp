@@ -213,7 +213,7 @@ void Menu::build_image() {
     items_.push_back(pick("Escalado a la pantalla", s_.upscale, {{"fsr", "FSR 1"}, {"lanczos", "Lanczos"}, {"bilinear", "Bilineal"}}, "FSR 1 al ampliar y Lanczos al reducir, como en Tekken 4. Necesita reiniciar el juego."));
     items_.push_back(pick("Nitidez", s_.sharpness, {{"off", "No"}, {"soft", "Suave"}, {"medium", "Media"}, {"strong", "Fuerte"}}, "Realce RCAS de FSR. No actúa con el escalado bilineal. Necesita reiniciar el juego."));
     items_.push_back(toggle("Suavizado de bordes", s_.fxaa, "FXAA. Suaviza también un poco los textos. Necesita reiniciar el juego."));
-    items_.push_back(pick("Formato de imagen", s_.aspect, {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"fill", "Llenar la pantalla"}}, "Para 16:9, elige también PANORÁMICO en OPCIONES, AJUSTES DE PANTALLA, de Tekken 5."));
+    items_.push_back(pick("Formato de imagen", s_.aspect, {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"fill", "Llenar la pantalla"}}, "La consola recibe el formato al arrancar. Si el juego conserva otro ajuste, revisa PANORÁMICO en AJUSTES DE PANTALLA."));
     items_.push_back(pick("Presentación", s_.present, {{"mailbox", "Sin cortes, sin esperas"}, {"fifo", "Con sincronía vertical"}, {"immediate", "Inmediata (con cortes)"}}, "Recomendada: sin cortes, sin esperas. Necesita reiniciar el juego."));
     add_back();
 }

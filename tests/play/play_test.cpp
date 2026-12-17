@@ -100,6 +100,25 @@ void settings(const fs::path &dir) {
     const LoadReport bad = load(f, c);
     check(bad.problems.size() == 6 && c.scale == 2 && c.isa == "auto" && c.volume == 50, "bad lines reported, defaults kept, the rest read");
 
+    // File format coverage only. This does not establish guest mode support.
+    for (const char *aspect : {"4:3", "16:9"}) {
+        for (const char *video : {"pal50", "pal60", "525p"}) {
+            Settings saved;
+            saved.aspect = aspect;
+            saved.video = video;
+            for (int pass = 0; pass < 2; ++pass) {
+                saved.output = pass ? "native" : "720";
+                saved.scale = pass ? 4 : 2;
+                saved.present = pass ? "fifo" : "mailbox";
+                Settings restored;
+                check(save(f, saved) && load(f, restored).problems.empty() &&
+                      restored.aspect == aspect && restored.video == video &&
+                      restored.output == saved.output && restored.scale == saved.scale &&
+                      restored.present == saved.present, "video and presentation round trip independently");
+            }
+        }
+    }
+
     Settings d, e;
     check(d.window == "fullscreen" && d.video == "pal50" && d.threads == "ee-vu-gs" && d.isa == "auto" && d.fast_boot && d.memory_card && profile_of(d) == 1, "first start: whole screen, 50 Hz, three threads, the balanced profile");
     for (std::size_t i = 0; i < kProfiles.size(); ++i) {

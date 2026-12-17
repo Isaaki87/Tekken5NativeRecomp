@@ -131,6 +131,11 @@ private:
 
     // Emulation thread.
     FastBoot fast_;
+    std::atomic<std::uint64_t> first_output_{UINT64_MAX};
+    double movie_wait_seconds_ = 0;
+    bool movie_ready_ = false, movie_setup_ = false;
+    int requested_width_ = -1;
+    void observe_movie(std::uint64_t frame);
     Backlog backlog_;
     int closing_ = 0;
     Clock::time_point due_{}, released_{}, began_{};

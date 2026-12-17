@@ -135,3 +135,8 @@ if(T5_X86)
         add_test(NAME isa_gate COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/isa_gate.py ${CMAKE_BINARY_DIR})
     endif()
 endif()
+
+add_executable(runtime_video_test tests/play/runtime_video_test.cpp host/video_mode.cpp)
+target_include_directories(runtime_video_test PRIVATE host)
+target_include_directories(runtime_video_test SYSTEM PRIVATE ${PS2WR}/runtime/include)
+add_test(NAME runtime_video COMMAND runtime_video_test)
