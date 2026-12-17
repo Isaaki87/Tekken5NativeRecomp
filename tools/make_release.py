@@ -68,12 +68,18 @@ def tree_list(folder):
     return "".join(f"{h}  {r}\n" for r, h in lines)
 
 
+def periodic(c):
+    """True for a piece that repeats itself every 16 bytes or less (00 01 02 .. 0f 00 01 .., a shuffle table every
+    compiler emits): such pieces are not the game's, wherever they also appear."""
+    return any(c[p:] == c[:-p] for p in range(1, 17))
+
+
 def game_pieces(folder):
     chunks = set()
     for p in pathlib.Path(folder).rglob("*"):
         if p.is_file():
             b = p.read_bytes()
-            chunks.update(c for i in range(0, len(b) - 31, 16) if len(set(c := b[i:i + 32])) > 12)
+            chunks.update(c for i in range(0, len(b) - 31, 16) if len(set(c := b[i:i + 32])) > 12 and not periodic(c))
     return chunks
 
 
