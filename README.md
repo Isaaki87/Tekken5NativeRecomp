@@ -2,7 +2,7 @@
 
 **Tekken 5 (PlayStation 2, PAL) statically recompiled to native x86-64 code for Windows.**
 
-![Version](https://img.shields.io/badge/version-0.0.1-blue)
+![Version](https://img.shields.io/badge/version-0.0.2-blue)
 ![Status](https://img.shields.io/badge/status-Technical%20Preview-yellow)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
 ![Renderer](https://img.shields.io/badge/renderer-IronGS%200.2.0%20%2F%20Vulkan-red)
@@ -124,7 +124,7 @@ Default keyboard: W A S D directions, U I O / J K L for the PS2 buttons, Enter f
 
 - **Technical Preview.** Tested on one Windows 11 desktop PC. Not tested on a ROG Ally X, on other handhelds, on
   AMD or Intel GPUs, or on Windows 10.
-- Clean-Windows certification (a PC that never had Visual Studio or its runtime) is pending; see the changelog.
+- Not yet certified on a clean Windows (a PC that never had Visual Studio or its runtime).
 - **Devil Within** and **Arcade History** are separate programs on the disc and are not recompiled: choosing them
   closes the game (the memory card is kept).
 - The fast start presses START for you on the StarBlade loading screen; it can be turned off in the settings.
