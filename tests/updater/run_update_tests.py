@@ -3,7 +3,8 @@
 # Copyright (c) 2026 Tekken 5 Native Recomp contributors
 """Certification of the updater between two test versions: run_update_tests.py <install> <r1> <r2> <work>
 
-<install>: a folder where release r1 is installed and its game generated (the launcher's --generate).
+<install>: a folder where release r1 is installed and its game ready: generated (--generate), or, for a package
+           that carries the game built (model A), the disc checked (--prepare).
 <r1>, <r2>: folders made by tools/make_release.py for two test versions signed with the test key, r2 newer.
 <work>: scratch folder (mock server config, crafted releases, results.json).
 The launcher is driven from its command line; a stand-in for GitHub (mock_github.py) serves the releases.
@@ -69,6 +70,15 @@ def leftovers():
     return out
 
 
+def ready(out):
+    """--status says the game of the version in use is ready: generated here, or built in its package and intact."""
+    return "game generated" in out or ("game prebuilt" in out and "prebuilt damaged" not in out)
+
+
+def prebuilt(r):
+    return bool(json.loads((r / "release.json").read_text(encoding="utf-8")).get("prebuilt"))
+
+
 def record(name, ok, detail):
     results.append({"scenario": name, "ok": bool(ok), "detail": detail})
     print(("PASS " if ok else "FAIL ") + name + ": " + detail, flush=True)
@@ -113,7 +123,7 @@ def main():
         code, out = launcher("--check")
         record("offline", code == 2 and state()["current"] == v1, f"exit {code}; {out.strip().splitlines()[-1]}")
         code, out = launcher("--status")
-        record("offline_status_game_ready", code == 0 and "game generated" in out, out.strip().splitlines()[-1])
+        record("offline_status_game_ready", code == 0 and ready(out), out.strip().splitlines()[-1])
 
         serve()
         server = subprocess.Popen([sys.executable, "-I", str(HERE / "mock_github.py"), str(PORT), str(cfg)])
@@ -171,7 +181,7 @@ def main():
             ok = code == 3 and state()["current"] == v1 and not (inst / "app" / v2).exists() and not [x for x in leftovers() if x.endswith((".staging", ".old"))]
             record(f"install_failure_{point}_recovered", ok, f"exit {code}; current {state()['current']}; left {leftovers()}")
             code, out2 = launcher("--status")
-            record(f"after_failure_{point}_game_ready", "game generated" in out2 and sha(inst / "app" / v1 / "tekken5.exe") == game0, out2.strip().splitlines()[-1])
+            record(f"after_failure_{point}_game_ready", ready(out2) and sha(inst / "app" / v1 / "tekken5.exe") == game0, out2.strip().splitlines()[-1])
 
         # 8. Download cut after 3 MB, then the real update: resumes with Range and installs.
         shutil.rmtree(inst / "downloads", ignore_errors=True)
@@ -186,15 +196,20 @@ def main():
         root_ok = sha(inst / "Tekken5Launcher.exe") == sha(inst / "app" / v2 / "Tekken5Launcher.exe")
         gen = (inst / "app" / v2 / "generated.ini").read_text(encoding="utf-8") if (inst / "app" / v2 / "generated.ini").exists() else ""
         record("interrupted_download_resumed", resumed and "interrupted" in out, "Range request seen" if resumed else "no Range request")
-        record("update_installed", code == 0 and st["current"] == v2 and st["previous"] == v1 and root_ok and f"version = {v2}" in gen,
+        built = prebuilt(r2) and (inst / "app" / v2 / "tekken5.exe").exists()
+        record("update_installed", code == 0 and st["current"] == v2 and st["previous"] == v1 and root_ok and (f"version = {v2}" in gen or built),
                f"exit {code} in {took:.0f} s; state {st}; root launcher swapped {root_ok}")
         record("user_files_kept", user_snapshot() == user0, f"{len(user0)} files compared")
         # Same kit and tools in both versions (only the launcher differs): the game is carried over, not compiled again.
         if os.environ.get("T5_EXPECT_REUSE") == "1":
             game2 = sha(inst / "app" / v2 / "tekken5.exe") if (inst / "app" / v2 / "tekken5.exe").exists() else ""
             record("game_reused_without_compiling", f"reused_from = {v1}" in gen and game2 == game0, f"{took:.0f} s; tekken5.exe {game2[:16]}")
+        if prebuilt(r2):
+            # Model A: the game came in the package; nothing was built, no build tools were prepared.
+            made = [n for n in ("toolchain", "cache") if (inst / n).exists()] + [n for n in ("build", "gen", "src") if (inst / "work" / n).exists()]
+            record("game_built_in_package_nothing_compiled", built and not made and not gen, f"{took:.0f} s; made {made}")
         code, out = launcher("--status")
-        record("new_version_status", code == 0 and f"current {v2}" in out and "game generated" in out, out.strip().splitlines()[-1])
+        record("new_version_status", code == 0 and f"current {v2}" in out and ready(out), out.strip().splitlines()[-1])
 
         # 9. Back to the previous version, and the automatic check leaves the version gone back from alone.
         code, out = launcher("--rollback")
@@ -202,7 +217,7 @@ def main():
         ini = launcher_ini.read_text(encoding="utf-8")
         record("rollback", code == 0 and st["current"] == v1 and st["previous"] == v2 and f"skip_version = {v2}" in ini, f"state {st}")
         code, out = launcher("--status")
-        record("rollback_game_ready", "game generated" in out and sha(inst / "app" / v1 / "tekken5.exe") == game0, out.strip().splitlines()[-1])
+        record("rollback_game_ready", ready(out) and sha(inst / "app" / v1 / "tekken5.exe") == game0, out.strip().splitlines()[-1])
         record("user_files_kept_after_rollback", user_snapshot() == user0, f"{len(user0)} files compared")
         code, out = launcher("--rollback")
         record("roll_forward", state()["current"] == v2, f"state {state()}")

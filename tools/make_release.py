@@ -22,6 +22,10 @@ Options:
   --min-from <version>           oldest installed version that may update to this one (0.0.0)
   --kit-extra <file>             a file to add to the kit as <path>=<source> (tests)
   --llvm-zip <zip>               the LLVM release asset data/toolchain.json names, to publish with this release
+  --game <dir>                   model A: tekken5.exe already built (by the maintainer, from the maintainer's disc) and the
+                                 Visual C++ runtime DLLs it was built with. The package then carries the game and no kit,
+                                 no translators and no build tools: the player's PC only checks the disc. release.json
+                                 says "prebuilt": true. Publishing such a package needs the rights to distribute it.
 
 The kit is what the player's PC needs to build tekken5.exe from the player's disc: the project's sources as Git
 has them, the pinned third-party sources, IronGS 0.2.0 already built (its repository is private) and the derived
@@ -42,6 +46,8 @@ LANGS = ("en", "es", "fr", "de", "it")
 # Never in a package, whatever the lists below say.
 FORBIDDEN_SUFFIXES = (".iso", ".bin", ".img", ".elf", ".irx", ".ps2", ".chd", ".cso", ".state", ".gifcap", ".pem", ".key")
 FORBIDDEN_NAMES = ("SYSTEM.CNF",)
+# Microsoft's Visual C++ runtime that tekken5.exe imports (redistributable files of the Visual C++ build tools).
+RUNTIME_DLLS = ("msvcp140.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll", "vcruntime140_1.dll")
 
 
 def sha256(b):
@@ -78,12 +84,29 @@ def periodic(c):
     return any(c[p:] == c[:-p] for p in range(1, 17))
 
 
+def progression(c):
+    """True for a piece that counts: 0 1 2 3 .., as bytes or as 16, 32 or 64-bit numbers, after a run of zeros or not
+    (identity and index tables that compilers, Microsoft's runtime and the game all have). Not the game's either."""
+    for skip in range(0, 17):
+        if skip and c[skip - 1] != 0:
+            break
+        rest = c[skip:]
+        for w in (1, 2, 4, 8):
+            n = len(rest) // w
+            if n < 4 or skip % w:
+                continue
+            v = [int.from_bytes(rest[i * w:(i + 1) * w], "little") for i in range(n)]
+            if len({(v[i + 1] - v[i]) % (1 << (8 * w)) for i in range(n - 1)}) == 1:
+                return True
+    return False
+
+
 def game_pieces(folder):
     chunks = set()
     for p in pathlib.Path(folder).rglob("*"):
         if p.is_file():
             b = p.read_bytes()
-            chunks.update(c for i in range(0, len(b) - 31, 16) if len(set(c := b[i:i + 32])) > 12 and not periodic(c))
+            chunks.update(c for i in range(0, len(b) - 31, 16) if len(set(c := b[i:i + 32])) > 12 and not periodic(c) and not progression(c))
     return chunks
 
 
@@ -94,8 +117,9 @@ def main():
     a.add_argument("--channel", default="stable")
     a.add_argument("--launcher", required=True)
     a.add_argument("--tools", required=True)
-    a.add_argument("--irongs", required=True)
-    a.add_argument("--generated", required=True, help="folder with ee/ and vu1/ as eerecomp and vurecomp write them")
+    a.add_argument("--irongs", help="needed without --game")
+    a.add_argument("--generated", help="needed without --game: "
+                   "folder with ee/ and vu1/ as eerecomp and vurecomp write them")
     a.add_argument("--key", required=True)
     a.add_argument("--signer", required=True)
     a.add_argument("--notes", required=True)
@@ -103,6 +127,7 @@ def main():
     a.add_argument("--against", help="extracted game files: no 32 bytes of them may be in the package")
     a.add_argument("--kit-extra", action="append", default=[])
     a.add_argument("--llvm-zip")
+    a.add_argument("--game", help="model A: folder with the built tekken5.exe and its runtime DLLs")
     o = a.parse_args()
     o.signer = str(pathlib.Path(o.signer).resolve())
     v = o.version
@@ -118,45 +143,57 @@ def main():
     launcher = pathlib.Path(o.launcher).read_bytes()
     add("Tekken5Launcher.exe", launcher)
     add(app + "Tekken5Launcher.exe", launcher)
-    for t in ("t5disc.exe", "eerecomp.exe", "vurecomp.exe"):
+    prebuilt = bool(o.game)
+    if not prebuilt and not (o.irongs and o.generated):
+        sys.exit("--irongs and --generated are needed to put the build kit in the package (or --game for a built one)")
+    for t in ("t5disc.exe",) if prebuilt else ("t5disc.exe", "eerecomp.exe", "vurecomp.exe"):
         add(app + "tools/" + t, (pathlib.Path(o.tools) / t).read_bytes())
+    if prebuilt:
+        game = pathlib.Path(o.game)
+        add(app + "tekken5.exe", (game / "tekken5.exe").read_bytes())
+        for dll in RUNTIME_DLLS:
+            add(app + dll, (game / dll).read_bytes())
+        if o.llvm_zip:
+            sys.exit("--llvm-zip: a package with the game built needs no build tools")
 
-    # Project sources as Git has them (committed), only what the build of tekken5 needs.
-    for rel in git_files(ROOT, "host", "src", "data/vu1_recipe.txt", "data/toolchain.json", "LICENSE", "NOTICE"):
-        add(app + "kit/" + rel, (ROOT / rel).read_bytes())
-    gen = pathlib.Path(o.generated)
-    add(app + "kit/data/generated.sha256", tree_list(gen).encode())
-    # Pinned third-party sources, exactly the checkouts tools/fetch_deps.py verified.
-    for dep, skip in (("ps2-web-recomp", ("docs/", "web/")), ("SDL3", ("test/", "examples/", "Xcode/", "VisualC", "android-project", ".github/"))):
-        repo = ROOT / "external" / dep
-        status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], check=True, capture_output=True, text=True).stdout
-        if status.strip():
-            sys.exit(f"external/{dep} has local changes: {status[:200]}")
-        for rel in git_files(repo):
-            if rel.startswith(skip):
-                continue
-            add(app + f"kit/external/{dep}/" + rel, (repo / rel).read_bytes())
-    # IronGS 0.2.0, built: public headers, the four libraries, its licence and notice.
     ig = ROOT / "external" / "IronGS"
-    for h in sorted((ig / "include" / "coregs").glob("*.h")):
-        add(app + "kit/sdk/irongs/include/coregs/" + h.name, h.read_bytes())
-    built = pathlib.Path(o.irongs) / "irongs" / "src"
-    for lib in ("coregs.lib", "coregs_gpu.lib", "coregs_core.lib", "shaders/coregs_shaders.lib"):
-        add(app + "kit/sdk/irongs/lib/" + lib.split("/")[-1], (built / lib).read_bytes())
-    for t in ("LICENSE", "NOTICE"):
-        add(app + "kit/sdk/irongs/" + t, (ig / t).read_bytes())
-    commit = subprocess.run(["git", "-C", str(ig), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-    add(app + "kit/sdk/irongs/VERSION.txt", f"IronGS 0.2.0, commit {commit}, Release, clang {get_clang()}\n".encode())
-    for extra in o.kit_extra:
-        rel, src = extra.split("=", 1)
-        files.pop(app + "kit/" + rel, None)
-        add(app + "kit/" + rel, pathlib.Path(src).read_bytes())
+    if not prebuilt:
+        # Project sources as Git has them (committed), only what the build of tekken5 needs.
+        for rel in git_files(ROOT, "host", "src", "data/vu1_recipe.txt", "data/toolchain.json", "LICENSE", "NOTICE"):
+            add(app + "kit/" + rel, (ROOT / rel).read_bytes())
+        gen = pathlib.Path(o.generated)
+        add(app + "kit/data/generated.sha256", tree_list(gen).encode())
+        # Pinned third-party sources, exactly the checkouts tools/fetch_deps.py verified.
+        for dep, skip in (("ps2-web-recomp", ("docs/", "web/")), ("SDL3", ("test/", "examples/", "Xcode/", "VisualC", "android-project", ".github/"))):
+            repo = ROOT / "external" / dep
+            status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], check=True, capture_output=True, text=True).stdout
+            if status.strip():
+                sys.exit(f"external/{dep} has local changes: {status[:200]}")
+            for rel in git_files(repo):
+                if rel.startswith(skip):
+                    continue
+                add(app + f"kit/external/{dep}/" + rel, (repo / rel).read_bytes())
+        # IronGS 0.2.0, built: public headers, the four libraries, its licence and notice.
+        ig = ROOT / "external" / "IronGS"
+        for h in sorted((ig / "include" / "coregs").glob("*.h")):
+            add(app + "kit/sdk/irongs/include/coregs/" + h.name, h.read_bytes())
+        built = pathlib.Path(o.irongs) / "irongs" / "src"
+        for lib in ("coregs.lib", "coregs_gpu.lib", "coregs_core.lib", "shaders/coregs_shaders.lib"):
+            add(app + "kit/sdk/irongs/lib/" + lib.split("/")[-1], (built / lib).read_bytes())
+        for t in ("LICENSE", "NOTICE"):
+            add(app + "kit/sdk/irongs/" + t, (ig / t).read_bytes())
+        commit = subprocess.run(["git", "-C", str(ig), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        add(app + "kit/sdk/irongs/VERSION.txt", f"IronGS 0.2.0, commit {commit}, Release, clang {get_clang()}\n".encode())
+        for extra in o.kit_extra:
+            rel, src = extra.split("=", 1)
+            files.pop(app + "kit/" + rel, None)
+            add(app + "kit/" + rel, pathlib.Path(src).read_bytes())
 
-    # The pinned build tools; the launcher of this version refuses to generate without them.
-    tc = json.loads(files.get(app + "kit/data/toolchain.json", b"null") or b"null")
-    if not tc or tc.get("format") != 1:
-        sys.exit("data/toolchain.json (committed) is needed: tools/toolchain_manifest.py writes it")
-    llvm = next(c for c in tc["components"] if c["id"] == "llvm")["downloads"][0]
+        # The pinned build tools; the launcher of this version refuses to generate without them.
+        tc = json.loads(files.get(app + "kit/data/toolchain.json", b"null") or b"null")
+        if not tc or tc.get("format") != 1:
+            sys.exit("data/toolchain.json (committed) is needed: tools/toolchain_manifest.py writes it")
+        llvm = next(c for c in tc["components"] if c["id"] == "llvm")["downloads"][0]
 
     # Documents and licences.
     for doc in ("README.md", "CHANGELOG.md", "LICENSE", "NOTICE"):
@@ -212,7 +249,7 @@ def main():
     notes = {k: "\n".join(x).strip() + "\n" for k, x in notes.items()}
     if set(notes) != set(LANGS):
         sys.exit("notes: one block per language is needed: " + ", ".join(LANGS))
-    release = {"product": "Tekken5NativeRecomp", "version": v, "channel": o.channel, "published": datetime.date.today().isoformat(),
+    release = {"product": "Tekken5NativeRecomp", "version": v, "channel": o.channel, "published": datetime.date.today().isoformat(), "prebuilt": prebuilt,
                "min_upgrade_from": o.min_from, "notes": notes, "files_sha256": sha256(fj),
                "package": {"name": name, "size": len(pkg), "sha256": sha256(pkg)}}
     (out / "release.json").write_bytes((json.dumps(release, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode())

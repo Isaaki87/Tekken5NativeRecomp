@@ -43,31 +43,13 @@
       "Tekken5Launcher.exe"
     ],
     "args": [
-      "--generate",
+      "--prepare",
       "--progress",
       "--iso={input:game}"
     ],
-    "label": "Generating the game on this PC from your disc",
+    "label": "Checking your disc image (once)",
     "done": [
       "{data}/generated.ini"
-    ],
-    "options": [
-      {
-        "id": "microsoft_cpp",
-        "label": "Microsoft C++ libraries and Windows SDK",
-        "note": "Needed to build the game on your PC: downloaded from Microsoft (about 270 MB) if this PC has no matching Visual Studio. Nothing is installed in Windows.",
-        "os": [
-          "windows"
-        ],
-        "required": true,
-        "args": [
-          "--accept-microsoft-license"
-        ],
-        "license": {
-          "name": "Microsoft Visual Studio Build Tools 2022 license terms",
-          "url": "https://go.microsoft.com/fwlink/?LinkId=2179911"
-        }
-      }
     ]
   },
   "system": {
@@ -126,12 +108,13 @@
     {
       "id": "logs",
       "label": "Open Logs Folder",
-      "help": "The game's and the generation's logs, for a bug report.",
+      "help": "The game's and the launcher's logs, for a bug report.",
       "open": "logs"
     }
   ],
   "exit_codes": {
-    "4": "The game hasn't been generated for this version yet. Press Set Up Again on its page."
+    "4": "Your disc image hasn't been checked yet, or it moved. Press Set Up Again on its page.",
+    "5": "This disc image isn't the supported one (Tekken 5 PAL, SCES-53202)."
   },
   "settings": [
     {

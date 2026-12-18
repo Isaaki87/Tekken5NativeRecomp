@@ -15,13 +15,14 @@
 
 ## What this is
 
-Tekken 5 Native Recomp translates the original game program of **your own** Tekken 5 PAL disc into native code,
-on your PC, and runs it with a PlayStation 2 runtime and the IronGS Vulkan renderer. It is not an emulator and it
-is not a remake: the game's own code runs, translated ahead of time.
+Tekken 5 Native Recomp runs the original game program of Tekken 5 PAL as native x86-64 code, with a PlayStation 2
+runtime and the IronGS Vulkan renderer. It is not an emulator and it is not a remake: the game's own code runs,
+translated ahead of time.
 
-**Nothing of the game is included or downloaded.** This repository and its releases contain no game code, no game
-data and no translated game code. The launcher builds the game on your PC from your disc image the first time, and
-again after each update.
+**You need your own disc.** The package contains the launcher, the engine and the game program already translated
+to native code (`tekken5.exe`), but no disc image, no game data (models, textures, sounds, movies, stages) and no
+BIOS: the game reads all of that from your own image of the Tekken 5 PAL disc while it runs. The translated program
+is derived automatically from the original executable and has no free licence; see `NOTICE`.
 
 ## Features
 
@@ -45,24 +46,11 @@ again after each update.
 | System | Windows 10 (1903 or later) or Windows 11, 64-bit. .NET Framework 4.8 (included in Windows 10 1903+ and 11). |
 | CPU | x86-64 with SSE2 (SSE4.1 and AVX2 used when present). 4 or more cores recommended. |
 | GPU | Vulkan 1.2 or later with a current driver. |
-| Disk | About 3.5 GB: the build tools (about 1.1 GB, only when this PC has no matching ones), the generation cache, two installed versions, plus your disc image. |
-| Internet | Only for the first generation (about 395 MB of build tools) and for updates. The game plays offline. |
+| Disk | About 250 MB for two installed versions, plus your disc image. |
+| Internet | Only to download the package (about 32 MB) and for updates. The game plays offline. |
 
-**No build tools to install.** The game is built on your PC from your disc, because its translated code cannot be
-distributed. On the first generation the launcher downloads the exact tools it needs into its own `toolchain`
-folder, with no administrator rights and nothing installed in Windows:
-
-| Component | Version | From | Download |
-|---|---|---|---|
-| LLVM (clang, lld) | 23.1.4 | this project's release: the official LLVM installer's own files, cut down (`tools/make_toolchain.py`) | 75 MB |
-| CMake | 4.4.4 | Kitware's official zip | 52 MB |
-| Ninja | 1.13.2 | the official zip | 0.3 MB |
-| Microsoft C++ libraries and Windows SDK | 14.44.35207 and 10.0.26100.7705 (those of Visual Studio Build Tools 17.14.43) | Microsoft's servers, after you accept Microsoft's licence in the launcher | 266 MB |
-
-Every file is pinned by size and SHA-256 in `data/toolchain.json`, and an interrupted download continues where it
-stopped. A PC that already has these exact versions (Visual Studio 2022 Build Tools 17.14 with MSVC 14.44.35207 and
-Windows SDK 10.0.26100, LLVM 23.1.4, CMake 4.4.4, Ninja 1.13.2) uses them and downloads nothing. The launcher
-checks the free space first and says how much it needs.
+Nothing to install: the package carries the Visual C++ runtime the game needs, next to it. No build tools are
+downloaded and nothing is compiled on your PC. No administrator rights.
 
 ## Getting started
 
@@ -70,11 +58,8 @@ checks the free space first and says how much it needs.
    and check its SHA-256 against `SHA256SUMS.txt`.
 2. Extract it to a folder you can write to, for example `C:\Games\Tekken5NativeRecomp`.
 3. Run `Tekken5Launcher.exe`.
-4. Choose your disc image, pick a language, and press **Generate the game**. The first time, the launcher shows
-   which build tools it will download and how much space they need, and asks you to accept Microsoft's licence for
-   its C++ libraries and Windows SDK. Then it verifies the whole disc and compiles the translated code: a few
-   minutes on a fast PC, longer on a slow one.
-5. Press **PLAY**.
+4. Choose your disc image, pick a language, and press **PLAY**. The first time, the launcher checks the whole disc
+   image (some seconds); after that the game starts at once.
 
 Your settings, memory card, captures and logs are in the `user` folder next to the launcher. Updates never touch it.
 
@@ -87,34 +72,31 @@ Your settings, memory card, captures and logs are in the `user` folder next to t
 - **Game settings.** Opens the game's own settings menu (also F1 in game): video mode, aspect ratio, resolution,
   scaling, controls and more.
 - **Updates.** At start-up the launcher asks GitHub for a newer release of the selected channel (Stable or
-  Preview). A newer version is downloaded, verified and installed without asking. When only the launcher changed,
-  the game you generated is carried over as it is; otherwise it is generated again from your disc. Turn the check
-  off with the check box; **Check now** still works. You can always play offline.
+  Preview). A newer version is downloaded, verified and installed without asking; your disc is not checked again
+  unless you choose another image. Turn the check off with the check box; **Check now** still works. You can always
+  play offline.
 - **Diagnostic report.** Saves a text file for a bug report: versions, processor, memory, free space, the state of
-  the build tools and the end of the latest logs. Your user name, computer name, profile folder and disc image name
+  the game files and the end of the latest logs. Your user name, computer name, profile folder and disc image name
   are replaced; nothing of your saves is included.
 - **Restore version.** Goes back to the version installed before the last update.
 
 ### With RecompLauncher
 
 Every release carries a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can install the game,
-check your disc image (SCES-53202, verified against Redump), generate the game as its setup step and start it, with
-the language and the picture settings on the game's page. Under RecompLauncher:
+check your disc image (SCES-53202, verified against Redump) as its setup step and start it, with the language and
+the picture settings on the game's page. Under RecompLauncher:
 
 - RecompLauncher installs and updates the game: this launcher's own updater, channel and Restore buttons are off.
-- Everything of yours (memory card, settings, logs, captures, generation cache) is in RecompLauncher's data folder
-  for the game (`recompdata`), not in `user`.
-- The setup step downloads the same build tools as above, into the data folder's `cache`. Its setup screen has a
-  required tick for Microsoft's licence: ticking it accepts the licence, as the launcher's own dialog does. Windows
-  only: there is no Linux or Mac build, and the setup step does not run through Proton.
+- Everything of yours (memory card, settings, logs, captures) is in RecompLauncher's data folder for the game
+  (`recompdata`), not in `user`.
+- Windows only: there is no Linux or Mac build.
 
 ### Updating from 0.0.1
 
-Version 0.0.1 updates itself to 0.0.2 like any other update. Its updater builds the new version with the build
-tools 0.0.1 required, so keep them installed until the update is done; afterwards they are no longer needed (the
-launcher uses them while they are there, or downloads its own). If you already removed them, download the 0.0.2
-package, extract it over your 0.0.1 folder and start `Tekken5Launcher.exe`: your `user` folder (memory card,
-settings, language, disc path) is kept, and the game is generated again with the downloaded tools.
+Version 0.0.1 built the game on your PC; 0.0.2 brings it built, and 0.0.1's updater cannot install that kind of
+package, so it does not offer it. Download the 0.0.2 package, extract it over your 0.0.1 folder and start
+`Tekken5Launcher.exe`: your `user` folder (memory card, settings, language, disc path) is kept, 0.0.1 stays as the
+version to restore, and the build tools 0.0.1 needed are no longer used (you can uninstall them).
 
 ### How updates are protected
 
@@ -123,11 +105,10 @@ settings, language, disc path) is kept, and the game is generated again with the
 - The launcher checks that signature before using anything in it, then the package's size and SHA-256, then the
   signed list of files inside the package (`files.json`), then every file's SHA-256. A package with any extra file
   is refused.
-- A new version is unpacked and generated in a separate folder. The version in use changes only at the end, in one
+- A new version is unpacked in a separate folder. The version in use changes only at the end, in one
   atomic step. If anything fails, the version in use stays as it was. An interrupted download resumes.
-- The launcher only runs programs whose SHA-256 is in a verified list, and the game only when it is the file it
-  generated.
-- Nothing of the game is ever downloaded.
+- The launcher only runs programs whose SHA-256 is in a verified list, the game included.
+- No disc data is ever downloaded: the game reads it from your own disc image.
 
 ## Controls
 
@@ -143,10 +124,7 @@ Default keyboard: W A S D directions, U I O / J K L for the PS2 buttons, Enter f
 
 - **Technical Preview.** Tested on one Windows 11 desktop PC. Not tested on a ROG Ally X, on other handhelds, on
   AMD or Intel GPUs, or on Windows 10.
-- The game is **generated on your PC** because its translated code cannot be distributed: the first generation
-  needs an internet connection for the build tools and about 3.5 GB of disk.
-- Clean-Windows certification of the automatic build tools (a PC that never had Visual Studio, LLVM, CMake or Ninja)
-  is pending; see the changelog.
+- Clean-Windows certification (a PC that never had Visual Studio or its runtime) is pending; see the changelog.
 - **Devil Within** and **Arcade History** are separate programs on the disc and are not recompiled: choosing them
   closes the game (the memory card is kept).
 - The fast start presses START for you on the StarBlade loading screen; it can be turned off in the settings.
@@ -157,18 +135,18 @@ Default keyboard: W A S D directions, U I O / J K L for the PS2 buttons, Enter f
 
 ## Building from source (developers)
 
-The repository contains no game code. See [docs/DESARROLLO.md](docs/DESARROLLO.md) (Spanish) for the development
+The repository contains no game code: the released `tekken5.exe` is built by the maintainer from the maintainer's
+own disc with the same tools a player can use (`t5disc`, `eerecomp`, `vurecomp`, CMake, clang 23.1.4). See [docs/DESARROLLO.md](docs/DESARROLLO.md) (Spanish) for the development
 build, the reference runner `t5run` and the tests (`ctest`). Release tools: `tools/build_launcher.py`,
 `tools/build_tools.py`, `tools/make_release.py`, `tools/vu_recipe.py`.
 
 Every program in a release can be rebuilt from its tag and compared byte for byte: `Tekken5Launcher.exe` with
 `tools/build_launcher.py` (Roslyn `csc` from Visual Studio 2022 Build Tools, deterministic, .NET Framework 4.8
 reference assemblies); `t5disc.exe`, `eerecomp.exe` and `vurecomp.exe` with `tools/build_tools.py` after
-`tools/fetch_deps.py`, with clang 23.1.4. The `tekken5.exe` the launcher generates is reproducible too: the same
-release, disc and clang give the same file in any folder.
+`tools/fetch_deps.py`, with clang 23.1.4. `tekken5.exe` is reproducible too: the same sources, disc and clang give
+the same file in any folder, so anyone with the disc can rebuild it and compare its SHA-256 with the release's.
 
-IronGS, the renderer, is linked from its pinned 0.2.0 build; its repository is private, so the release package
-carries its compiled libraries and public headers (Apache-2.0, with its LICENSE and NOTICE).
+IronGS, the renderer, is linked from its pinned 0.2.0 build (Apache-2.0, with its LICENSE and NOTICE).
 
 ## Licence
 

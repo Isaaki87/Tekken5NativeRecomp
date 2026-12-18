@@ -274,12 +274,17 @@ namespace T5Launcher
         {
             return Files.FirstOrDefault(e => string.Equals(e.Path, rel, StringComparison.OrdinalIgnoreCase));
         }
+
+        // The package carries the game already built (app/<version>/tekken5.exe, signed in this list): the player's PC
+        // only checks the disc. Otherwise the game is built on the player's PC from the kit.
+        public FileEntry PrebuiltGame { get { return Find("app/" + Version + "/tekken5.exe"); } }
     }
 
     // release.json, an asset of every GitHub release: what the package is and where it can be installed. Signed.
     sealed class ReleaseManifest
     {
         public string Product, Version, Channel, Published, MinFrom, PackageName, PackageSha256, FilesSha256;
+        public bool Prebuilt;  // the package carries the game built: installing it needs no build tools
         public long PackageSize;
         public Dictionary<string, string> Notes = new Dictionary<string, string>();
 
@@ -295,6 +300,7 @@ namespace T5Launcher
                 PackageName = (string)p["name"], PackageSha256 = ((string)p["sha256"]).ToLowerInvariant(),
                 PackageSize = Convert.ToInt64(p["size"], CultureInfo.InvariantCulture),
                 FilesSha256 = ((string)d["files_sha256"]).ToLowerInvariant(),
+                Prebuilt = d.ContainsKey("prebuilt") && d["prebuilt"] is bool && (bool)d["prebuilt"],
             };
             if (d.ContainsKey("notes"))
                 foreach (var kv in (Dictionary<string, object>)d["notes"]) m.Notes[kv.Key] = (string)kv.Value;

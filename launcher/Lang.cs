@@ -156,6 +156,12 @@ namespace T5Launcher
                 "Le jeu est généré sur ce PC à partir de votre propre disque : rien du jeu n'est téléchargé. Nécessaire une fois par version.",
                 "Das Spiel wird auf diesem PC aus deiner eigenen Disc erzeugt: Nichts vom Spiel wird heruntergeladen. Einmal pro Version nötig.",
                 "Il gioco viene generato su questo PC dal tuo disco: nulla del gioco viene scaricato. Serve una volta per versione." } },
+            { "disc_first", new[] {
+                "The game is included. Choose your own disc image of Tekken 5 PAL (SCES-53202) and press PLAY: it is checked once.",
+                "El juego está incluido. Elige tu propia imagen de disco de Tekken 5 PAL (SCES-53202) y pulsa JUGAR: se comprueba una vez.",
+                "Le jeu est inclus. Choisissez votre propre image disque de Tekken 5 PAL (SCES-53202) et appuyez sur JOUER : elle est vérifiée une fois.",
+                "Das Spiel ist enthalten. Wähle dein eigenes Disc-Image von Tekken 5 PAL (SCES-53202) und drücke SPIELEN: Es wird einmal geprüft.",
+                "Il gioco è incluso. Scegli la tua immagine disco di Tekken 5 PAL (SCES-53202) e premi GIOCA: viene verificata una volta." } },
             { "gen_button", new[] { "Generate the game", "Generar el juego", "Générer le jeu", "Spiel erzeugen", "Genera il gioco" } },
             { "gen_ready", new[] { "Game generated for version {0}.", "Juego generado para la versión {0}.", "Jeu généré pour la version {0}.", "Spiel für Version {0} erzeugt.", "Gioco generato per la versione {0}." } },
             { "gen_tools", new[] { "Preparing the build tools…", "Preparando las herramientas de compilación…", "Préparation des outils de compilation…", "Build-Werkzeuge werden vorbereitet…", "Preparazione degli strumenti di compilazione…" } },

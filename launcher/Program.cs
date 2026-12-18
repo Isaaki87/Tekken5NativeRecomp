@@ -5,7 +5,9 @@
 //   --status            version in use, previous, game generated or not
 //   --check             look for an update (exit 0: none, 10: one, 2: offline)
 //   --update            look for one and install it (exit 0: none or installed, 2: offline, 3: failed, nothing changed)
-//   --generate          build tekken5.exe of the version in use from the disc of tekken5.ini
+//   --prepare           make the version in use ready to play: with a built package (model A) check the disc of
+//                       tekken5.ini once; otherwise build tekken5.exe from it (--generate does the same)
+//   --generate          build tekken5.exe of the version in use from the disc of tekken5.ini (built package: --prepare)
 //   --rollback          back to the previous version
 //   --language <code>   set the language (en es fr de it); --play starts the game and waits for it (exit 4: not generated)
 //   --iso=<file>        the disc image to use from now on (also --iso <file>)
@@ -156,7 +158,8 @@ namespace T5Launcher
                 Diagnostics.Save(app, Path.GetFullPath(diag));
                 Say("diagnostics: " + Path.GetFullPath(diag));
             }
-            if (args.Contains("--tools"))
+            if (args.Contains("--tools") && app.Prebuilt) Say("built package: no build tools needed");
+            else if (args.Contains("--tools"))
             {
                 var plan = app.PlanTools();
                 foreach (var n in plan.Need) Say("missing " + n.Component.Id + " " + n.Component.Version + ": " + n.Remaining + " bytes to download");
@@ -192,13 +195,34 @@ namespace T5Launcher
                     if (res == UpdateResult.InstalledRestart) new Installer(app.P).SwapLauncher(app.S.Current);
                 }
             }
-            if (args.Contains("--generate") && progress && app.GameReady())
+            // Built package (model A): --prepare (and --generate, as RecompLauncher setups of 0.0.2 call it) checks the disc.
+            if (app.Prebuilt && (args.Contains("--prepare") || args.Contains("--generate")))
+            {
+                try
+                {
+                    app.Prepare(CancellationToken.None);
+                }
+                catch (WrongDiscException e)
+                {
+                    Say((progress ? "wrong-input game " : "") + e.Message);
+                    return 5;
+                }
+                catch (Exception)
+                {
+                    Say(app.LastError);
+                    return 1;
+                }
+                if (progress) Say("progress 1 " + Lang.T("disc_ok"));
+                Say("ready: " + app.GameExe);
+            }
+            bool generate = !app.Prebuilt && (args.Contains("--generate") || args.Contains("--prepare"));
+            if (generate && progress && app.GameReady())
             {
                 if (app.P.Data != null && !File.Exists(app.P.Ready)) File.Copy(Path.Combine(app.P.Version(app.S.Current), "generated.ini"), app.P.Ready, true);
                 Say("progress 1 Already built");
                 return 0;
             }
-            if (args.Contains("--generate"))
+            if (generate)
             {
                 try
                 {
@@ -222,6 +246,11 @@ namespace T5Launcher
                 Say(Lang.T("gen_needed"));
                 return 4;
             }
+            if (args.Contains("--play") && app.Prebuilt && !app.DiscReady)
+            {
+                try { app.Prepare(CancellationToken.None); }
+                catch (Exception) { Say(app.LastError); return 4; }
+            }
             if (args.Contains("--play"))
             {
                 using (var p = app.StartGame(false))
@@ -233,7 +262,8 @@ namespace T5Launcher
             if (args.Contains("--status") || code == 0)
             {
                 Say("launcher " + BuildInfo.Version + "; current " + app.S.Current + "; previous " + (app.S.Previous == "" ? "-" : app.S.Previous)
-                    + "; game " + (app.GameReady() ? "generated" : "not generated") + "; language " + Lang.Code + "; channel " + app.Channel + "; auto " + (app.AutoUpdate ? 1 : 0));
+                    + "; game " + (app.Prebuilt ? (app.GameReady() ? "prebuilt" : "prebuilt damaged") : app.GameReady() ? "generated" : "not generated")
+                    + (app.Prebuilt ? "; disc " + (app.DiscReady ? "verified" : "not verified") : "") + "; language " + Lang.Code + "; channel " + app.Channel + "; auto " + (app.AutoUpdate ? 1 : 0));
             }
             return code;
         }

@@ -4,6 +4,22 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### The game comes built (0.0.2, model A)
+- The release package carries `tekken5.exe` already built, with the Visual C++ runtime DLLs it needs: choose your
+  disc image and press PLAY. Nothing is compiled on the player's PC and no build tools are downloaded (no LLVM,
+  MSVC, Windows SDK, CMake or Ninja). Package about 32 MB.
+- The game is the same file the certified local generation produces from the reference disc (SHA-256
+  `cc842e169ae5ebc38c4554e2aaf7a2c9d1a65de02cadda295cbc5b419b70dcb7`): same engine, IronGS 0.2.0, EE, VU0, VU1,
+  SIMD variants, clock and performance.
+- The launcher checks the whole disc image once (SHA-256 of the reference dump) and remembers it; `--prepare`
+  does it from the command line and is RecompLauncher's setup step.
+- `files.json` signs `tekken5.exe` like every other file, and `release.json` says `"prebuilt": true`. Updates
+  between built packages never regenerate anything; saves, settings, language and disc path are kept.
+- 0.0.1 does not offer this update (`min_upgrade_from` 0.0.2): extract the package over the 0.0.1 folder.
+- `tools/make_release.py --game <dir>` puts a built package together; the check for game data in the package also
+  ignores counting tables (0 1 2 3 ..), which compilers and Microsoft's runtime contain as well.
+- The local generation (model C, below) stays in the code for packages that carry the build kit.
+
 ### Build tools without installing anything (0.0.2)
 - The launcher prepares the build tools itself: LLVM 23.1.4 (clang, lld), CMake 4.4.4, Ninja 1.13.2 and Microsoft's
   C++ libraries 14.44.35207 with the Windows SDK 10.0.26100.7705 (those of Visual Studio Build Tools 17.14.43). No

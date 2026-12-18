@@ -193,8 +193,9 @@ namespace T5Launcher
             SetDiscStatus();
             bool ready = app.GameReady();
             play.Visible = ready;
-            generate.Visible = !ready;
-            if (!ready && !busy && string.IsNullOrEmpty(status.Text)) status.Text = Lang.T("gen_needed");
+            generate.Visible = !ready && !app.Prebuilt;
+            if (app.Prebuilt && !app.DiscReady && !busy && string.IsNullOrEmpty(status.Text)) status.Text = Lang.T("disc_first");
+            else if (!ready && !busy && string.IsNullOrEmpty(status.Text)) status.Text = Lang.T(app.Prebuilt ? "not_verified" : "gen_needed", "tekken5.exe");
             play.Enabled = generate.Enabled = settings.Enabled = !busy && !gameRunning;
             settings.Enabled &= ready;
             generate.Enabled &= File.Exists(app.Iso);
@@ -279,6 +280,26 @@ namespace T5Launcher
         void Play(bool setup)
         {
             if (busy || gameRunning) return;
+            if (app.Prebuilt && !setup && !app.DiscReady)
+            {
+                if (string.IsNullOrEmpty(app.Iso) || !File.Exists(app.Iso)) ChooseDisc();
+                if (string.IsNullOrEmpty(app.Iso) || !File.Exists(app.Iso) || !Begin()) return;
+                var token = work.Token;
+                Task.Run(() =>
+                {
+                    bool ok = false;
+                    try
+                    {
+                        app.Prepare(token);
+                        ok = true;
+                    }
+                    catch (OperationCanceledException) { Ui(() => status.Text = ""); }
+                    catch (Exception) { Ui(() => { status.Text = app.LastError; status.ForeColor = Bad; }); }
+                    End();
+                    if (ok) Ui(() => Play(false));
+                });
+                return;
+            }
             Process p;
             try
             {
@@ -315,6 +336,7 @@ namespace T5Launcher
         // libraries are among them. False: the player declined, or there is not enough space (said in the status line).
         bool ConfirmTools()
         {
+            if (app.Prebuilt) return true;  // the package carries the game built: no tools
             ToolPlan plan;
             try { plan = app.PlanTools(); }
             catch (Exception e) { status.Text = e.Message; status.ForeColor = Bad; return false; }
@@ -456,7 +478,7 @@ namespace T5Launcher
             var offer = app.Offer;
             if (offer == null || gameRunning) return;
             if (ask && MessageBox.Show(this, Lang.T("confirm_install", offer.Version), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            if (busy || (app.GameReady() || File.Exists(app.Iso)) && !ConfirmTools()) return;
+            if (busy || !offer.Manifest.Prebuilt && (app.GameReady() || File.Exists(app.Iso)) && !ConfirmTools()) return;
             if (!Begin()) return;
             var token = work.Token;
             Task.Run(() =>

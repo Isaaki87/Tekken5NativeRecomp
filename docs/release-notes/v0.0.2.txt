@@ -1,40 +1,35 @@
 [en]
-Installation without build tools.
-- No more Visual Studio, LLVM, CMake or Ninja to install: on the first generation the launcher downloads the exact tools it needs into its own folder (about 395 MB), checks every file's SHA-256 and resumes interrupted downloads. No administrator rights.
-- Microsoft's C++ libraries and Windows SDK come straight from Microsoft, after you accept Microsoft's licence in the launcher.
-- A PC that already has the matching tools uses them, and nothing is downloaded.
-- An update that changes only the launcher keeps your generated game: no new compilation.
-- New diagnostic report without personal data; disk space checked before anything is downloaded.
-- The game itself is unchanged: same engine, same IronGS 0.2.0, same program as 0.0.1.
+Ready to play: the game comes built.
+- Choose your own disc image of Tekken 5 PAL (SCES-53202) and press PLAY. The launcher checks the image once; nothing is compiled on your PC.
+- No build tools any more: no LLVM, Visual Studio, Windows SDK, CMake or Ninja is downloaded. The download is about 32 MB.
+- Includes the Visual C++ runtime the game needs. No administrator rights.
+- Your saves, settings, language and disc path are kept. Automatic updates, the five languages and RecompLauncher support are unchanged.
+- The game is the same program as before: same engine, same IronGS 0.2.0, same EE, VU0 and VU1 code and SIMD paths.
 [es]
-Instalación sin herramientas de compilación.
-- Ya no hay que instalar Visual Studio, LLVM, CMake ni Ninja: en la primera generación el launcher descarga en su propia carpeta las herramientas exactas que necesita (unos 395 MB), comprueba el SHA-256 de cada archivo y reanuda las descargas interrumpidas. Sin permisos de administrador.
-- Las bibliotecas C++ y el Windows SDK de Microsoft se descargan directamente de Microsoft, tras aceptar su licencia en el launcher.
-- Un PC que ya tiene las herramientas exactas las usa y no descarga nada.
-- Una actualización que solo cambia el launcher conserva el juego generado: sin volver a compilar.
-- Nuevo informe de diagnóstico sin datos personales; el espacio en disco se comprueba antes de descargar.
-- El juego no cambia: mismo motor, mismo IronGS 0.2.0, mismo programa que la 0.0.1.
+Listo para jugar: el juego viene compilado.
+- Elige tu propia imagen de disco de Tekken 5 PAL (SCES-53202) y pulsa JUGAR. El launcher comprueba la imagen una vez; no se compila nada en tu PC.
+- Ya no hay herramientas de compilación: no se descarga LLVM, Visual Studio, Windows SDK, CMake ni Ninja. La descarga ocupa unos 32 MB.
+- Incluye el runtime de Visual C++ que necesita el juego. Sin permisos de administrador.
+- Se conservan tus partidas, la configuración, el idioma y la ruta del disco. Las actualizaciones automáticas, los cinco idiomas y la compatibilidad con RecompLauncher no cambian.
+- El juego es el mismo programa que antes: mismo motor, mismo IronGS 0.2.0, mismo código EE, VU0 y VU1 y mismas rutas SIMD.
 [fr]
-Installation sans outils de compilation.
-- Plus besoin d'installer Visual Studio, LLVM, CMake ou Ninja : à la première génération, le launcher télécharge dans son propre dossier les outils exacts dont il a besoin (environ 395 Mo), vérifie le SHA-256 de chaque fichier et reprend les téléchargements interrompus. Aucun droit d'administrateur.
-- Les bibliothèques C++ et le Windows SDK de Microsoft sont téléchargés directement depuis Microsoft, après acceptation de sa licence dans le launcher.
-- Un PC qui possède déjà les outils exacts les utilise et ne télécharge rien.
-- Une mise à jour qui ne change que le launcher conserve le jeu généré : pas de nouvelle compilation.
-- Nouveau rapport de diagnostic sans données personnelles ; l'espace disque est vérifié avant tout téléchargement.
-- Le jeu ne change pas : même moteur, même IronGS 0.2.0, même programme que la 0.0.1.
+Prêt à jouer : le jeu est fourni compilé.
+- Choisissez votre propre image disque de Tekken 5 PAL (SCES-53202) et appuyez sur JOUER. Le launcher vérifie l'image une fois ; rien n'est compilé sur votre PC.
+- Plus d'outils de compilation : ni LLVM, ni Visual Studio, ni Windows SDK, ni CMake, ni Ninja ne sont téléchargés. Le téléchargement fait environ 32 Mo.
+- Inclut le runtime Visual C++ dont le jeu a besoin. Aucun droit d'administrateur.
+- Vos sauvegardes, réglages, langue et chemin du disque sont conservés. Les mises à jour automatiques, les cinq langues et la prise en charge de RecompLauncher ne changent pas.
+- Le jeu est le même programme qu'avant : même moteur, même IronGS 0.2.0, même code EE, VU0 et VU1 et mêmes chemins SIMD.
 [de]
-Installation ohne Build-Werkzeuge.
-- Visual Studio, LLVM, CMake und Ninja müssen nicht mehr installiert werden: Bei der ersten Erzeugung lädt der Launcher genau die benötigten Werkzeuge in seinen eigenen Ordner (etwa 395 MB), prüft den SHA-256 jeder Datei und setzt unterbrochene Downloads fort. Keine Administratorrechte.
-- Die C++-Bibliotheken und das Windows SDK kommen direkt von Microsoft, nachdem du Microsofts Lizenz im Launcher akzeptiert hast.
-- Ein PC mit genau passenden Werkzeugen verwendet diese und lädt nichts.
-- Ein Update, das nur den Launcher ändert, behält das erzeugte Spiel: keine neue Kompilierung.
-- Neuer Diagnosebericht ohne persönliche Daten; der Speicherplatz wird vor jedem Download geprüft.
-- Das Spiel bleibt unverändert: dieselbe Engine, dasselbe IronGS 0.2.0, dasselbe Programm wie 0.0.1.
+Spielbereit: Das Spiel wird fertig erstellt geliefert.
+- Wähle dein eigenes Disc-Image von Tekken 5 PAL (SCES-53202) und drücke SPIELEN. Der Launcher prüft das Image einmal; auf deinem PC wird nichts kompiliert.
+- Keine Build-Werkzeuge mehr: Weder LLVM noch Visual Studio, Windows SDK, CMake oder Ninja werden heruntergeladen. Der Download umfasst etwa 32 MB.
+- Enthält die Visual-C++-Laufzeit, die das Spiel braucht. Keine Administratorrechte.
+- Spielstände, Einstellungen, Sprache und Disc-Pfad bleiben erhalten. Automatische Updates, die fünf Sprachen und die RecompLauncher-Unterstützung bleiben gleich.
+- Das Spiel ist dasselbe Programm wie zuvor: gleiche Engine, gleiches IronGS 0.2.0, gleicher EE-, VU0- und VU1-Code und gleiche SIMD-Pfade.
 [it]
-Installazione senza strumenti di compilazione.
-- Non serve più installare Visual Studio, LLVM, CMake o Ninja: alla prima generazione il launcher scarica nella propria cartella esattamente gli strumenti che servono (circa 395 MB), verifica lo SHA-256 di ogni file e riprende i download interrotti. Nessun diritto di amministratore.
-- Le librerie C++ e il Windows SDK di Microsoft vengono scaricati direttamente da Microsoft, dopo aver accettato la sua licenza nel launcher.
-- Un PC che ha già gli strumenti esatti li usa e non scarica nulla.
-- Un aggiornamento che cambia solo il launcher conserva il gioco generato: nessuna nuova compilazione.
-- Nuovo rapporto diagnostico senza dati personali; lo spazio su disco viene verificato prima di scaricare.
-- Il gioco non cambia: stesso motore, stesso IronGS 0.2.0, stesso programma della 0.0.1.
+Pronto per giocare: il gioco arriva già compilato.
+- Scegli la tua immagine disco di Tekken 5 PAL (SCES-53202) e premi GIOCA. Il launcher verifica l'immagine una volta; sul tuo PC non si compila nulla.
+- Niente più strumenti di compilazione: non si scaricano LLVM, Visual Studio, Windows SDK, CMake né Ninja. Il download è di circa 32 MB.
+- Include il runtime Visual C++ necessario al gioco. Nessun permesso di amministratore.
+- Salvataggi, impostazioni, lingua e percorso del disco vengono conservati. Aggiornamenti automatici, cinque lingue e supporto RecompLauncher restano invariati.
+- Il gioco è lo stesso programma di prima: stesso motore, stesso IronGS 0.2.0, stesso codice EE, VU0 e VU1 e stessi percorsi SIMD.

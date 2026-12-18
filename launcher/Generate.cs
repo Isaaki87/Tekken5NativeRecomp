@@ -176,19 +176,12 @@ namespace T5Launcher
                 && ini.Get("time") == fi.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) && ini.Get("verified") == "1";
         }
 
-        // Builds app/<version>/tekken5.exe (target: the version folder, or its staging folder during an update).
-        public void Run(string iso, string target, CancellationToken cancel)
+        // The player's image is the reference dump of Tekken 5 PAL (SCES-53202): t5disc reads its volume, then the
+        // SHA-256 of the whole image. Remembered for that file (path, size, time) in work/disc.ini.
+        public void VerifyDisc(string iso, Dictionary<string, string> env, CancellationToken cancel)
         {
-            Write("Tekken 5 Native Recomp " + version + ": local generation into " + target);
-            Progress(Lang.T("gen_tools"), 0.01);
-            string t5disc = Tool("t5disc.exe"), eerecomp = Tool("eerecomp.exe"), vurecomp = Tool("vurecomp.exe");
-            string kit = Path.Combine(versionDir, "kit");
-            var tc = Tools = PrepareTools(cancel);
-            foreach (var kv in tc.Origin) Write("tool " + kv.Key + ": " + kv.Value);
-            Write("clang " + tc.ClangVersion + " (" + tc.LlvmBin + "), CMake " + tc.CMake + ", Ninja " + tc.Ninja + ", C++ libraries " + tc.VcRoot + ", Windows SDK " + tc.SdkRoot);
-            var env = tc.Environment();
+            string t5disc = Tool("t5disc.exe");
             Directory.CreateDirectory(paths.Work);
-
             if (string.IsNullOrEmpty(iso)) throw new WrongDiscException(Lang.T("disc_none"));
             if (!File.Exists(iso)) throw new WrongDiscException(Lang.T("disc_missing", iso));
             var fi = new FileInfo(iso);
@@ -213,6 +206,23 @@ namespace T5Launcher
                 ini.Set("verified", "1");
                 ini.Save();
             }
+        }
+
+        // Builds app/<version>/tekken5.exe (target: the version folder, or its staging folder during an update).
+        public void Run(string iso, string target, CancellationToken cancel)
+        {
+            Write("Tekken 5 Native Recomp " + version + ": local generation into " + target);
+            Progress(Lang.T("gen_tools"), 0.01);
+            string t5disc = Tool("t5disc.exe"), eerecomp = Tool("eerecomp.exe"), vurecomp = Tool("vurecomp.exe");
+            string kit = Path.Combine(versionDir, "kit");
+            var tc = Tools = PrepareTools(cancel);
+            foreach (var kv in tc.Origin) Write("tool " + kv.Key + ": " + kv.Value);
+            Write("clang " + tc.ClangVersion + " (" + tc.LlvmBin + "), CMake " + tc.CMake + ", Ninja " + tc.Ninja + ", C++ libraries " + tc.VcRoot + ", Windows SDK " + tc.SdkRoot);
+            var env = tc.Environment();
+            Directory.CreateDirectory(paths.Work);
+
+            VerifyDisc(iso, env, cancel);
+            var fi = new FileInfo(iso);
 
             Progress(Lang.T("gen_extract"), 0.08);
             string fresh = Path.Combine(paths.Work, "fresh");

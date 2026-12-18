@@ -114,12 +114,13 @@ namespace T5Launcher
             L("[game]");
             L("disc image chosen: " + (string.IsNullOrEmpty(app.Iso) ? "no" : File.Exists(app.Iso) ? "yes, " + new FileInfo(app.Iso).Length + " bytes" : "yes, missing"));
             L("disc verified: " + (!string.IsNullOrEmpty(app.Iso) && Generator.DiscVerified(app.P, app.Iso)));
-            L("game generated: " + app.GameReady());
+            L(app.Prebuilt ? "game: built in the package, file verified: " + app.GameReady() : "game generated: " + app.GameReady());
             string rec = Path.Combine(app.P.Version(app.S.Current), "generated.ini");
             if (File.Exists(rec)) foreach (var line in File.ReadAllLines(rec)) L("  " + line);
             L("");
             L("[build tools]");
-            try
+            if (app.Prebuilt) L("not needed: the package carries the game built");
+            else try
             {
                 var plan = app.PlanTools();
                 L("folder: " + plan.Folder);

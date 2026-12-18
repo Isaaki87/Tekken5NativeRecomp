@@ -185,16 +185,79 @@ namespace T5Launcher
 
         public string GameExe { get { return Path.Combine(P.Version(S.Current), "tekken5.exe"); } }
 
-        // The game of this version was generated here and is still that file.
+        // The version in use carries the game built (model A): no build tools, only the player's disc is checked.
+        public bool Prebuilt { get { return Files != null && Files.PrebuiltGame != null; } }
+
+        string hashedPath, hashedSha;
+        long hashedSize, hashedTime;
+
+        // SHA-256 of the game, computed again only when the file changed (the window asks often).
+        string GameSha256()
+        {
+            var fi = new FileInfo(GameExe);
+            if (!fi.Exists) return null;
+            if (hashedPath != fi.FullName || hashedSize != fi.Length || hashedTime != fi.LastWriteTimeUtc.Ticks)
+            {
+                hashedSha = T5Launcher.Files.Sha256(fi.FullName);
+                hashedPath = fi.FullName;
+                hashedSize = fi.Length;
+                hashedTime = fi.LastWriteTimeUtc.Ticks;
+            }
+            return hashedSha;
+        }
+
+        // The game of this version is the file its signed list names (built package), or the one generated here.
         public bool GameReady()
         {
+            if (Prebuilt) return GameSha256() == Files.PrebuiltGame.Sha256;
             var rec = new Ini(Path.Combine(P.Version(S.Current), "generated.ini"));
-            return File.Exists(GameExe) && rec.Get("version") == S.Current && rec.Get("sha256") == T5Launcher.Files.Sha256(GameExe);
+            return File.Exists(GameExe) && rec.Get("version") == S.Current && rec.Get("sha256") == GameSha256();
+        }
+
+        // The disc chosen is the one checked before (path, size and time unchanged).
+        public bool DiscReady { get { return !string.IsNullOrEmpty(Iso) && Generator.DiscVerified(P, Iso); } }
+
+        // Built package: checks the player's disc once (the whole image) and records it. Otherwise: the generation.
+        public void Prepare(CancellationToken cancel)
+        {
+            if (!Prebuilt) { Generate(cancel); return; }
+            var gen = NewGenerator(S.Current, P.Version(S.Current), Files);
+            var outer = Progress;
+            gen.Progress = (text, f) => outer(text, f < 0 ? f : Math.Max(0, Math.Min(1, (f - 0.03) / 0.05)));
+            try
+            {
+                if (P.Data != null) File.Delete(P.Ready);
+                if (!GameReady()) throw new GenerationException(Lang.T("not_verified", "tekken5.exe"));
+                gen.VerifyDisc(Iso, null, cancel);
+                if (P.Data != null)
+                {
+                    var r = new Ini(P.Ready);
+                    r.Set("version", S.Current);
+                    r.Set("sha256", Files.PrebuiltGame.Sha256);
+                    r.Set("prebuilt", "1");
+                    r.Set("disc", "verified");
+                    r.Save();
+                }
+                Log.Write("disc verified: " + Iso);
+            }
+            catch (Exception e) when (!(e is OperationCanceledException) && !(e is WrongDiscException))
+            {
+                LastError = Lang.T("gen_failed", e.Message.TrimEnd('.', ' '), gen.LogFile);
+                Log.Write(LastError);
+                throw;
+            }
+            catch (WrongDiscException e)
+            {
+                LastError = e.Message;
+                Log.Write("disc refused: " + e.Message);
+                throw;
+            }
         }
 
         public Process StartGame(bool setup)
         {
             if (!GameReady()) throw new InvalidOperationException(Lang.T("not_verified", "tekken5.exe"));
+            if (Prebuilt && !setup && !DiscReady) throw new InvalidOperationException(Lang.T(string.IsNullOrEmpty(Iso) ? "disc_none" : "disc_bad"));
             var g = new Ini(P.GameIni);
             g.Set("language", Lang.Code);
             g.Save();
@@ -263,7 +326,13 @@ namespace T5Launcher
                 staging = inst.Stage(zip, offer.Manifest);
                 var list = FileList.Parse(File.ReadAllBytes(Path.Combine(staging, "files.json")));
                 bool hadGame = GameReady();
-                if (hadGame && Generator.Inputs(Files, S.Current) == Generator.Inputs(list, offer.Manifest.Version))
+                if (list.PrebuiltGame != null)
+                {
+                    // Already checked against the signed list by Stage; the test hook stands where a generation would be.
+                    if (Environment.GetEnvironmentVariable("T5_TEST_FAIL") == "generation") throw new UpdateException("test failure at generation");
+                    Log.Write("update " + offer.Manifest.Version + ": the game comes built in the package, nothing to generate");
+                }
+                else if (hadGame && Generator.Inputs(Files, S.Current) == Generator.Inputs(list, offer.Manifest.Version))
                     ReuseGame(staging, offer.Manifest.Version);  // only the launcher changed: the game is the same
                 else if (hadGame || !string.IsNullOrEmpty(Iso))
                 {
