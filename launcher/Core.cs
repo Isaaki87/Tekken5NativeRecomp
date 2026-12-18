@@ -23,7 +23,18 @@ namespace T5Launcher
     sealed class Paths
     {
         public readonly string Root;
-        public Paths(string root) { Root = Path.GetFullPath(root); }
+        // Started by RecompLauncher (RECOMPLAUNCHER=1): it installs and updates the game, so this launcher never does.
+        public static readonly bool Managed = Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1";
+        // RecompLauncher's one data folder (RECOMPLAUNCHER_DATA): the player's things go there instead of user/, and the
+        // generation cache in its cache/ folder. Without it nothing changes.
+        public readonly string Data;
+
+        public Paths(string root)
+        {
+            Root = Path.GetFullPath(root);
+            string data = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
+            if (!string.IsNullOrEmpty(data)) Data = Path.GetFullPath(data);
+        }
 
         // The launcher normally runs from the install folder; a copy inside app/<version>/ points back to it.
         public static Paths Locate(string exeDir)
@@ -36,8 +47,10 @@ namespace T5Launcher
 
         public string App { get { return Path.Combine(Root, "app"); } }
         public string Version(string v) { return Path.Combine(App, v); }
-        public string User { get { return Path.Combine(Root, "user"); } }
-        public string Work { get { return Path.Combine(Root, "work"); } }
+        public string User { get { return Data ?? Path.Combine(Root, "user"); } }
+        public string Work { get { return Data != null ? Path.Combine(Data, "cache", "work") : Path.Combine(Root, "work"); } }
+        // Under RecompLauncher: written when the game of the version in use is generated, removed when a generation starts.
+        public string Ready { get { return Path.Combine(User, "generated.ini"); } }
         public string Downloads { get { return Path.Combine(Root, "downloads"); } }
         public string State { get { return Path.Combine(Root, "state.ini"); } }
         public string LauncherIni { get { return Path.Combine(User, "launcher.ini"); } }

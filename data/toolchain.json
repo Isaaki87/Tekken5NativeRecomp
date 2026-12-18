@@ -1,0 +1,467 @@
+{
+ "format": 1,
+ "note": "Pinned build tools for the local generation. Written by tools/toolchain_manifest.py.",
+ "components": [
+  {
+   "id": "llvm",
+   "name": "LLVM 23.1.4 (clang, lld)",
+   "version": "23.1.4",
+   "license": {
+    "name": "Apache License 2.0 with LLVM Exceptions",
+    "url": "https://llvm.org/LICENSE.txt"
+   },
+   "downloads": [
+    {
+     "name": "Tekken5NativeRecomp-build-tools-llvm-23.1.4.zip",
+     "kind": "zip",
+     "url": "https://github.com/Isaaki87/Tekken5NativeRecomp/releases/download/v0.0.2/Tekken5NativeRecomp-build-tools-llvm-23.1.4.zip",
+     "size": 78969292,
+     "sha256": "00ab0da9b2338b1344628c301003bbd654f3eb414e9c982416aeccb6ee7ab01b"
+    }
+   ],
+   "disk": 333514033,
+   "files": {
+    "bin/clang.exe": "cfc98ffdc58255a57fbe916f2fe29d363f01a255b83908ee226feeb94a189a9a",
+    "bin/lld-link.exe": "002936cfea41ee989a2e3e179f12dbbd099bd7a6c4c05335f8474cdb593ce40f",
+    "bin/llvm-ar.exe": "d846347122b257e36eb98e0da1a9efc8c34d0c65484aa45dbbeec92feddd628c",
+    "bin/llvm-rc.exe": "f5dc84cf702e09279ff48f21eadee557702de2ca709b25fdb614f29d1cbe4fa3",
+    "bin/llvm-mt.exe": "73fa4357606577017c64df1be70a338fd9ccace5bc2eebfaca61f931b2f65d77"
+   },
+   "system": "LLVM\\bin"
+  },
+  {
+   "id": "cmake",
+   "name": "CMake 4.4.4",
+   "version": "4.4.4",
+   "license": {
+    "name": "BSD 3-Clause",
+    "url": "https://cmake.org/licensing/"
+   },
+   "downloads": [
+    {
+     "name": "cmake-4.4.4-windows-x86_64.zip",
+     "url": "https://github.com/Kitware/CMake/releases/download/v4.4.4/cmake-4.4.4-windows-x86_64.zip",
+     "size": 54400562,
+     "sha256": "bace36e94b31c68ab6fa295f26dfa11219e0701cf7c94b0284a7d1cb13dac536",
+     "kind": "zip",
+     "strip": "cmake-4.4.4-windows-x86_64/",
+     "keep": [
+      "bin/cmake.exe",
+      "share/cmake-4.4/"
+     ]
+    }
+   ],
+   "disk": 23943959,
+   "files": {
+    "bin/cmake.exe": "3a329667300846abc8dffccbdcb1c8c2d4a6cebe342d499181825205ea8c766c"
+   }
+  },
+  {
+   "id": "ninja",
+   "name": "Ninja 1.13.2",
+   "version": "1.13.2",
+   "license": {
+    "name": "Apache License 2.0",
+    "url": "https://github.com/ninja-build/ninja/blob/v1.13.2/COPYING"
+   },
+   "downloads": [
+    {
+     "name": "ninja-win.zip",
+     "url": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
+     "size": 291570,
+     "sha256": "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65",
+     "kind": "zip"
+    }
+   ],
+   "disk": 603648,
+   "files": {
+    "ninja.exe": "e52a7ad9538d9618c67a0bd777964e2eec8a30f68b810a2f6adce1f2daf847b8"
+   }
+  },
+  {
+   "id": "msvc",
+   "name": "Microsoft C++ libraries 14.44 and Windows SDK 10.0.26100",
+   "version": "14.44.35207+10.0.26100.7705",
+   "license": {
+    "name": "Microsoft Visual Studio Build Tools 2022 license terms",
+    "url": "https://go.microsoft.com/fwlink/?LinkId=2179911"
+   },
+   "consent": true,
+   "source": "Visual Studio Build Tools 17.14.43 (17.14.37824.6)",
+   "vc": "14.44.35207",
+   "sdk": "10.0.26100.0",
+   "msc": "19.44.35229",
+   "redist": "VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CRT",
+   "dlls": [
+    "msvcp140.dll",
+    "msvcp140_atomic_wait.dll",
+    "vcruntime140.dll",
+    "vcruntime140_1.dll"
+   ],
+   "downloads": [
+    {
+     "name": "Microsoft.VC.14.44.17.14.CRT.Headers.base.vsix",
+     "kind": "vsix",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/c610cd8c-801b-44b8-a80a-82cc382aeb43/852382a9aa73502b7849c1bcadfb603ba7175c4e8b60e6aba03c7de711d4ece5/Microsoft.VC.14.44.17.14.CRT.Headers.base.vsix",
+     "size": 2116223,
+     "sha256": "852382a9aa73502b7849c1bcadfb603ba7175c4e8b60e6aba03c7de711d4ece5"
+    },
+    {
+     "name": "Microsoft.VC.14.44.17.14.CRT.x64.Desktop.base.vsix",
+     "kind": "vsix",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/67cf767c-5e71-47c2-a54a-cd5631e28942/f01f701a7bcd9587a340898c851424f6a52bb913a70c185ff0d5bf0288c5831a/Microsoft.VC.14.44.17.14.CRT.x64.Desktop.base.vsix",
+     "size": 50776097,
+     "sha256": "f01f701a7bcd9587a340898c851424f6a52bb913a70c185ff0d5bf0288c5831a"
+    },
+    {
+     "name": "Microsoft.VC.14.44.17.14.CRT.x64.Store.base.vsix",
+     "kind": "vsix",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/67cf767c-5e71-47c2-a54a-cd5631e28942/9135b03c0df53c7a0aa9bef7230a1c2ff4263a0ee7baa7e419d034f484f6bb56/Microsoft.VC.14.44.17.14.CRT.x64.Store.base.vsix",
+     "size": 27596908,
+     "sha256": "9135b03c0df53c7a0aa9bef7230a1c2ff4263a0ee7baa7e419d034f484f6bb56"
+    },
+    {
+     "name": "Microsoft.VC.14.44.17.14.CRT.Redist.X64.base.vsix",
+     "kind": "vsix",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/45d3b8dd-bced-4b37-9974-142f748d710c/4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5/Microsoft.VC.14.44.17.14.CRT.Redist.X64.base.vsix",
+     "size": 3224191,
+     "sha256": "4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5"
+    },
+    {
+     "name": "Universal CRT Headers Libraries and Sources-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/d10da41a6ad6809f823ef4a92d4f6c56/universal%20crt%20headers%20libraries%20and%20sources-x86_en-us.msi",
+     "size": 589824,
+     "sha256": "f611ce8a9e576e3383917b04b6fbe5ee6bed8363c1a2a8e9d6f8335cbb422675"
+    },
+    {
+     "name": "Windows SDK Desktop Headers x64-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/ed222baa6d1d1dc09fb45a1827e7892a/windows%20sdk%20desktop%20headers%20x64-x86_en-us.msi",
+     "size": 450560,
+     "sha256": "d189ca50e5632b546795922e2262794c068d6ff301860feb4522b8b93cbb3ba8"
+    },
+    {
+     "name": "Windows SDK Desktop Headers x86-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/7fad2c686fb58ea9e6dc0308a2df142f/windows%20sdk%20desktop%20headers%20x86-x86_en-us.msi",
+     "size": 790528,
+     "sha256": "f1e5159feb948ce90a81dcc6a427dde844610230cb6ed787e35d422de527a5f8"
+    },
+    {
+     "name": "Windows SDK Desktop Libs x64-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/a7dce16da158fe456395566e2dafd23d/windows%20sdk%20desktop%20libs%20x64-x86_en-us.msi",
+     "size": 528384,
+     "sha256": "2e956ca1cf17800b0f9811a6249b945f045addf18ee85ffe7aea99ec6c27243a"
+    },
+    {
+     "name": "Windows SDK for Windows Store Apps Headers-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/06062c286c5533d4d2c47e613ae44793/windows%20sdk%20for%20windows%20store%20apps%20headers-x86_en-us.msi",
+     "size": 1060864,
+     "sha256": "c9f78ae3e730ea1789a37001e204a970099d2acc555cc537fb45ea0bb23b347c"
+    },
+    {
+     "name": "Windows SDK for Windows Store Apps Headers OnecoreUap-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/95de969f19c09fe411b779c2e2f06f0d/windows%20sdk%20for%20windows%20store%20apps%20headers%20onecoreuap-x86_en-us.msi",
+     "size": 471040,
+     "sha256": "be5ee13ccc98b87211b4f3686972b00fa16f20f266fe9dc5572d62f001e0547c"
+    },
+    {
+     "name": "Windows SDK for Windows Store Apps Libs-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/079ca63878193e064d8aa000670f0db3/windows%20sdk%20for%20windows%20store%20apps%20libs-x86_en-us.msi",
+     "size": 528384,
+     "sha256": "1381535d2f6b1894a092da67f8a8fb048a4dfe8060ce75b3275affa81b02586e"
+    },
+    {
+     "name": "Windows SDK OnecoreUap Headers x64-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/e97ca2e01a3fd50e3270b20acf1971ad/windows%20sdk%20onecoreuap%20headers%20x64-x86_en-us.msi",
+     "size": 450560,
+     "sha256": "14667a930569186a25e75eb35614ce43549b7406705e098db71ffe9b31c60faa"
+    },
+    {
+     "name": "Windows SDK OnecoreUap Headers x86-x86_en-us.msi",
+     "kind": "msi",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/bf4c8a484028b6e592a6a9d818c21777/windows%20sdk%20onecoreuap%20headers%20x86-x86_en-us.msi",
+     "size": 495616,
+     "sha256": "09725127b70e645fd0c86f004a1b0204ae72d685d70b2e3856efc00533aaeec3"
+    },
+    {
+     "name": "16ab2ea2187acffa6435e334796c8c89.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/d56a87b40b1de33c2c39a1a3d009e148/16ab2ea2187acffa6435e334796c8c89.cab",
+     "size": 666803,
+     "sha256": "d29e10bb5ce2e28957b5635b6eeb6a491fdb311c925b398443451f953f399bc2"
+    },
+    {
+     "name": "6ee7bbee8435130a869cf971694fd9e2.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/9a7bacb65de148f099902218ada3394b/6ee7bbee8435130a869cf971694fd9e2.cab",
+     "size": 26146004,
+     "sha256": "04728e326214d8960a188614995b65a3e9e33f93eaf13dd3ca16fe513cdff0de"
+    },
+    {
+     "name": "78fa3c824c2c48bd4a49ab5969adaaf7.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/721e7f21ddaab126788f6f8b5c3725b4/78fa3c824c2c48bd4a49ab5969adaaf7.cab",
+     "size": 54881173,
+     "sha256": "6f9096bc7c182383c22a947d1b2c994d78d1742ca25163fad8fd8c2c848419c5"
+    },
+    {
+     "name": "7afc7b670accd8e3cc94cfffd516f5cb.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/fdde52f2c4a6db47e015e514a79c3454/7afc7b670accd8e3cc94cfffd516f5cb.cab",
+     "size": 1053493,
+     "sha256": "1d99dc10063c05e8b34b82af18db61c080809456d471674d0272f071526df0ab"
+    },
+    {
+     "name": "96076045170fe5db6d5dcf14b6f6688e.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/510c03213f78beff83c9149c96da2ab6/96076045170fe5db6d5dcf14b6f6688e.cab",
+     "size": 678655,
+     "sha256": "82d970f5b628250ef72467d0826260c6a9f32252f42daa3c31fed2a23170170e"
+    },
+    {
+     "name": "a1e2a83aa8a71c48c742eeaff6e71928.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/87fede232add653343acc94dbdac4118/a1e2a83aa8a71c48c742eeaff6e71928.cab",
+     "size": 27764279,
+     "sha256": "29f8ed0537b49087321dfb7cce60aad7252900ecfbd81d6336fdb67056778a5d"
+    },
+    {
+     "name": "b2f03f34ff83ec013b9e45c7cd8e8a73.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/be7bcaf329bbeef873a874aee49456b7/b2f03f34ff83ec013b9e45c7cd8e8a73.cab",
+     "size": 156894,
+     "sha256": "a17b9674b79ac4c8d9c4516c41d6f32fcde041bdb07ec7f0758c16ee8a62ecac"
+    },
+    {
+     "name": "beb5360d2daaa3167dea7ad16c28f996.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/b0082c046bf17896e9730ca9f40200ac/beb5360d2daaa3167dea7ad16c28f996.cab",
+     "size": 609253,
+     "sha256": "6feaabf4b1b09b4e3210adddb12c8c8d6702d731da033784ef0330488f5bef51"
+    },
+    {
+     "name": "d95da93904819b1f7e68adb98b49a9c7.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/8528492e1ce2a653db74d3988d9ee96b/d95da93904819b1f7e68adb98b49a9c7.cab",
+     "size": 42017,
+     "sha256": "bc3beabebc0a9f161bbbe69dbce0075019ca6e40f5df5a8b2342a8a2ab25b22a"
+    },
+    {
+     "name": "eca0aa33de85194cd50ed6e0aae0156f.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/827f1b56c1f9090dca62cf5bef23d094/eca0aa33de85194cd50ed6e0aae0156f.cab",
+     "size": 42174,
+     "sha256": "c0c6cc329d2be2ddba902649c46efb9064186c2185445451602c90d9c7eb3dd8"
+    },
+    {
+     "name": "f9ff50431335056fb4fbac05b8268204.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/8383be7caac218b9afd6a3564dbb0984/f9ff50431335056fb4fbac05b8268204.cab",
+     "size": 19158,
+     "sha256": "355cc1e65b9e5f02a0b3a4f32d02f9241b97030d3527166eff6a372d5d0e1bac"
+    },
+    {
+     "name": "d1de88680a8e53fe75e01e94dc0ed767.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/f5ae8b50cc21a7ed5bcace1a38fe8fa3/d1de88680a8e53fe75e01e94dc0ed767.cab",
+     "size": 46971,
+     "sha256": "9d88fa269dc02fd3fde50a056c04d6dfcc5b8a15739ae0f3e7ac51cc1c88f5b8"
+    },
+    {
+     "name": "07a57cdb41ba28cced14005f087267be.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/2487cb3527b23ee3c6f081e01c2a1bc0/07a57cdb41ba28cced14005f087267be.cab",
+     "size": 103680,
+     "sha256": "1f350449f6f598a4d9b316e69ad9b845db8e8d919b8b34f5c07b32598f6de319"
+    },
+    {
+     "name": "2e876dd22fa5e6785f137e3422dd50ec.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/2f5955d08b28c63142f927aa3696c15a/2e876dd22fa5e6785f137e3422dd50ec.cab",
+     "size": 9216010,
+     "sha256": "bd490c2da3b5837261d43791a02ea3bb6aef1de787f52bec5e7dd638bfb77f51"
+    },
+    {
+     "name": "4fe4c8b88812f5339018c0eef95acdb9.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/9992f4e9621a59b8bd9a57cd62e0d567/4fe4c8b88812f5339018c0eef95acdb9.cab",
+     "size": 26653,
+     "sha256": "cadd61caab00b5ad3ef449efb54f8a7b1a43a7cfb85f321b544ca578b14e179b"
+    },
+    {
+     "name": "58314d0646d7e1a25e97c902166c3155.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/cb954f8bc3015e25cfd985a5fff3452a/58314d0646d7e1a25e97c902166c3155.cab",
+     "size": 16603242,
+     "sha256": "ec209a224c9b2d31f3409208d30f5a6335c55217ad384d6212c833ac83360eba"
+    },
+    {
+     "name": "766c0ffd568bbb31bf7fb6793383e24a.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/b4a6e43a0c35ad8d4e8957eb581443ec/766c0ffd568bbb31bf7fb6793383e24a.cab",
+     "size": 8176880,
+     "sha256": "c590f816f3bb15a79a0bf815ca942aeec4a36c08fd66fa35a243c86b4f8bac7d"
+    },
+    {
+     "name": "8125ee239710f33ea485965f76fae646.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/e97c5af6189039047f84fbb140167fc6/8125ee239710f33ea485965f76fae646.cab",
+     "size": 5779649,
+     "sha256": "afca62a1e32f28fad347f7610c6ef663506a798db78ac4e4cf545aeaa4c5d1d3"
+    },
+    {
+     "name": "c0aa6d435b0851bf34365aadabd0c20f.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/6699951ca96b8696e87c51e6b45d524a/c0aa6d435b0851bf34365aadabd0c20f.cab",
+     "size": 4951894,
+     "sha256": "b9e05d77c4e719d4f394b5a66328cfb2df2a80914785545eeb049a69fcb11d3c"
+    },
+    {
+     "name": "e89e3dcbb016928c7e426238337d69eb.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/e37c4e19cf7a02f7b6f243de3316c9ea/e89e3dcbb016928c7e426238337d69eb.cab",
+     "size": 920606,
+     "sha256": "4e5f0346d59faae3742c79d48df74f221b202da347f5751cc3e53156941368f1"
+    },
+    {
+     "name": "05047a45609f311645eebcac2739fc4c.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/67a9b258981565b78c46484efbed6945/05047a45609f311645eebcac2739fc4c.cab",
+     "size": 230296,
+     "sha256": "902003e4976c7bc4bcda9f31f1d835b8072235532412770f66b0bc9f0882cb7e"
+    },
+    {
+     "name": "13d68b8a7b6678a368e2d13ff4027521.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/2160d8b73fe2e4fea3e2097084a081cd/13d68b8a7b6678a368e2d13ff4027521.cab",
+     "size": 390500,
+     "sha256": "0b26ede2d22ea531d921269dfffcd14cc71d6932cac0f2720fcec37079286643"
+    },
+    {
+     "name": "463ad1b0783ebda908fd6c16a4abfe93.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/637a623c788980d4a7edf6d84e34ed70/463ad1b0783ebda908fd6c16a4abfe93.cab",
+     "size": 218021,
+     "sha256": "43c40559098a2c1efbef6af16f97a44fd80b3bb9fe8ae117c4e6f9f3f852b8e8"
+    },
+    {
+     "name": "5a22e5cde814b041749fb271547f4dd5.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/03cfd7ea3b3116d5d32d11df101dea24/5a22e5cde814b041749fb271547f4dd5.cab",
+     "size": 15542250,
+     "sha256": "57e7e309413d05b781ae76d1b5c54dc7aff350b6a460920f1f358e8003aabdfb"
+    },
+    {
+     "name": "e10768bb6e9d0ea730280336b697da66.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/b2915dcb648d1087f4a5ef20f17c9825/e10768bb6e9d0ea730280336b697da66.cab",
+     "size": 7328808,
+     "sha256": "46e21578a4cfce3bd6e4eacc10b92121a825ce443cc2f6cce84b07e37b9d21bc"
+    },
+    {
+     "name": "f9b24c8280986c0683fbceca5326d806.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/66f36d1686d2dde0cfa99a5160a9571d/f9b24c8280986c0683fbceca5326d806.cab",
+     "size": 7245228,
+     "sha256": "154f4a24ec22ea0c932709f0e1a2c443946b42c14291a49a280ab4ea0eaa504d"
+    },
+    {
+     "name": "b0656253ef2f688d2982eafa2e73f621.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/07311fb08fb7f55dc89e36c4a69b32e5/b0656253ef2f688d2982eafa2e73f621.cab",
+     "size": 32762,
+     "sha256": "de70f656de01fd2f2e17539b4a50ddd66e2b0ac4486dfbf870cf4dc499db24c7"
+    },
+    {
+     "name": "f2e05dfd38ed343d3de77209cf3ecdae.cab",
+     "kind": "cab",
+     "url": "https://download.visualstudio.microsoft.com/download/pr/6452c1f1-dc1e-413c-8b19-991b61870a8b/107cd9d9170325d1ded9e4cc47a9c4cc/f2e05dfd38ed343d3de77209cf3ecdae.cab",
+     "size": 1240695,
+     "sha256": "c536e6742d56a05c47310c23e09a9e5a5552d914f5752ff9050eee88e009bcf9"
+    }
+   ],
+   "drop": [
+    "Windows Kits/10/Source",
+    "Windows Kits/10/Catalogs",
+    "Windows Kits/10/bin",
+    "Windows Kits/10/DesignTime",
+    "Windows Kits/10/Lib/10.0.26100.0/ucrt_enclave",
+    "Windows Kits/10/Include/10.0.26100.0/cppwinrt",
+    "Windows Kits/10/Lib/10.0.26100.0/ucrt/x86",
+    "Windows Kits/10/Lib/10.0.26100.0/ucrt/arm64",
+    "Windows Kits/10/Lib/10.0.26100.0/ucrt/arm",
+    "Windows Kits/10/Lib/10.0.26100.0/um/x86",
+    "Windows Kits/10/Lib/10.0.26100.0/um/arm64",
+    "Windows Kits/10/Lib/10.0.26100.0/um/arm",
+    "VC/Tools/MSVC/14.44.35207/lib/x64/store",
+    "VC/Tools/MSVC/14.44.35207/lib/x64/uwp",
+    "VC/Tools/MSVC/14.44.35207/lib/x64/enclave",
+    "VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CXXAMP",
+    "VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.OpenMP"
+   ],
+   "drop_ext": [
+    ".pdb",
+    ".msi"
+   ],
+   "disk": 712465767,
+   "file_count": 4300,
+   "fingerprint": [
+    {
+     "path": "VC/Tools/MSVC/14.44.35207/include/yvals_core.h",
+     "sha256": "5070449e37a1735adf49204a12c7a7d5efa145d6aa607720aef5adbd2c57ef83"
+    },
+    {
+     "path": "VC/Tools/MSVC/14.44.35207/include/vector",
+     "sha256": "351604d91a2ceac79f9bd9448c0553cccc22711e22955b5938eaf41de98334a6"
+    },
+    {
+     "path": "VC/Tools/MSVC/14.44.35207/lib/x64/msvcrt.lib",
+     "sha256": "07670951a39739b6d1b50421ae61707ef23c8dff50cdf35f99408711478f3a7c"
+    },
+    {
+     "path": "VC/Tools/MSVC/14.44.35207/lib/x64/msvcprt.lib",
+     "sha256": "59d3ab1065f0a14bd9b27debef4008a91eafbc7411290013f61091bf12dfca0f"
+    },
+    {
+     "path": "VC/Tools/MSVC/14.44.35207/lib/x64/vcruntime.lib",
+     "sha256": "1acbd98b43a4be8373e25c65dcae4412f36f6111d6b64e47e4a2a97a1d16b27b"
+    },
+    {
+     "path": "VC/Tools/MSVC/14.44.35207/lib/x64/oldnames.lib",
+     "sha256": "35bd82cfb02a0146ff9c0ca6bf7dbde61d49c6d4f3493befe584218c370ff41d"
+    },
+    {
+     "path": "Windows Kits/10/Include/10.0.26100.0/um/Windows.h",
+     "sha256": "b337d661d03a4abefb7b86a2742ce1ad5d19b57cd8b858bd13e7bbcc1dbeeaaa"
+    },
+    {
+     "path": "Windows Kits/10/Include/10.0.26100.0/um/winbase.h",
+     "sha256": "ec538199f5ebe8cec2dfd4f1ba48316ef776c82d37277aed3a677965e494f192"
+    },
+    {
+     "path": "Windows Kits/10/Include/10.0.26100.0/shared/sdkddkver.h",
+     "sha256": "2472140e0a4d56595743bb74002a51aee9b58667bd178fc43742e19debfeb774"
+    },
+    {
+     "path": "Windows Kits/10/Include/10.0.26100.0/ucrt/corecrt.h",
+     "sha256": "822e503b81dd7b3d7df93ca22fced3672a5154484fd42054d5941e619bcf6cbc"
+    },
+    {
+     "path": "Windows Kits/10/Lib/10.0.26100.0/um/x64/kernel32.lib",
+     "sha256": "341c7d56125a03b458e4d5093e4c79b33123ccfdfd610fe236937b8e6f3134bb"
+    },
+    {
+     "path": "Windows Kits/10/Lib/10.0.26100.0/ucrt/x64/ucrt.lib",
+     "sha256": "7ef4eac926bf597d2f243f16cdfed7e0db22cb3ca34a1d7e088a84c994a03d66"
+    }
+   ]
+  }
+ ]
+}

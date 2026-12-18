@@ -27,6 +27,19 @@ headers), each with its licence; it carries no game code and no game data.
 - SDL3: Zlib licence (licenses/SDL3-Zlib.txt), linked statically and unmodified by tekken5: window, controllers
   and sound.
 
+Build tools the launcher downloads for the generation on the player's PC (data/toolchain.json)
+--------------------------------------------------------------------------------------------
+
+- LLVM 23.1.4 (clang, lld-link, llvm-ar, llvm-rc, llvm-mt, clang's headers and builtins library): Apache License
+  2.0 with LLVM Exceptions. The release asset Tekken5NativeRecomp-build-tools-llvm-23.1.4.zip holds those files
+  unmodified, taken from the official LLVM-23.1.4-win64.msi, with LLVM's LICENSE.TXT.
+- CMake 4.4.4 (BSD 3-Clause) and Ninja 1.13.2 (Apache-2.0): their official release zips, downloaded from their
+  projects' GitHub releases. Not redistributed by this project.
+- Microsoft C++ libraries 14.44 and Windows SDK 10.0.26100: downloaded by the player's PC from Microsoft's servers,
+  after the player accepts Microsoft's licence terms (https://go.microsoft.com/fwlink/?LinkId=2179911). Not
+  redistributed by this project. The generated tekken5.exe uses Microsoft's C++ runtime DLLs: on the player's own
+  PC the launcher copies them next to it from those downloaded files; the project distributes none of them.
+
 No GPL code is part of this project: the VU0 kernels of Tekken Tag Native Recomp are not used. No code
 of the unlicensed Rust project "tekken5-recomp" is used.
 

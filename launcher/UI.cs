@@ -22,7 +22,7 @@ namespace T5Launcher
 
         Label title, subtitle, discLabel, discStatus, langLabel, langNote, updLabel, updStatus, notesLabel, status;
         TextBox discPath, notes;
-        Button browse, play, generate, settings, folder, licenses, checkNow, install, rollback, cancel;
+        Button browse, play, generate, settings, folder, licenses, diagnostics, checkNow, install, rollback, cancel;
         ComboBox language, channel;
         CheckBox auto;
         ProgressBar bar;
@@ -121,6 +121,7 @@ namespace T5Launcher
                 if (Directory.Exists(d)) Process.Start("explorer.exe", "\"" + d + "\"");
             });
 
+            diagnostics = B(610, 282, 220, 26, (s, e) => SaveDiagnostics());
             bar = new ProgressBar { Left = 30, Top = 322, Width = 800, Height = 10, Style = ProgressBarStyle.Continuous, Visible = false };
             Controls.Add(bar);
 
@@ -145,6 +146,7 @@ namespace T5Launcher
         void ApplyTexts()
         {
             subtitle.Text = Lang.T("subtitle", app.S.Current);
+            if (Paths.Managed) updStatus.Text = Lang.T("managed_updates");
             discLabel.Text = Lang.T("disc");
             browse.Text = Lang.T("browse");
             langLabel.Text = Lang.T("language");
@@ -154,6 +156,7 @@ namespace T5Launcher
             settings.Text = Lang.T("game_settings");
             folder.Text = Lang.T("user_folder");
             licenses.Text = Lang.T("licenses");
+            diagnostics.Text = Lang.T("diag_button");
             updLabel.Text = Lang.T("updates") + "  ·  " + Lang.T("installed_version", app.S.Current);
             auto.Text = Lang.T("auto_update");
             int ch = app.Channel == "preview" ? 1 : 0;
@@ -203,6 +206,7 @@ namespace T5Launcher
             cancel.Visible = busy;
             bar.Visible = busy;
             notes.Visible = notesLabel.Visible = app.Offer != null;
+            if (Paths.Managed) auto.Visible = channel.Visible = checkNow.Visible = install.Visible = rollback.Visible = false;
         }
 
         void Ui(Action a)
@@ -247,9 +251,16 @@ namespace T5Launcher
 
         void Startup()
         {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("T5_SHOT_DIALOG")))
+            {
+                ConfirmTools();  // draws the build tools dialog into that PNG and closes
+                Close();
+                return;
+            }
             ActiveControl = play.Visible ? (Control)play : generate;
             if (afterUpdate) status.Text = Lang.T("installed_ok", app.S.Current);
-            if (app.AutoUpdate) CheckUpdates(true);
+            if (Paths.Managed) updStatus.Text = Lang.T("managed_updates");  // its own updates, never this launcher's
+            else if (app.AutoUpdate) CheckUpdates(true);
             else updStatus.Text = Lang.T("updates_off");
         }
 
@@ -300,8 +311,98 @@ namespace T5Launcher
             });
         }
 
+        // Before a generation that has to download build tools: what, how much, where, and Microsoft's licence when its
+        // libraries are among them. False: the player declined, or there is not enough space (said in the status line).
+        bool ConfirmTools()
+        {
+            ToolPlan plan;
+            try { plan = app.PlanTools(); }
+            catch (Exception e) { status.Text = e.Message; status.ForeColor = Bad; return false; }
+            if (plan.Need.Count == 0) return true;
+            if (plan.Free < plan.Space)
+            {
+                status.Text = Lang.T("tools_no_space", ToolchainSetup.Size(plan.Space), ToolchainSetup.Size(plan.Free), plan.Folder);
+                status.ForeColor = Bad;
+                return false;
+            }
+            bool consent = plan.Consent != null && !app.MicrosoftLicense;
+            using (var f = new Form { Text = Lang.T("tools_title"), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
+                                      StartPosition = FormStartPosition.CenterParent, BackColor = BackColor, ForeColor = Text1, Font = Font, AutoScaleMode = AutoScaleMode.None,
+                                      AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12) })
+            {
+                // Laid out by content, so longer translations and large display scales never cut a line.
+                var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
+                float k;  // pixels per 1/96 inch on this screen: the dialog is laid out in real pixels
+                using (var g = CreateGraphics()) k = g.DpiX / 96f;
+                int width = (int)(560 * k);
+                f.Padding = new Padding((int)(12 * k));
+                Func<Control, Control> wide = c => { c.MaximumSize = new Size(width, 0); c.Margin = new Padding(3, 3, 3, 9); return c; };
+                flow.Controls.Add(wide(new Label { AutoSize = true, ForeColor = Text1,
+                    Text = Lang.T("tools_intro") + "\r\n\r\n" + string.Join("\r\n", plan.Need.Select(n => "·  " + n.Component.Name + "  (" + ToolchainSetup.Size(n.Remaining) + ")"))
+                         + "\r\n\r\n" + Lang.T("tools_sizes", ToolchainSetup.Size(plan.Download), ToolchainSetup.Size(plan.Space), ToolchainSetup.Size(plan.Free)) }));
+                // A check box does not wrap its text by itself: it gets the height the wrapped text needs.
+                var accept = new CheckBox { AutoSize = false, ForeColor = Text1, Text = Lang.T("tools_accept"), Width = width, TextAlign = ContentAlignment.MiddleLeft, CheckAlign = ContentAlignment.MiddleLeft };
+                accept.Height = TextRenderer.MeasureText(accept.Text, Font, new Size(width - (int)(28 * k), 0), TextFormatFlags.WordBreak).Height + (int)(8 * k);
+                if (consent)
+                {
+                    var link = new LinkLabel { AutoSize = true, LinkColor = Accent, ActiveLinkColor = Text1, Text = Lang.T("tools_license", plan.Consent.Component.LicenseName) };
+                    link.Links.Add(link.Text.Length - plan.Consent.Component.LicenseName.Length, plan.Consent.Component.LicenseName.Length, plan.Consent.Component.LicenseUrl);
+                    link.LinkClicked += (s, e) => Process.Start(new ProcessStartInfo((string)e.Link.LinkData) { UseShellExecute = true });
+                    flow.Controls.Add(wide(link));
+                    accept.MinimumSize = accept.Size;  // fixed: MaximumSize would cut its height to nothing
+                    accept.Margin = new Padding(3, 3, 3, 9);
+                    flow.Controls.Add(accept);
+                }
+                var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Right, Margin = new Padding(0, 6, 0, 0) };
+                var no = new Button { Text = Lang.T("cancel"), AutoSize = true, MinimumSize = new Size((int)(90 * k), (int)(30 * k)), DialogResult = DialogResult.Cancel, FlatStyle = FlatStyle.Flat, BackColor = Panel, ForeColor = Text1 };
+                var ok = new Button { Text = Lang.T("tools_continue"), AutoSize = true, MinimumSize = new Size((int)(150 * k), (int)(30 * k)), DialogResult = DialogResult.OK, FlatStyle = FlatStyle.Flat, BackColor = Accent, ForeColor = Text1, Enabled = !consent };
+                accept.CheckedChanged += (s, e) => ok.Enabled = accept.Checked;
+                buttons.Controls.Add(no);
+                buttons.Controls.Add(ok);
+                flow.Controls.Add(buttons);
+                f.Controls.Add(flow);
+                f.AcceptButton = ok;
+                f.CancelButton = no;
+                string shot = Environment.GetEnvironmentVariable("T5_SHOT_DIALOG");  // documentation and certification
+                if (!string.IsNullOrEmpty(shot))
+                    f.Shown += (s, e) =>
+                    {
+                        Application.DoEvents();
+                        using (var bmp = new Bitmap(f.Width, f.Height))
+                        {
+                            f.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                            bmp.Save(shot, System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                        f.DialogResult = DialogResult.Cancel;
+                    };
+                if (f.ShowDialog(this) != DialogResult.OK) return false;
+                if (consent)
+                {
+                    app.MicrosoftLicense = true;
+                    Log.Write("Microsoft licence accepted in the window");
+                }
+            }
+            return true;
+        }
+
+        void SaveDiagnostics()
+        {
+            using (var d = new SaveFileDialog { Filter = Lang.T("diag_filter") + " (*.txt)|*.txt", FileName = "Tekken5NativeRecomp-diagnostics.txt" })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    Diagnostics.Save(app, d.FileName);
+                    status.Text = Lang.T("diag_saved", d.FileName);
+                    status.ForeColor = Good;
+                }
+                catch (Exception e) { status.Text = e.Message; status.ForeColor = Bad; }
+            }
+        }
+
         void RunGenerate()
         {
+            if (busy || !ConfirmTools()) return;
             if (!Begin()) return;
             var token = work.Token;
             Task.Run(() =>
@@ -355,6 +456,7 @@ namespace T5Launcher
             var offer = app.Offer;
             if (offer == null || gameRunning) return;
             if (ask && MessageBox.Show(this, Lang.T("confirm_install", offer.Version), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (busy || (app.GameReady() || File.Exists(app.Iso)) && !ConfirmTools()) return;
             if (!Begin()) return;
             var token = work.Token;
             Task.Run(() =>

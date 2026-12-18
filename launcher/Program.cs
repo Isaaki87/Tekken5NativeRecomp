@@ -7,7 +7,15 @@
 //   --update            look for one and install it (exit 0: none or installed, 2: offline, 3: failed, nothing changed)
 //   --generate          build tekken5.exe of the version in use from the disc of tekken5.ini
 //   --rollback          back to the previous version
-//   --language <code>   set the language (en es fr de it); --play starts the game and waits for it
+//   --language <code>   set the language (en es fr de it); --play starts the game and waits for it (exit 4: not generated)
+//   --iso=<file>        the disc image to use from now on (also --iso <file>)
+//   --progress          for RecompLauncher's setup step: "progress <0..1> <text>" lines in UTF-8; with --generate, a game
+//                       already generated for this version is left as it is ("progress 1 Already built"), and a wrong
+//                       disc image is reported as "wrong-input game <reason>" (exit 5)
+//   --accept-microsoft-license   accept, once, the licence of Microsoft's C++ libraries and Windows SDK, which the
+//                       generation downloads from Microsoft when this PC has no matching Visual Studio
+//   --tools             what the generation still has to download, and the space it needs
+//   --diagnostics <file>  write a diagnostic report without personal data
 //   --texts             every text in the five languages, tab separated (translation check)
 using System;
 using System.IO;
@@ -82,6 +90,35 @@ namespace T5Launcher
 
         static void Say(string s) { System.Console.WriteLine(s); }
 
+        // --name=value or --name value
+        static string Value(string[] args, string name)
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i].StartsWith(name + "=", StringComparison.Ordinal)) return args[i].Substring(name.Length + 1);
+                if (args[i] == name && i + 1 < args.Length) return args[i + 1];
+            }
+            return null;
+        }
+
+        // RecompLauncher reads what its setup step prints as UTF-8; the console's own code page would spoil accents.
+        static void ProgressLines(App app)
+        {
+            var utf8 = new System.Text.UTF8Encoding(false);
+            System.Console.SetOut(new StreamWriter(System.Console.OpenStandardOutput(), utf8) { AutoFlush = true });
+            System.Console.SetError(new StreamWriter(System.Console.OpenStandardError(), utf8) { AutoFlush = true });
+            string lastText = null;
+            double lastF = 0;
+            app.Progress = (text, f) =>
+            {
+                if (f < 0) f = lastF;
+                if (text == lastText && f - lastF < 0.005) return;
+                lastText = text;
+                lastF = f;
+                Say("progress " + Math.Min(1, Math.Max(0, f)).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " " + text);
+            };
+        }
+
         static int Cli(App app, string[] args)
         {
             if (args.Contains("--texts"))
@@ -102,14 +139,37 @@ namespace T5Launcher
                 app.Language = args[li + 1];
             }
             else Lang.Set(app.Language);
-            app.Progress = (text, f) => { if (f < 0 || f >= 1 || ((int)(f * 1000)) % 50 == 0) Log.Write(text); };
+            string iso = Value(args, "--iso");
+            if (iso != null) app.Iso = Path.GetFullPath(iso);
+            bool progress = args.Contains("--progress");
+            if (progress) ProgressLines(app);
+            else app.Progress = (text, f) => { if (f < 0 || f >= 1 || ((int)(f * 1000)) % 50 == 0) Log.Write(text); };
             int code = 0;
+            if (args.Contains("--accept-microsoft-license") && !app.MicrosoftLicense)
+            {
+                app.MicrosoftLicense = true;
+                Log.Write("Microsoft licence accepted from the command line");
+            }
+            string diag = Value(args, "--diagnostics");
+            if (diag != null)
+            {
+                Diagnostics.Save(app, Path.GetFullPath(diag));
+                Say("diagnostics: " + Path.GetFullPath(diag));
+            }
+            if (args.Contains("--tools"))
+            {
+                var plan = app.PlanTools();
+                foreach (var n in plan.Need) Say("missing " + n.Component.Id + " " + n.Component.Version + ": " + n.Remaining + " bytes to download");
+                Say("download " + plan.Download + " bytes; space " + plan.Space + " bytes; free " + plan.Free + " bytes; folder " + plan.Folder
+                    + (plan.Consent != null && !app.MicrosoftLicense ? "; licence to accept: " + plan.Consent.Component.LicenseUrl : ""));
+            }
             if (args.Contains("--rollback"))
             {
                 if (!app.Rollback()) { Say("no previous version"); return 1; }
                 Say("rolled back to " + app.S.Current);
             }
-            if (args.Contains("--check") || args.Contains("--update"))
+            if ((args.Contains("--check") || args.Contains("--update")) && Paths.Managed) Say(Lang.T("managed_updates"));
+            else if (args.Contains("--check") || args.Contains("--update"))
             {
                 UpdateOffer offer;
                 try
@@ -132,10 +192,35 @@ namespace T5Launcher
                     if (res == UpdateResult.InstalledRestart) new Installer(app.P).SwapLauncher(app.S.Current);
                 }
             }
+            if (args.Contains("--generate") && progress && app.GameReady())
+            {
+                if (app.P.Data != null && !File.Exists(app.P.Ready)) File.Copy(Path.Combine(app.P.Version(app.S.Current), "generated.ini"), app.P.Ready, true);
+                Say("progress 1 Already built");
+                return 0;
+            }
             if (args.Contains("--generate"))
             {
-                app.Generate(CancellationToken.None);
+                try
+                {
+                    app.Generate(CancellationToken.None);
+                }
+                catch (WrongDiscException e) when (progress)
+                {
+                    Say("wrong-input game " + e.Message);
+                    return 5;
+                }
+                catch (Exception) when (progress)
+                {
+                    Say(app.LastError);  // the reason, last, in the player's language
+                    return 1;
+                }
+                if (progress) Say("progress 1 " + Lang.T("gen_ready", app.S.Current));
                 Say("generated: " + app.GameExe);
+            }
+            if (args.Contains("--play") && !app.GameReady())
+            {
+                Say(Lang.T("gen_needed"));
+                return 4;
             }
             if (args.Contains("--play"))
             {

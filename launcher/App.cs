@@ -38,16 +38,46 @@ namespace T5Launcher
             ini.Save();
         }
 
+        // The player accepted Microsoft's licence for its C++ libraries and Windows SDK (downloaded from Microsoft).
+        public bool MicrosoftLicense
+        {
+            get { return Setting("microsoft_license", "").StartsWith("accepted", StringComparison.Ordinal); }
+            set { SetSetting("microsoft_license", value ? "accepted " + DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : ""); }
+        }
+
+        Generator NewGenerator(string version, string dir, FileList list)
+        {
+            return new Generator(P, version, dir, list)
+            {
+                Progress = Progress, Consent = MicrosoftLicense, Reuse = Setting("toolchain_reuse", "1") != "0", ToolchainBase = Setting("toolchain_base", ""),
+            };
+        }
+
+        // What the generation of the version in use still has to download, and the space it needs.
+        public ToolPlan PlanTools()
+        {
+            var gen = NewGenerator(S.Current, P.Version(S.Current), Files);
+            var setup = gen.Setup();
+            var need = setup.Plan(new Toolchain());
+            return new ToolPlan
+            {
+                Need = need, Download = need.Sum(n => n.Remaining), Space = ToolchainSetup.SpaceNeeded(need) + Generator.BuildSpace,
+                Free = setup.FreeSpace(), Folder = setup.Root, Consent = need.FirstOrDefault(n => n.Component.Consent),
+            };
+        }
+
         public bool AutoUpdate { get { return Setting("auto_update", "1") != "0"; } set { SetSetting("auto_update", value ? "1" : "0"); } }
         public string Channel { get { return Setting("channel", BuildInfo.Channel) == "preview" ? "preview" : "stable"; } set { SetSetting("channel", value); } }
 
         // First start: the language of Windows. Afterwards: the one chosen here, or in the game's own menu.
+        // "auto" (RecompLauncher's choice "Same as Windows") is the language of Windows every time.
         public string Language
         {
             get
             {
                 string l = Setting("language", "");
                 if (Array.IndexOf(Lang.Codes, l) >= 0) return l;
+                if (l == "auto") return Lang.FromWindows();
                 string game = new Ini(P.GameIni).Get("language", "");
                 return File.Exists(P.LauncherIni) && Array.IndexOf(Lang.Codes, game) >= 0 ? game : Lang.FromWindows();
             }
@@ -76,6 +106,8 @@ namespace T5Launcher
         {
             new Installer(P).CleanUp();
             S = new State(P);
+            if (Paths.Managed) OpenManaged();
+            else AdoptExtracted();
             if (!string.IsNullOrEmpty(S.Current)) Files = FileList.LoadVerified(P.Version(S.Current), BuildInfo.PublicKey);
             if (Files == null && !string.IsNullOrEmpty(S.Previous))
             {
@@ -107,6 +139,45 @@ namespace T5Launcher
             }
             Log.Write("launcher " + BuildInfo.Version + ", version in use " + S.Current + (S.Previous != "" ? ", previous " + S.Previous : ""));
             return true;
+        }
+
+        // A newer package extracted by hand over an install (the way from 0.0.1 for a PC without its build tools): this
+        // launcher's own signed version becomes the one in use, and the old one the previous. Not after the player went
+        // back from this version (Restore keeps the newer launcher in place when run from the command line).
+        void AdoptExtracted()
+        {
+            string mine = BuildInfo.Version;
+            SemVer m, c;
+            if (string.IsNullOrEmpty(S.Current) || S.Current == mine || !SemVer.TryParse(mine, out m) || !SemVer.TryParse(S.Current, out c)) return;
+            if (m.CompareTo(c) <= 0 || Setting("skip_version", "") == mine) return;
+            if (FileList.LoadVerified(P.Version(mine), BuildInfo.PublicKey) == null) return;
+            Log.Write("version " + mine + " found extracted over " + S.Current + ": now in use, " + S.Current + " kept as previous");
+            S.Previous = S.Current;
+            S.Current = mine;
+            S.Save();
+        }
+
+        // Under RecompLauncher the version in use is the release it installed, this launcher's own. The other versions'
+        // folders hold only what was generated for them (RecompLauncher took their release files away): they go.
+        void OpenManaged()
+        {
+            string mine = BuildInfo.Version;
+            if (FileList.LoadVerified(P.Version(mine), BuildInfo.PublicKey) == null) return;
+            if (S.Current != mine || S.Previous != "")
+            {
+                Log.Write("RecompLauncher: version in use " + mine + " (was " + (S.Current == "" ? "-" : S.Current) + ")");
+                S.Current = mine;
+                S.Previous = "";
+                S.Save();
+            }
+            foreach (var d in Directory.GetDirectories(P.App))
+            {
+                SemVer v;
+                string n = Path.GetFileName(d);
+                if (n == mine || !SemVer.TryParse(n, out v)) continue;
+                try { T5Launcher.Files.DeleteTree(d); Log.Write("RecompLauncher: removed " + d); }
+                catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
         }
 
         public SemVer Installed { get { return SemVer.Parse(S.Current); } }
@@ -147,14 +218,16 @@ namespace T5Launcher
 
         public void Generate(CancellationToken cancel)
         {
-            var gen = new Generator(P, S.Current, P.Version(S.Current), Files) { Progress = Progress };
+            var gen = NewGenerator(S.Current, P.Version(S.Current), Files);
             try
             {
+                if (P.Data != null) File.Delete(P.Ready);  // a generation cut short never looks finished
                 gen.Run(Iso, P.Version(S.Current), cancel);
+                if (P.Data != null) File.Copy(Path.Combine(P.Version(S.Current), "generated.ini"), P.Ready, true);
             }
             catch (Exception e)
             {
-                LastError = Lang.T("gen_failed", e.Message, gen.LogFile);
+                LastError = Lang.T("gen_failed", e.Message.TrimEnd('.', ' '), gen.LogFile);
                 Log.Write(LastError);
                 throw;
             }
@@ -163,6 +236,7 @@ namespace T5Launcher
         // automatic: a version the player went back from is not offered again by the automatic check.
         public UpdateOffer Check(bool automatic)
         {
+            if (Paths.Managed) throw new InvalidOperationException(Lang.T("managed_updates"));
             var u = new Updater(P, Setting("update_api", "")) { Progress = Progress };
             Offer = u.Check(Installed, Channel);
             if (Offer != null && automatic && Offer.Version.ToString() == Setting("skip_version", ""))
@@ -188,7 +262,9 @@ namespace T5Launcher
                 staging = inst.Stage(zip, offer.Manifest);
                 var list = FileList.Parse(File.ReadAllBytes(Path.Combine(staging, "files.json")));
                 bool hadGame = GameReady();
-                if (hadGame || !string.IsNullOrEmpty(Iso))
+                if (hadGame && Generator.Inputs(Files, S.Current) == Generator.Inputs(list, offer.Manifest.Version))
+                    ReuseGame(staging, offer.Manifest.Version);  // only the launcher changed: the game is the same
+                else if (hadGame || !string.IsNullOrEmpty(Iso))
                 {
                     if (string.IsNullOrEmpty(Iso) || !File.Exists(Iso))
                     {
@@ -196,7 +272,7 @@ namespace T5Launcher
                         Files_DeleteStaging(staging);
                         return UpdateResult.NeedDisc;
                     }
-                    var gen = new Generator(P, offer.Manifest.Version, staging, list) { Progress = Progress };
+                    var gen = NewGenerator(offer.Manifest.Version, staging, list);
                     try
                     {
                         if (Environment.GetEnvironmentVariable("T5_TEST_FAIL") == "generation") throw new GenerationException("test failure at generation");
@@ -226,6 +302,25 @@ namespace T5Launcher
                 if (staging != null) Files_DeleteStaging(staging);
                 throw;
             }
+        }
+
+        // The same kit and tools give the same program: the one in use, and the runtime beside it, go to the new version.
+        void ReuseGame(string staging, string version)
+        {
+            if (Environment.GetEnvironmentVariable("T5_TEST_FAIL") == "generation") throw new UpdateException("test failure at generation");
+            string from = P.Version(S.Current);
+            var rec = new Ini(Path.Combine(from, "generated.ini"));
+            File.Copy(GameExe, Path.Combine(staging, "tekken5.exe"), true);
+            foreach (var dll in rec.Get("runtime").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                if (File.Exists(Path.Combine(from, dll))) File.Copy(Path.Combine(from, dll), Path.Combine(staging, dll), true);
+            if (T5Launcher.Files.Sha256(Path.Combine(staging, "tekken5.exe")) != rec.Get("sha256")) throw new UpdateException(Lang.T("err_hash", "tekken5.exe"));
+            var to = new Ini(Path.Combine(staging, "generated.ini"));
+            foreach (var key in new[] { "sha256", "clang", "runtime", "generated_code", "date" }) to.Set(key, rec.Get(key));
+            to.Set("version", version);
+            to.Set("inputs", Generator.Inputs(FileList.Parse(File.ReadAllBytes(Path.Combine(staging, "files.json"))), version));
+            to.Set("reused_from", S.Current);
+            to.Save();
+            Log.Write("update " + version + ": same kit and tools as " + S.Current + ", game reused without a new generation");
         }
 
         static void Files_DeleteStaging(string staging)

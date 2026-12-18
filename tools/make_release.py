@@ -4,8 +4,11 @@
 """Puts a release together: make_release.py --version <x.y.z> --out <dir> [options]
 
 Maintainer tool. Writes into <out>:
-  Tekken5NativeRecomp-v<version>-win64.zip   the package: launcher, tools, build kit, licences. No game content.
+  Tekken5NativeRecomp-v<version>-Windows-x64.zip   the package: launcher, tools, build kit, licences. No game content.
+                                                 recomplauncher.json at its top, next to Tekken5Launcher.exe.
   release.json, release.json.sig             signed description of the package (what the launcher's updater reads)
+  Tekken5NativeRecomp-build-tools-llvm-<ver>.zip   with --llvm-zip: the minimal LLVM the launcher downloads when the
+                                                 PC has none (tools/make_toolchain.py), checked against data/toolchain.json
   SHA256SUMS.txt
 Inside the package, app/<version>/files.json(.sig) lists every file with its SHA-256 and is signed too.
 
@@ -18,6 +21,7 @@ Options:
   --notes <file>                 release.json notes: blocks "[en]" ... "[it]"
   --min-from <version>           oldest installed version that may update to this one (0.0.0)
   --kit-extra <file>             a file to add to the kit as <path>=<source> (tests)
+  --llvm-zip <zip>               the LLVM release asset data/toolchain.json names, to publish with this release
 
 The kit is what the player's PC needs to build tekken5.exe from the player's disc: the project's sources as Git
 has them, the pinned third-party sources, IronGS 0.2.0 already built (its repository is private) and the derived
@@ -98,6 +102,7 @@ def main():
     a.add_argument("--min-from", default="0.0.0")
     a.add_argument("--against", help="extracted game files: no 32 bytes of them may be in the package")
     a.add_argument("--kit-extra", action="append", default=[])
+    a.add_argument("--llvm-zip")
     o = a.parse_args()
     o.signer = str(pathlib.Path(o.signer).resolve())
     v = o.version
@@ -117,7 +122,7 @@ def main():
         add(app + "tools/" + t, (pathlib.Path(o.tools) / t).read_bytes())
 
     # Project sources as Git has them (committed), only what the build of tekken5 needs.
-    for rel in git_files(ROOT, "host", "src", "data/vu1_recipe.txt", "LICENSE", "NOTICE"):
+    for rel in git_files(ROOT, "host", "src", "data/vu1_recipe.txt", "data/toolchain.json", "LICENSE", "NOTICE"):
         add(app + "kit/" + rel, (ROOT / rel).read_bytes())
     gen = pathlib.Path(o.generated)
     add(app + "kit/data/generated.sha256", tree_list(gen).encode())
@@ -147,11 +152,22 @@ def main():
         files.pop(app + "kit/" + rel, None)
         add(app + "kit/" + rel, pathlib.Path(src).read_bytes())
 
+    # The pinned build tools; the launcher of this version refuses to generate without them.
+    tc = json.loads(files.get(app + "kit/data/toolchain.json", b"null") or b"null")
+    if not tc or tc.get("format") != 1:
+        sys.exit("data/toolchain.json (committed) is needed: tools/toolchain_manifest.py writes it")
+    llvm = next(c for c in tc["components"] if c["id"] == "llvm")["downloads"][0]
+
     # Documents and licences.
     for doc in ("README.md", "CHANGELOG.md", "LICENSE", "NOTICE"):
         add(app + doc, (ROOT / doc).read_bytes())
     for doc in ("README.md", "LICENSE", "NOTICE"):
         add(doc, (ROOT / doc).read_bytes())
+    # RecompLauncher reads it from the top of the zip: every release carries the repository's copy.
+    rl = (ROOT / "recomplauncher.json").read_bytes()
+    if json.loads(rl).get("format") != 1:
+        sys.exit("recomplauncher.json: format 1 expected")
+    add("recomplauncher.json", rl)
     for p in sorted((ROOT / "licenses").glob("*.txt")):
         add(app + "licenses/" + p.name, p.read_bytes())
     add(app + "licenses/IronGS-LICENSE.txt", (ig / "LICENSE").read_bytes())
@@ -176,7 +192,7 @@ def main():
     files[app + "files.json"] = fj
     files[app + "files.json.sig"] = (out / "files.json.sig").read_bytes()
 
-    name = f"Tekken5NativeRecomp-v{v}-win64.zip"
+    name = f"Tekken5NativeRecomp-v{v}-Windows-x64.zip"  # system and processor in the name, as launchers pick by them
     zpath = out / name
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for rel in sorted(files):
@@ -203,7 +219,14 @@ def main():
     subprocess.run([o.signer, "sign", o.key, str(out / "release.json")], check=True)
     (out / "files.json").unlink()
     (out / "files.json.sig").unlink()
-    sums = "".join(f"{sha256((out / n).read_bytes())}  {n}\n" for n in (name, "release.json", "release.json.sig"))
+    names = [name, "release.json", "release.json.sig"]
+    if o.llvm_zip:
+        lz = pathlib.Path(o.llvm_zip).read_bytes()
+        if lz and (pathlib.Path(o.llvm_zip).name != llvm["name"] or len(lz) != llvm["size"] or sha256(lz) != llvm["sha256"]):
+            sys.exit(f"{o.llvm_zip} is not the LLVM zip data/toolchain.json pins ({llvm['name']}, {llvm['sha256']})")
+        (out / llvm["name"]).write_bytes(lz)
+        names.append(llvm["name"])
+    sums = "".join(f"{sha256((out / n).read_bytes())}  {n}\n" for n in names)
     (out / "SHA256SUMS.txt").write_text(sums, encoding="ascii", newline="\n")
     print(sums, end="")
     print(f"{len(files)} files, package {len(pkg) / 1e6:.1f} MB")

@@ -1,0 +1,559 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Tekken 5 Native Recomp",
+  "repo": "Isaaki87/Tekken5NativeRecomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.iso) of Tekken 5, European PlayStation 2 release, serial SCES-53202.",
+      "help": "A 1:1 dump of your own disc. Other regions and versions are not supported.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ],
+      "check": {
+        "ids": [
+          "SCES-53202"
+        ]
+      },
+      "dumps": [
+        {
+          "name": "Europe",
+          "size": 4100685824,
+          "crc32": "b49f5c1c"
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "Tekken5Launcher.exe"
+    ],
+    "args": [
+      "--play"
+    ]
+  },
+  "prepare": {
+    "program": [
+      "Tekken5Launcher.exe"
+    ],
+    "args": [
+      "--generate",
+      "--progress",
+      "--iso={input:game}"
+    ],
+    "label": "Generating the game on this PC from your disc",
+    "done": [
+      "{data}/generated.ini"
+    ],
+    "options": [
+      {
+        "id": "microsoft_cpp",
+        "label": "Microsoft C++ libraries and Windows SDK",
+        "note": "Needed to build the game on your PC: downloaded from Microsoft (about 270 MB) if this PC has no matching Visual Studio. Nothing is installed in Windows.",
+        "os": [
+          "windows"
+        ],
+        "required": true,
+        "args": [
+          "--accept-microsoft-license"
+        ],
+        "license": {
+          "name": "Microsoft Visual Studio Build Tools 2022 license terms",
+          "url": "https://go.microsoft.com/fwlink/?LinkId=2179911"
+        }
+      }
+    ]
+  },
+  "system": {
+    "windows": {
+      "version": "10.0.18362",
+      "graphics": {
+        "vulkan": "1.2"
+      }
+    }
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/tekken5.ini"
+        }
+      ],
+      "game_path": "iso"
+    },
+    {
+      "id": "launcher",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/launcher.ini"
+        }
+      ]
+    }
+  ],
+  "saves": [
+    "{data}/memcard1.ps2",
+    "{data}/tekken5.ini",
+    "{data}/launcher.ini"
+  ],
+  "folders": {
+    "logs": [
+      {
+        "path": "{data}/registros"
+      }
+    ],
+    "screenshots": [
+      {
+        "path": "{data}/capturas"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "screenshots",
+      "label": "Open Screenshots Folder",
+      "help": "Pictures taken in the game with F12.",
+      "open": "screenshots"
+    },
+    {
+      "id": "logs",
+      "label": "Open Logs Folder",
+      "help": "The game's and the generation's logs, for a bug report.",
+      "open": "logs"
+    }
+  ],
+  "exit_codes": {
+    "4": "The game hasn't been generated for this version yet. Press Set Up Again on its page."
+  },
+  "settings": [
+    {
+      "id": "language",
+      "label": "Language",
+      "help": "The game's own menus, texts and subtitles. Your saves don't change.",
+      "in": "launcher",
+      "choices": [
+        {
+          "label": "Same as Windows",
+          "set": {
+            "language": "auto"
+          }
+        },
+        {
+          "label": "English",
+          "set": {
+            "language": "en"
+          }
+        },
+        {
+          "label": "Español",
+          "set": {
+            "language": "es"
+          }
+        },
+        {
+          "label": "Français",
+          "set": {
+            "language": "fr"
+          }
+        },
+        {
+          "label": "Deutsch",
+          "set": {
+            "language": "de"
+          }
+        },
+        {
+          "label": "Italiano",
+          "set": {
+            "language": "it"
+          }
+        }
+      ],
+      "defaults": {
+        "language": "auto"
+      }
+    },
+    {
+      "id": "video",
+      "label": "Video Mode",
+      "group": "Picture",
+      "help": "The game's own modes. PAL 50 Hz is the original European one.",
+      "choices": [
+        {
+          "label": "PAL 50 Hz",
+          "set": {
+            "video": "pal50"
+          }
+        },
+        {
+          "label": "PAL 60 Hz",
+          "set": {
+            "video": "pal60"
+          }
+        },
+        {
+          "label": "525p, 60 Hz",
+          "set": {
+            "video": "525p"
+          }
+        }
+      ],
+      "defaults": {
+        "video": "pal50"
+      }
+    },
+    {
+      "id": "aspect",
+      "label": "Aspect Ratio",
+      "group": "Picture",
+      "help": "16:9 uses the game's own widescreen view. Fill stretches the picture to the screen.",
+      "choices": [
+        {
+          "label": "4:3",
+          "set": {
+            "aspect": "4:3"
+          }
+        },
+        {
+          "label": "16:9",
+          "set": {
+            "aspect": "16:9"
+          }
+        },
+        {
+          "label": "Fill",
+          "set": {
+            "aspect": "fill"
+          }
+        }
+      ],
+      "defaults": {
+        "aspect": "4:3"
+      }
+    },
+    {
+      "id": "window",
+      "label": "Display Mode",
+      "group": "Picture",
+      "choices": [
+        {
+          "label": "Full Screen",
+          "set": {
+            "window": "fullscreen"
+          }
+        },
+        {
+          "label": "Borderless",
+          "set": {
+            "window": "borderless"
+          }
+        },
+        {
+          "label": "Window",
+          "set": {
+            "window": "window"
+          }
+        }
+      ],
+      "defaults": {
+        "window": "fullscreen"
+      }
+    },
+    {
+      "id": "output",
+      "label": "Screen Size",
+      "group": "Picture",
+      "help": "The size of the full-screen mode, or of the window.",
+      "choices": [
+        {
+          "label": "720p",
+          "set": {
+            "output": "720"
+          }
+        },
+        {
+          "label": "900p",
+          "set": {
+            "output": "900"
+          }
+        },
+        {
+          "label": "1080p",
+          "set": {
+            "output": "1080"
+          }
+        },
+        {
+          "label": "The screen's own",
+          "set": {
+            "output": "native"
+          }
+        }
+      ],
+      "defaults": {
+        "output": "1080"
+      }
+    },
+    {
+      "id": "scale",
+      "label": "Internal Resolution",
+      "group": "Picture",
+      "help": "What the game draws at, in times the PlayStation 2's. Higher is sharper and needs a faster graphics card.",
+      "choices": [
+        {
+          "label": "1× (original)",
+          "set": {
+            "scale": "1"
+          }
+        },
+        {
+          "label": "2×",
+          "set": {
+            "scale": "2"
+          }
+        },
+        {
+          "label": "3×",
+          "set": {
+            "scale": "3"
+          }
+        },
+        {
+          "label": "4×",
+          "set": {
+            "scale": "4"
+          }
+        },
+        {
+          "label": "6×",
+          "set": {
+            "scale": "6"
+          }
+        },
+        {
+          "label": "8×",
+          "set": {
+            "scale": "8"
+          }
+        }
+      ],
+      "defaults": {
+        "scale": "2"
+      }
+    },
+    {
+      "id": "upscale",
+      "label": "Scaling",
+      "group": "Picture",
+      "help": "How the picture is fitted to the screen.",
+      "choices": [
+        {
+          "label": "FSR 1",
+          "set": {
+            "upscale": "fsr"
+          }
+        },
+        {
+          "label": "Lanczos",
+          "set": {
+            "upscale": "lanczos"
+          }
+        },
+        {
+          "label": "Bilinear",
+          "set": {
+            "upscale": "bilinear"
+          }
+        }
+      ],
+      "defaults": {
+        "upscale": "fsr"
+      }
+    },
+    {
+      "id": "sharpness",
+      "label": "Sharpening",
+      "group": "Picture",
+      "help": "FSR's own sharpening. No effect with Bilinear.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "sharpness": "off"
+          }
+        },
+        {
+          "label": "Soft",
+          "set": {
+            "sharpness": "soft"
+          }
+        },
+        {
+          "label": "Medium",
+          "set": {
+            "sharpness": "medium"
+          }
+        },
+        {
+          "label": "Strong",
+          "set": {
+            "sharpness": "strong"
+          }
+        }
+      ],
+      "defaults": {
+        "sharpness": "off"
+      }
+    },
+    {
+      "id": "fxaa",
+      "label": "FXAA",
+      "group": "Picture",
+      "help": "Smooths jagged edges a little.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "fxaa": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "fxaa": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "fxaa": "0"
+      }
+    },
+    {
+      "id": "present",
+      "label": "Frame Pacing",
+      "group": "Picture",
+      "advanced": true,
+      "help": "Mailbox never tears and never waits. V-Sync waits for the monitor. Immediate can tear.",
+      "choices": [
+        {
+          "label": "Mailbox",
+          "set": {
+            "present": "mailbox"
+          }
+        },
+        {
+          "label": "V-Sync",
+          "set": {
+            "present": "fifo"
+          }
+        },
+        {
+          "label": "Immediate",
+          "set": {
+            "present": "immediate"
+          }
+        }
+      ],
+      "defaults": {
+        "present": "mailbox"
+      }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Sound",
+      "slider": {
+        "key": "volume",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "format": "%g"
+      },
+      "defaults": {
+        "volume": "100"
+      }
+    },
+    {
+      "id": "rumble",
+      "label": "Rumble",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "rumble": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "rumble": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "rumble": "1"
+      }
+    },
+    {
+      "id": "fast_boot",
+      "label": "Fast Start",
+      "group": "Game",
+      "help": "Presses START for you on the StarBlade loading screen, so the game starts straight away.",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "fast_boot": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "fast_boot": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "fast_boot": "1"
+      }
+    },
+    {
+      "id": "monitor",
+      "label": "Performance Monitor",
+      "group": "Game",
+      "advanced": true,
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "monitor": "off"
+          }
+        },
+        {
+          "label": "Frame Rate",
+          "set": {
+            "monitor": "fps"
+          }
+        },
+        {
+          "label": "Full",
+          "set": {
+            "monitor": "full"
+          }
+        }
+      ],
+      "defaults": {
+        "monitor": "off"
+      }
+    }
+  ]
+}

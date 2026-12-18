@@ -16,77 +16,15 @@ using System.Threading;
 
 namespace T5Launcher
 {
-    sealed class GenerationException : Exception
+    class GenerationException : Exception
     {
         public GenerationException(string message) : base(message) { }
     }
 
-    sealed class Toolchain
+    // The disc image itself is the problem (missing, unreadable, another game or another dump): the player picks again.
+    sealed class WrongDiscException : GenerationException
     {
-        public string Clang, ClangC, CMake, Ninja, ClangVersion, VisualStudio;
-        public string PathEnv;
-
-        static string FindOnPath(string exe)
-        {
-            foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
-            {
-                try
-                {
-                    if (dir.Length == 0) continue;
-                    string p = Path.Combine(dir.Trim('"'), exe);
-                    if (File.Exists(p)) return p;
-                }
-                catch (ArgumentException) { }
-            }
-            return null;
-        }
-
-        static string First(params string[] candidates)
-        {
-            return candidates.FirstOrDefault(c => !string.IsNullOrEmpty(c) && File.Exists(c));
-        }
-
-        static string Run(string exe, string args)
-        {
-            var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-            using (var p = Process.Start(psi))
-            {
-                string o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
-                p.WaitForExit();
-                return o;
-            }
-        }
-
-        // Missing tools are named, in the order the README lists them.
-        public static Toolchain Find(out List<string> missing)
-        {
-            missing = new List<string>();
-            string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-            var t = new Toolchain();
-            t.Clang = First(FindOnPath("clang++.exe"), Path.Combine(pf, @"LLVM\bin\clang++.exe"));
-            t.ClangC = t.Clang == null ? null : First(Path.Combine(Path.GetDirectoryName(t.Clang), "clang.exe"));
-            string vswhere = Path.Combine(pf86, @"Microsoft Visual Studio\Installer\vswhere.exe");
-            if (File.Exists(vswhere))
-            {
-                string vs = Run(vswhere, "-latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath").Trim();
-                if (vs.Length > 0 && Directory.Exists(vs)) t.VisualStudio = vs.Split('\n')[0].Trim();
-            }
-            string vsCmake = t.VisualStudio == null ? null : Path.Combine(t.VisualStudio, @"Common7\IDE\CommonExtensions\Microsoft\CMake");
-            t.CMake = First(FindOnPath("cmake.exe"), Path.Combine(pf, @"CMake\bin\cmake.exe"), vsCmake == null ? null : Path.Combine(vsCmake, @"CMake\bin\cmake.exe"));
-            t.Ninja = First(FindOnPath("ninja.exe"), vsCmake == null ? null : Path.Combine(vsCmake, @"Ninja\ninja.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Links\ninja.exe"));
-            if (t.Clang == null || t.ClangC == null) missing.Add("LLVM clang " + BuildInfo.Clang);
-            if (t.VisualStudio == null) missing.Add("Visual Studio 2022 Build Tools (C++)");
-            if (t.CMake == null) missing.Add("CMake 3.28+");
-            if (t.Ninja == null) missing.Add("Ninja");
-            if (missing.Count > 0) return t;
-            var m = Regex.Match(Run(t.Clang, "--version"), @"clang version (\d+\.\d+\.\d+)");
-            t.ClangVersion = m.Success ? m.Groups[1].Value : "?";
-            var dirs = new[] { Path.GetDirectoryName(t.Clang), Path.GetDirectoryName(t.CMake), Path.GetDirectoryName(t.Ninja) };
-            t.PathEnv = string.Join(";", dirs.Distinct()) + ";" + Environment.GetEnvironmentVariable("PATH");
-            return t;
-        }
+        public WrongDiscException(string message) : base(message) { }
     }
 
     sealed class Generator
@@ -96,6 +34,11 @@ namespace T5Launcher
         readonly FileList files;
         public Action<string, double> Progress = delegate { };
         public string LogFile;
+        public bool Consent, Reuse = true;  // Microsoft's licence accepted; tools already on this PC may be used
+        public string ToolchainBase;        // tests: a folder URL the tools are downloaded from instead
+        public Toolchain Tools;             // after Run: the tools it used
+        public const long BuildSpace = 700L << 20;  // the generation cache and the program, beside the tools
+        ToolchainSetup setup;
         Process running;
         readonly object gate = new object();
 
@@ -130,7 +73,7 @@ namespace T5Launcher
             return "\"" + a.Replace("\"", "\\\"") + "\"";
         }
 
-        void Exec(string exe, IEnumerable<string> args, string pathEnv, CancellationToken cancel, Action<string> line = null)
+        void Exec(string exe, IEnumerable<string> args, Dictionary<string, string> env, CancellationToken cancel, Action<string> line = null)
         {
             string a = string.Join(" ", args.Select(Quote));
             Write("> " + Quote(exe) + " " + a);
@@ -139,7 +82,11 @@ namespace T5Launcher
                 UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = paths.Work,
             };
-            if (pathEnv != null) psi.EnvironmentVariables["PATH"] = pathEnv;
+            if (env != null)
+            {
+                psi.EnvironmentVariables.Clear();
+                foreach (var kv in env) psi.EnvironmentVariables[kv.Key] = kv.Value;
+            }
             psi.EnvironmentVariables["T5_NO_DIALOGS"] = "1";
             using (var p = new Process { StartInfo = psi })
             {
@@ -234,23 +181,31 @@ namespace T5Launcher
         {
             Write("Tekken 5 Native Recomp " + version + ": local generation into " + target);
             Progress(Lang.T("gen_tools"), 0.01);
-            List<string> missing;
-            var tc = Toolchain.Find(out missing);
-            if (missing.Count > 0) throw new GenerationException(Lang.T("tool_missing", string.Join(", ", missing)));
-            Write("clang " + tc.ClangVersion + " (" + tc.Clang + "), CMake " + tc.CMake + ", Ninja " + tc.Ninja + ", Visual Studio " + tc.VisualStudio);
-            if (tc.ClangVersion != BuildInfo.Clang) Write("note: this release was certified with clang " + BuildInfo.Clang);
             string t5disc = Tool("t5disc.exe"), eerecomp = Tool("eerecomp.exe"), vurecomp = Tool("vurecomp.exe");
             string kit = Path.Combine(versionDir, "kit");
+            var tc = Tools = PrepareTools(cancel);
+            foreach (var kv in tc.Origin) Write("tool " + kv.Key + ": " + kv.Value);
+            Write("clang " + tc.ClangVersion + " (" + tc.LlvmBin + "), CMake " + tc.CMake + ", Ninja " + tc.Ninja + ", C++ libraries " + tc.VcRoot + ", Windows SDK " + tc.SdkRoot);
+            var env = tc.Environment();
             Directory.CreateDirectory(paths.Work);
 
+            if (string.IsNullOrEmpty(iso)) throw new WrongDiscException(Lang.T("disc_none"));
+            if (!File.Exists(iso)) throw new WrongDiscException(Lang.T("disc_missing", iso));
             var fi = new FileInfo(iso);
             if (!DiscVerified(paths, iso))
             {
                 Progress(Lang.T("gen_disc"), 0.03);
-                Exec(t5disc, new[] { "verify", fi.FullName }, null, cancel);
+                try
+                {
+                    Exec(t5disc, new[] { "verify", fi.FullName }, env, cancel);
+                }
+                catch (GenerationException)
+                {
+                    throw new WrongDiscException(Lang.T("disc_bad"));
+                }
                 string whole = DiscSha256(fi.FullName, cancel);
                 Write("disc sha256 " + whole);
-                if (whole != BuildInfo.DiscSha256) throw new GenerationException(Lang.T("disc_bad"));
+                if (whole != BuildInfo.DiscSha256) throw new WrongDiscException(Lang.T("disc_bad"));
                 var ini = new Ini(Path.Combine(paths.Work, "disc.ini"));
                 ini.Set("iso", fi.FullName);
                 ini.Set("size", fi.Length.ToString(CultureInfo.InvariantCulture));
@@ -262,12 +217,12 @@ namespace T5Launcher
             Progress(Lang.T("gen_extract"), 0.08);
             string fresh = Path.Combine(paths.Work, "fresh");
             Files.DeleteTree(fresh);
-            Exec(t5disc, new[] { "extract", fi.FullName, Path.Combine(fresh, "image") }, null, cancel);
-            Exec(t5disc, new[] { "vu", fi.FullName, Path.Combine(kit, "data", "vu1_recipe.txt"), Path.Combine(fresh, "vurec") }, null, cancel);
+            Exec(t5disc, new[] { "extract", fi.FullName, Path.Combine(fresh, "image") }, env, cancel);
+            Exec(t5disc, new[] { "vu", fi.FullName, Path.Combine(kit, "data", "vu1_recipe.txt"), Path.Combine(fresh, "vurec") }, env, cancel);
 
             Progress(Lang.T("gen_translate"), 0.12);
-            Exec(eerecomp, new[] { Path.Combine(fresh, "image", "main_image.elf"), "--out", Path.Combine(fresh, "gen", "ee") }, null, cancel);
-            Exec(vurecomp, new[] { Path.Combine(fresh, "vurec"), Path.Combine(fresh, "gen", "vu1") }, null, cancel);
+            Exec(eerecomp, new[] { Path.Combine(fresh, "image", "main_image.elf"), "--out", Path.Combine(fresh, "gen", "ee") }, env, cancel);
+            Exec(vurecomp, new[] { Path.Combine(fresh, "vurec"), Path.Combine(fresh, "gen", "vu1") }, env, cancel);
 
             Progress(Lang.T("gen_check"), 0.15);
             string expected = File.ReadAllText(Path.Combine(kit, "data", "generated.sha256")).Replace("\r\n", "\n");
@@ -283,26 +238,28 @@ namespace T5Launcher
 
             string build = Path.Combine(paths.Work, "build");
             string gen = Path.Combine(paths.Work, "gen"), src = Path.Combine(paths.Work, "src");
+            string toolchainFile = Path.Combine(paths.Work, "toolchain.cmake"), toolchainText = tc.CMakeToolchain();
+            if (!File.Exists(toolchainFile) || File.ReadAllText(toolchainFile) != toolchainText) File.WriteAllText(toolchainFile, toolchainText);
             var config = new[]
             {
                 "-S", Path.Combine(src, "host"), "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
-                "-DCMAKE_CXX_COMPILER=" + tc.Clang.Replace('\\', '/'), "-DCMAKE_C_COMPILER=" + tc.ClangC.Replace('\\', '/'),
+                "-DCMAKE_TOOLCHAIN_FILE=" + toolchainFile.Replace('\\', '/'),
                 "-DCMAKE_MAKE_PROGRAM=" + tc.Ninja.Replace('\\', '/'),
                 "-DPS2_GENERATED=" + Path.Combine(gen, "ee").Replace('\\', '/'), "-DT5_VU1_GENERATED=" + Path.Combine(gen, "vu1").Replace('\\', '/'),
                 "-DT5_IRONGS_PREBUILT=" + Path.Combine(src, "sdk", "irongs").Replace('\\', '/'),
                 "-DT5_PATH_MAP=" + paths.Work.Replace('\\', '/'),
             };
-            string stamp = Path.Combine(build, "t5-configure.txt"), wanted = string.Join("\n", config);
+            string stamp = Path.Combine(build, "t5-configure.txt"), wanted = string.Join("\n", config) + "\n" + toolchainText;
             if (!File.Exists(Path.Combine(build, "build.ninja")) || !File.Exists(stamp) || File.ReadAllText(stamp) != wanted)
             {
                 Files.DeleteTree(build);
                 Progress(Lang.T("gen_compile", "CMake"), 0.18);
-                Exec(tc.CMake, config, tc.PathEnv, cancel);
+                Exec(tc.CMake, config, env, cancel);
                 File.WriteAllText(stamp, wanted);
             }
             Progress(Lang.T("gen_compile", "0 %"), 0.2);
             var step = new Regex(@"^\[(\d+)/(\d+)\]");
-            Exec(tc.CMake, new[] { "--build", build, "--target", "tekken5" }, tc.PathEnv, cancel, l =>
+            Exec(tc.CMake, new[] { "--build", build, "--target", "tekken5" }, env, cancel, l =>
             {
                 var m = step.Match(l);
                 if (!m.Success) return;
@@ -315,10 +272,14 @@ namespace T5Launcher
             File.Copy(exe, to + ".tmp", true);
             if (File.Exists(to)) File.Delete(to);
             File.Move(to + ".tmp", to);
+            // Microsoft's C++ runtime next to the game, the version it was built with: a new Windows may not have it.
+            foreach (var dll in tc.Dlls) File.Copy(Path.Combine(tc.RedistDir, dll), Path.Combine(target, dll), true);
             var record = new Ini(Path.Combine(target, "generated.ini"));
             record.Set("version", version);
             record.Set("sha256", Files.Sha256(to));
             record.Set("clang", tc.ClangVersion);
+            record.Set("runtime", string.Join(" ", tc.Dlls));
+            record.Set("inputs", Inputs(files, version));
             record.Set("generated_code", Files.Sha256(Encoding.UTF8.GetBytes(expected)));
             record.Set("date", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
             record.Save();
@@ -330,6 +291,47 @@ namespace T5Launcher
         {
             lock (gate)
                 if (running != null) try { running.Kill(); } catch (InvalidOperationException) { }
+            var s = setup;
+            if (s != null) s.Cancel();
+        }
+
+        // The pinned tools of this version's kit, signed with it like every other file.
+        public static ToolchainSpec Spec(FileList files, string version, string versionDir)
+        {
+            string rel = "app/" + version + "/kit/data/toolchain.json", at = Path.Combine(versionDir, "kit", "data", "toolchain.json");
+            var e = files.Find(rel);
+            if (e == null || !File.Exists(at) || Files.Sha256(at) != e.Sha256) throw new GenerationException(Lang.T("not_verified", "toolchain.json"));
+            return ToolchainSpec.Load(at);
+        }
+
+        public ToolchainSetup Setup()
+        {
+            return new ToolchainSetup(paths, Spec(files, version, versionDir), Reuse, ToolchainBase) { Log = l => { lock (gate) Write(l); } };
+        }
+
+        // Missing tools take the first 40 % of the bar; the rest of the generation the remaining 60 %.
+        Toolchain PrepareTools(CancellationToken cancel)
+        {
+            setup = Setup();
+            var t = new Toolchain();
+            var need = setup.Plan(t);
+            if (need.Count == 0) return setup.Prepare(t, need, Consent, BuildSpace, cancel);
+            Write("missing tools: " + string.Join(", ", need.Select(n => n.Component.Id + " (" + n.Remaining + " bytes to download)")));
+            var outer = Progress;
+            setup.Progress = (text, f) => outer(text, f < 0 ? f : 0.01 + 0.39 * f);
+            var ready = setup.Prepare(t, need, Consent, BuildSpace, cancel);
+            Progress = (text, f) => outer(text, f < 0 ? f : 0.4 + 0.6 * f);
+            return ready;
+        }
+
+        // What the game is made from: the signed kit and tools of a version. Two versions with the same inputs give
+        // the same game, so an update that changes only the launcher needs no new generation.
+        public static string Inputs(FileList files, string version)
+        {
+            string prefix = "app/" + version + "/";
+            var lines = files.Files.Where(f => f.Path.StartsWith(prefix + "kit/", StringComparison.Ordinal) || f.Path.StartsWith(prefix + "tools/", StringComparison.Ordinal))
+                .Select(f => f.Sha256 + "  " + f.Path.Substring(prefix.Length)).OrderBy(l => l.Substring(66), StringComparer.Ordinal);
+            return Files.Sha256(Encoding.UTF8.GetBytes(string.Join("\n", lines) + "\n"));
         }
     }
 }

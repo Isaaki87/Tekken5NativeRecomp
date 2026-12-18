@@ -189,6 +189,10 @@ def main():
         record("update_installed", code == 0 and st["current"] == v2 and st["previous"] == v1 and root_ok and f"version = {v2}" in gen,
                f"exit {code} in {took:.0f} s; state {st}; root launcher swapped {root_ok}")
         record("user_files_kept", user_snapshot() == user0, f"{len(user0)} files compared")
+        # Same kit and tools in both versions (only the launcher differs): the game is carried over, not compiled again.
+        if os.environ.get("T5_EXPECT_REUSE") == "1":
+            game2 = sha(inst / "app" / v2 / "tekken5.exe") if (inst / "app" / v2 / "tekken5.exe").exists() else ""
+            record("game_reused_without_compiling", f"reused_from = {v1}" in gen and game2 == game0, f"{took:.0f} s; tekken5.exe {game2[:16]}")
         code, out = launcher("--status")
         record("new_version_status", code == 0 and f"current {v2}" in out and "game generated" in out, out.strip().splitlines()[-1])
 

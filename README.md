@@ -8,6 +8,8 @@
 ![Renderer](https://img.shields.io/badge/renderer-IronGS%200.2.0%20%2F%20Vulkan-red)
 ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 > **Technical Preview.** This is an early, incomplete release for testing. Expect bugs. It has been tested on one
 > desktop PC (Windows 11, NVIDIA RTX 4080 SUPER). **It has not been tested on a ROG Ally X or any other handheld.**
 
@@ -43,27 +45,35 @@ again after each update.
 | System | Windows 10 (1903 or later) or Windows 11, 64-bit. .NET Framework 4.8 (included in Windows 10 1903+ and 11). |
 | CPU | x86-64 with SSE2 (SSE4.1 and AVX2 used when present). 4 or more cores recommended. |
 | GPU | Vulkan 1.2 or later with a current driver. |
-| Disk | About 1 GB (two installed versions and the generation cache), plus your disc image. |
+| Disk | About 3.5 GB: the build tools (about 1.1 GB, only when this PC has no matching ones), the generation cache, two installed versions, plus your disc image. |
+| Internet | Only for the first generation (about 395 MB of build tools) and for updates. The game plays offline. |
 
-**Build tools for the local generation** (free; needed because the game is built on your PC):
+**No build tools to install.** The game is built on your PC from your disc, because its translated code cannot be
+distributed. On the first generation the launcher downloads the exact tools it needs into its own `toolchain`
+folder, with no administrator rights and nothing installed in Windows:
 
-| Tool | Version | Install with |
-|---|---|---|
-| LLVM / clang | 23.1.4 (the version this release was certified with) | `winget install LLVM.LLVM --version 23.1.4` |
-| Visual Studio 2022 Build Tools, C++ workload | 17.x (MSVC libraries and Windows SDK) | `winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"` |
-| CMake | 3.28 or later | `winget install Kitware.CMake` |
-| Ninja | 1.11 or later | `winget install Ninja-build.Ninja` |
+| Component | Version | From | Download |
+|---|---|---|---|
+| LLVM (clang, lld) | 23.1.4 | this project's release: the official LLVM installer's own files, cut down (`tools/make_toolchain.py`) | 75 MB |
+| CMake | 4.4.4 | Kitware's official zip | 52 MB |
+| Ninja | 1.13.2 | the official zip | 0.3 MB |
+| Microsoft C++ libraries and Windows SDK | 14.44.35207 and 10.0.26100.7705 (those of Visual Studio Build Tools 17.14.43) | Microsoft's servers, after you accept Microsoft's licence in the launcher | 266 MB |
 
-The launcher finds them on `PATH`, in their default folders, or inside Visual Studio. It installs nothing itself.
+Every file is pinned by size and SHA-256 in `data/toolchain.json`, and an interrupted download continues where it
+stopped. A PC that already has these exact versions (Visual Studio 2022 Build Tools 17.14 with MSVC 14.44.35207 and
+Windows SDK 10.0.26100, LLVM 23.1.4, CMake 4.4.4, Ninja 1.13.2) uses them and downloads nothing. The launcher
+checks the free space first and says how much it needs.
 
 ## Getting started
 
-1. Download `Tekken5NativeRecomp-v0.0.1-win64.zip` from [Releases](https://github.com/Isaaki87/Tekken5NativeRecomp/releases)
+1. Download `Tekken5NativeRecomp-v<version>-Windows-x64.zip` from [Releases](https://github.com/Isaaki87/Tekken5NativeRecomp/releases)
    and check its SHA-256 against `SHA256SUMS.txt`.
 2. Extract it to a folder you can write to, for example `C:\Games\Tekken5NativeRecomp`.
 3. Run `Tekken5Launcher.exe`.
-4. Choose your disc image, pick a language, and press **Generate the game**. The first generation verifies the
-   whole disc and compiles the translated code: a few minutes on a fast PC, longer on a slow one.
+4. Choose your disc image, pick a language, and press **Generate the game**. The first time, the launcher shows
+   which build tools it will download and how much space they need, and asks you to accept Microsoft's licence for
+   its C++ libraries and Windows SDK. Then it verifies the whole disc and compiles the translated code: a few
+   minutes on a fast PC, longer on a slow one.
 5. Press **PLAY**.
 
 Your settings, memory card, captures and logs are in the `user` folder next to the launcher. Updates never touch it.
@@ -77,9 +87,34 @@ Your settings, memory card, captures and logs are in the `user` folder next to t
 - **Game settings.** Opens the game's own settings menu (also F1 in game): video mode, aspect ratio, resolution,
   scaling, controls and more.
 - **Updates.** At start-up the launcher asks GitHub for a newer release of the selected channel (Stable or
-  Preview). A newer version is downloaded, verified and installed without asking, and the game is generated again
-  from your disc. Turn the check off with the check box; **Check now** still works. You can always play offline.
+  Preview). A newer version is downloaded, verified and installed without asking. When only the launcher changed,
+  the game you generated is carried over as it is; otherwise it is generated again from your disc. Turn the check
+  off with the check box; **Check now** still works. You can always play offline.
+- **Diagnostic report.** Saves a text file for a bug report: versions, processor, memory, free space, the state of
+  the build tools and the end of the latest logs. Your user name, computer name, profile folder and disc image name
+  are replaced; nothing of your saves is included.
 - **Restore version.** Goes back to the version installed before the last update.
+
+### With RecompLauncher
+
+Every release carries a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can install the game,
+check your disc image (SCES-53202, verified against Redump), generate the game as its setup step and start it, with
+the language and the picture settings on the game's page. Under RecompLauncher:
+
+- RecompLauncher installs and updates the game: this launcher's own updater, channel and Restore buttons are off.
+- Everything of yours (memory card, settings, logs, captures, generation cache) is in RecompLauncher's data folder
+  for the game (`recompdata`), not in `user`.
+- The setup step downloads the same build tools as above, into the data folder's `cache`. Its setup screen has a
+  required tick for Microsoft's licence: ticking it accepts the licence, as the launcher's own dialog does. Windows
+  only: there is no Linux or Mac build, and the setup step does not run through Proton.
+
+### Updating from 0.0.1
+
+Version 0.0.1 updates itself to 0.0.2 like any other update. Its updater builds the new version with the build
+tools 0.0.1 required, so keep them installed until the update is done; afterwards they are no longer needed (the
+launcher uses them while they are there, or downloads its own). If you already removed them, download the 0.0.2
+package, extract it over your 0.0.1 folder and start `Tekken5Launcher.exe`: your `user` folder (memory card,
+settings, language, disc path) is kept, and the game is generated again with the downloaded tools.
 
 ### How updates are protected
 
@@ -108,8 +143,10 @@ Default keyboard: W A S D directions, U I O / J K L for the PS2 buttons, Enter f
 
 - **Technical Preview.** Tested on one Windows 11 desktop PC. Not tested on a ROG Ally X, on other handhelds, on
   AMD or Intel GPUs, or on Windows 10.
-- The **build tools are required**: the game is generated on your PC because its translated code cannot be
-  distributed.
+- The game is **generated on your PC** because its translated code cannot be distributed: the first generation
+  needs an internet connection for the build tools and about 3.5 GB of disk.
+- Clean-Windows certification of the automatic build tools (a PC that never had Visual Studio, LLVM, CMake or Ninja)
+  is pending; see the changelog.
 - **Devil Within** and **Arcade History** are separate programs on the disc and are not recompiled: choosing them
   closes the game (the memory card is kept).
 - The fast start presses START for you on the StarBlade loading screen; it can be turned off in the settings.
