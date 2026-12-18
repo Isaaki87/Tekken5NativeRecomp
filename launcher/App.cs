@@ -96,6 +96,7 @@ namespace T5Launcher
             set
             {
                 var g = new Ini(P.GameIni);
+                if (g.Get("iso", null) == value) return;  // the player's file is rewritten only for a change
                 g.Set("iso", value);
                 g.Save();
             }
