@@ -1,0 +1,5 @@
+# IronCheats, Tekken 5 PAL (SCES-53202): the points eerecomp --probes puts in the translated code.
+# Each one is checked against the original instructions at run time (host/ironcheats/t5/t5_cheats.cpp).
+001FFD44
+001FFD5C
+002150A8

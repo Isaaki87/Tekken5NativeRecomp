@@ -10,6 +10,8 @@
 #include <string>
 #include <unordered_map>
 
+#include "cheats_text.hpp"
+
 namespace t5::play {
 
 inline int menu_language_index(const std::string &code) {
@@ -180,6 +182,7 @@ inline std::string menu_text(const std::string &es, const std::string &language)
     if (lang < 0 || es.empty()) return es;
     const auto &t = menu_table();
     if (const auto it = t.find(es); it != t.end()) return it->second[static_cast<std::size_t>(lang)];
+    if (std::string cheats; cheats_text(es, lang, cheats)) return cheats;
     return menu_prefixed(es, lang);
 }
 

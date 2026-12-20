@@ -7,6 +7,9 @@
 
 #include "backlog.hpp"
 #include "card_store.hpp"
+#if T5_IRONCHEATS
+#include "ironcheats/core/saveguard.hpp"
+#endif
 #include "input.hpp"
 #include "settings.hpp"
 #include "sound.hpp"
@@ -91,6 +94,9 @@ public:
     std::string describe_setup() const;           // two short lines: what is running
     std::string gpu();
     std::string card_error() const { return card_.last_error(); }
+#if T5_IRONCHEATS
+    ironcheats::SaveGuard &guard() { return guard_; }
+#endif
 
 private:
     void gs_thread();
@@ -110,6 +116,9 @@ private:
     Sound sound_;
     Telemetry telemetry_;
     CardStore card_;
+#if T5_IRONCHEATS
+    ironcheats::SaveGuard guard_;
+#endif
     SDL_Window *window_ = nullptr;
     void *native_ = nullptr;
     std::thread gs_, shots_;

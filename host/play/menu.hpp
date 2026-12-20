@@ -6,6 +6,12 @@
 
 #include "settings.hpp"
 
+#if T5_IRONCHEATS
+#include "ironcheats/core/cheats.hpp"
+#include "ironcheats/core/saveguard.hpp"
+#include "ironcheats/t5/t5_cheats.hpp"
+#endif
+
 #include <SDL3/SDL.h>
 
 #include <filesystem>
@@ -15,6 +21,17 @@
 namespace t5::play {
 
 enum class MenuResult { play, quit, restart };
+
+#if T5_IRONCHEATS
+// The IronCheats page: what the menu may do to the cheats, the game's progress and the card.
+struct CheatsMenu {
+    ironcheats::Values *values = nullptr;
+    ironcheats::SaveGuard *guard = nullptr;
+    std::function<bool(ironcheats::t5::Progress &)> read;                                       // false: the game is not running
+    std::function<std::string(const ironcheats::t5::Progress &, bool permanent)> write;         // what happened, in words
+    std::function<void()> save;                                                                  // user/ironcheats.ini
+};
+#endif
 
 struct MenuContext {
     bool in_game = false;
@@ -26,6 +43,9 @@ struct MenuContext {
     SDL_Window *over = nullptr;                      // the game's window
     int page = 0;                                    // tests: the page to show
     std::filesystem::path capture;                   // tests: save a picture of the screen here and leave
+#if T5_IRONCHEATS
+    const CheatsMenu *cheats = nullptr;
+#endif
 };
 
 MenuResult run_menu(Settings &s, const MenuContext &context);

@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace t5::play {
 
@@ -20,6 +21,19 @@ class Monitor {
 public:
     ~Monitor() { hide(); }
     void show(SDL_Window *game, const std::string &kind, const Second &s, const SoundStats &sound, const std::string &setup, double target_hz);
+    void hide();
+
+private:
+    SDL_Window *window_ = nullptr;
+    SDL_Renderer *renderer_ = nullptr;
+    int scale_ = 0, lines_ = 0, columns_ = 0;
+};
+
+// The same kind of small window, in the other corner, for what IronCheats is doing: always seen while it acts.
+class Badge {
+public:
+    ~Badge() { hide(); }
+    void show(SDL_Window *game, const std::vector<std::string> &lines);
     void hide();
 
 private:

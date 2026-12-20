@@ -9,6 +9,10 @@
 
 #include "ps2/system.hpp"
 
+#if T5_IRONCHEATS
+#include "ironcheats/t5/t5_cheats.hpp"
+#endif
+
 #include <SDL3/SDL_main.h>
 
 #ifdef _WIN32
@@ -270,7 +274,17 @@ void pad_script(const std::string &what) {
 
 class Session {
 public:
-    Session(const Arguments &a, Settings &s, const fs::path &user, Input &input, MenuContext menu) : a_(a), s_(s), user_(user), input_(input), menu_(std::move(menu)), game_(a, s, user, input), running_(s) {}
+    Session(const Arguments &a, Settings &s, const fs::path &user, Input &input, MenuContext menu) : a_(a), s_(s), user_(user), input_(input), menu_(std::move(menu)), game_(a, s, user, input), running_(s) {
+#if T5_IRONCHEATS
+        if (menu_.cheats) {
+            cheats_ = *menu_.cheats;
+            cheats_.guard = &game_.guard();
+            cheats_.read = [](ironcheats::t5::Progress &p) { return ironcheats::t5::Runtime::get().read_progress(p); };
+            cheats_.write = [this](const ironcheats::t5::Progress &p, bool permanent) { return change_progress(p, permanent); };
+            menu_.cheats = &cheats_;
+        }
+#endif
+    }
     ~Session() {
         if (script_.joinable()) script_.join();
     }
@@ -284,6 +298,12 @@ private:
     void event(const SDL_Event &e);
     void title();
     void tests();
+#if T5_IRONCHEATS
+    std::string change_progress(const ironcheats::t5::Progress &p, bool permanent);
+    void show_cheats();
+    CheatsMenu cheats_;
+    Badge badge_;
+#endif
     const Arguments &a_;
     Settings &s_;
     const fs::path user_;
@@ -305,10 +325,56 @@ private:
     Uint64 title_at_ = 0;
 };
 
+#if T5_IRONCHEATS
+// Called with the game stopped (the menu): the guest's memory is not being run.
+std::string Session::change_progress(const ironcheats::t5::Progress &p, bool permanent) {
+    auto &cheats = ironcheats::t5::Runtime::get();
+    ironcheats::SaveGuard &guard = game_.guard();
+    if (!permanent) {
+        if (!cheats.write_progress(p, false)) return "No se hizo nada: valor fuera de los límites.";
+        guard.hold("cambio temporal");
+        return "Hecho solo en esta sesión: lo que guarde el juego no llegará a la tarjeta.";
+    }
+    if (!s_.memory_card) return "Hace falta la tarjeta de memoria (Sistema y diagnóstico).";
+    if (guard.holding() || cheats.used() || cheats.values().any_active())
+        return "Ya se usaron trucos en esta sesión: apágalos, reinicia el juego y vuelve.";
+    std::string name, error;
+    if (!guard.backup(name, error)) return "No se hizo nada: " + error + ".";
+    if (!cheats.write_progress(p, true)) return "No se hizo nada: valor fuera de los límites.";
+    std::fprintf(stderr, "[cheats] permanent progress change after copy %s: %u G, count %u\n", name.c_str(), p.money, p.unlock_count);
+    return "Hecho, con copia. Guárdalo en el juego: OPCIONES, TARJETA DE MEMORIA.";
+}
+
+// Once a second, with the monitor: what IronCheats is doing, over the game.
+void Session::show_cheats() {
+    if (!menu_.cheats) return;
+    const ironcheats::Values &v = *cheats_.values;
+    std::vector<std::string> lines;
+    if (v.any_active()) {
+        lines.push_back("IRONCHEATS");
+        for (const int i : v.active()) {
+            const ironcheats::CheatInfo &c = v.cheats()[static_cast<std::size_t>(i)];
+            std::string line = menu_text(c.label, s_.language);
+            if (c.kind == ironcheats::Kind::multiplier) line += " x" + ironcheats::format_value(c, v.get(i));
+            lines.push_back(line);
+        }
+    }
+    if (game_.guard().holding()) {
+        if (lines.empty()) lines.push_back("IRONCHEATS");
+        lines.push_back(menu_text("Tarjeta protegida", s_.language));
+    }
+    if (SDL_GetWindowFlags(game_.window()) & SDL_WINDOW_MINIMIZED) lines.clear();
+    badge_.show(game_.window(), lines);
+}
+#endif
+
 void Session::open_menu() {
     game_.set_paused(true);
     const Settings before = s_;
     monitor_.hide();
+#if T5_IRONCHEATS
+    badge_.hide();
+#endif
     journal_.note("menú abierto");
     unsettled_ = 2;
     both_at_ = 0;
@@ -367,6 +433,9 @@ void Session::title() {
     title_at_ = SDL_GetTicks();
     std::string text = kTitle;
     if (!game_.card_error().empty()) text += " - ¡no se puede guardar la tarjeta de memoria!";
+#if T5_IRONCHEATS
+    else if (menu_.cheats && (cheats_.values->any_active() || game_.guard().holding())) text += " - IronCheats activo";
+#endif
     else if (s_.diagnostics) {
         char b[64];
         std::snprintf(b, sizeof b, " - %.1f Hz, máximo %.1f ms", game_.telemetry().fps(), game_.telemetry().slowest_ms());
@@ -434,6 +503,9 @@ void Session::watch() {
     if (unsettled_) --unsettled_;
     if (s_.monitor == "off" || SDL_GetWindowFlags(game_.window()) & SDL_WINDOW_MINIMIZED) monitor_.hide();
     else monitor_.show(game_.window(), s_.monitor, s, sound, game_.describe_setup(), game_.target_hz());
+#if T5_IRONCHEATS
+    show_cheats();
+#endif
 }
 
 int Session::run(bool &restart) {
@@ -457,6 +529,10 @@ int Session::run(bool &restart) {
         title();
     }
     monitor_.hide();
+#if T5_IRONCHEATS
+    badge_.hide();
+    if (game_.guard().held()) std::fprintf(stderr, "[cheats] SaveGuard kept %llu card saves of this session off the disk (%s)\n", static_cast<unsigned long long>(game_.guard().held()), game_.guard().why().c_str());
+#endif
     journal_.close();
     const int code = game_.join();
     if (game_.failed()) complain("No se pudo iniciar el vídeo: " + game_.error());
@@ -507,6 +583,23 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
     const std::string known = s.iso;
     if (!a.iso.empty()) s.iso = a.iso;
     if (s.iso.empty()) s.iso = find_disc(base);
+#if T5_IRONCHEATS
+    // IronCheats: everything off unless user/ironcheats.ini says otherwise; a bad line keeps its value off.
+    const fs::path cheats_file = user / "ironcheats.ini";
+    ironcheats::Values &values = ironcheats::t5::Runtime::get().values();
+    for (const std::string &p : ironcheats::load(cheats_file, values).problems) std::fprintf(stderr, "[cheats] %s: ignored %s\n", cheats_file.string().c_str(), p.c_str());
+    ironcheats::SaveGuard guard;  // before the game: copies and restores only
+    guard.open(user / "memcard1.ps2", user / "ironcheats", [](const fs::path &p) { return check_card(p) == CardFile::good; });
+    CheatsMenu cheats;
+    cheats.values = &values;
+    cheats.guard = &guard;
+    cheats.read = [](ironcheats::t5::Progress &) { return false; };
+    cheats.write = [](const ironcheats::t5::Progress &, bool) { return std::string("Disponible con el juego en marcha (F1 durante la partida)."); };
+    cheats.save = [cheats_file, &values] {
+        if (!ironcheats::save(cheats_file, values)) std::fprintf(stderr, "[cheats] %s not saved\n", cheats_file.string().c_str());
+    };
+    menu.cheats = &cheats;
+#endif
     Input input;
     input.apply(s);
     input.open_present();

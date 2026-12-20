@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cctype>
 #include <cstdio>
+#include <iterator>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -55,7 +56,7 @@ public:
     MenuResult run();
 
 private:
-    enum class Page { main, image, sound, system, files, player1, player2 };
+    enum class Page { main, image, sound, system, files, player1, player2, cheats, cheats_confirm, cheats_restore };
     void build();
     void build_main();
     void build_image();
@@ -68,6 +69,16 @@ private:
     void hold(int by);
     bool binding_page() const { return page_ == Page::player1 || page_ == Page::player2; }
     void build_player(int p);
+#if T5_IRONCHEATS
+    void build_cheats();
+    void build_cheats_confirm();
+    void build_cheats_restore();
+    void cheat_items(int index);
+    std::uint32_t money_ = 0, money_read_ = 0, count_read_ = 0;  // the progress as read when the page opened
+    bool progress_ = false;                                       // the game is running: progress can be read and changed
+    bool unlock_ = true;                                          // the confirmation page's choices
+    std::string restore_;                                         // the copy chosen to restore
+#endif
     void draw();
     void text(float x, float y, const std::string &t, SDL_Color c);
     std::string tr(const std::string &t) const { return menu_text(t, s_.language); }
@@ -137,6 +148,13 @@ void Menu::build() {
     case Page::files: build_files(); break;
     case Page::player1: build_player(0); break;
     case Page::player2: build_player(1); break;
+#if T5_IRONCHEATS
+    case Page::cheats: build_cheats(); break;
+    case Page::cheats_confirm: build_cheats_confirm(); break;
+    case Page::cheats_restore: build_cheats_restore(); break;
+#else
+    default: break;
+#endif
     }
     at_ = std::clamp(at_, 0, static_cast<int>(items_.size()) - 1);
 }
@@ -202,6 +220,16 @@ void Menu::build_main() {
         items_.back().value = [this, p] { return c_.player ? c_.player(p) : std::string(); };
     }
     add_page("Sistema y diagnóstico", "Monitor de rendimiento, instrucciones, idioma, arranque y tarjeta.", Page::system);
+#if T5_IRONCHEATS
+    if (c_.cheats) {
+        add_page("IronCheats / Trucos", "Daño, vida, tiempo, personajes y dinero. Todo apagado por defecto.", Page::cheats);
+        items_.back().value = [this] {
+            const auto active = c_.cheats->values->active();
+            if (!c_.cheats->values->enabled() || active.empty()) return std::string("apagados");
+            return "activos: " + std::to_string(active.size());
+        };
+    }
+#endif
     items_.push_back({c_.in_game ? "SALIR DEL JUEGO" : "SALIR", c_.in_game ? "Cierra Tekken 5. Espera a que termine de guardarse la tarjeta." : "", nullptr, nullptr, [this] {
         if (c_.in_game && !save(c_.settings_file, s_)) std::fprintf(stderr, "[play] settings not saved\n");
         finish(MenuResult::quit);
@@ -300,9 +328,146 @@ void Menu::build_player(int p) {
     add_back();
 }
 
+#if T5_IRONCHEATS
+namespace {
+std::string multiplier_text(std::int64_t v) { return "x" + ironcheats::format_value({"", "", "", ironcheats::Kind::multiplier, ironcheats::Scope::game, 0, 0, 0, {}, true}, v); }
+std::string money_text(std::uint32_t v) {
+    std::string digits = std::to_string(v), out;
+    for (std::size_t i = 0; i < digits.size(); ++i) {
+        if (i && (digits.size() - i) % 3 == 0) out += '.';
+        out += digits[i];
+    }
+    return out + " G";
+}
+constexpr std::uint32_t kMoneySteps[] = {0, 100'000, 500'000, 1'000'000, 5'000'000, 10'000'000, 50'000'000, ironcheats::t5::kMaxMoney};
+}  // namespace
+
+void Menu::cheat_items(int index) {
+    ironcheats::Values &v = *c_.cheats->values;
+    const ironcheats::CheatInfo &info = v.cheats()[static_cast<std::size_t>(index)];
+    if (info.kind == ironcheats::Kind::toggle) {
+        const auto flip = [&v, index](int) { v.set(index, v.get(index) ? 0 : 1); };
+        items_.push_back({info.label, info.help, [&v, index] { return std::string(v.get(index) ? "Sí" : "No"); }, flip, [flip] { flip(1); }});
+        return;
+    }
+    // Multiplier: the presets with left and right; a value of the file between two of them is kept until moved.
+    const auto step = [&v, index, &info](int by) {
+        const std::int64_t now = v.get(index);
+        const auto &p = info.presets;
+        std::int64_t next = now;
+        if (by > 0) {
+            for (const std::int64_t x : p)
+                if (x > now) { next = x; break; }
+        } else {
+            for (auto it = p.rbegin(); it != p.rend(); ++it)
+                if (*it < now) { next = *it; break; }
+        }
+        v.set(index, next);
+    };
+    items_.push_back({info.label, info.help, [&v, index] { return multiplier_text(v.get(index)); }, step, [step] { step(1); }});
+    const auto fine = [&v, index, &info](int by) { v.set(index, std::clamp<std::int64_t>(v.get(index) + by * 50, info.low, info.high)); };
+    items_.push_back({"   ajuste fino", "De 0,05 en 0,05, entre x0,1 y x10. Se aplica al golpe siguiente.", [&v, index] { return multiplier_text(v.get(index)); }, fine, [fine] { fine(1); }});
+}
+
+void Menu::build_cheats() {
+    if (!c_.cheats) return add_back();
+    ironcheats::Values &v = *c_.cheats->values;
+    ironcheats::t5::Progress p;
+    progress_ = c_.cheats->read && c_.cheats->read(p);
+    if (progress_) money_read_ = p.money, count_read_ = p.unlock_count;
+    if (progress_ && money_ == 0) money_ = p.money;
+    const auto general = [&v](int) { v.set_enabled(!v.enabled()); };
+    items_.push_back({"Trucos activados", "Interruptor general. Apagado, el juego es exactamente el original.", [&v] { return std::string(v.enabled() ? "Sí" : "No"); }, general, [general] { general(1); }});
+    for (int i = 0; i < static_cast<int>(v.cheats().size()); ++i) cheat_items(i);
+    items_.push_back({"Desbloquear personajes", "Solo esta sesión: se ven al volver a la selección de personaje. La tarjeta no cambia.", [this] {
+        return progress_ ? (count_read_ >= ironcheats::t5::kAllFighters ? std::string("ya desbloqueados") : std::string("temporal")) : std::string("con el juego en marcha");
+    }, nullptr, [this] {
+        if (!progress_) return void(status_ = "Disponible con el juego en marcha (F1 durante la partida).");
+        ironcheats::t5::Progress q{money_read_, std::max(count_read_, ironcheats::t5::kAllFighters)};
+        const std::string said = c_.cheats->write(q, false);
+        open(Page::cheats, at_);
+        status_ = said;
+    }});
+    const auto money = [this](int by) {
+        const int n = static_cast<int>(std::size(kMoneySteps));
+        int i = 0;
+        while (i < n && kMoneySteps[i] < money_) ++i;
+        if (by > 0) money_ = i < n && kMoneySteps[i] == money_ ? kMoneySteps[std::min(i + 1, n - 1)] : kMoneySteps[std::min(i, n - 1)];
+        else money_ = kMoneySteps[std::max(i - 1, 0)];
+    };
+    items_.push_back({"Dinero", "Izquierda y derecha: cantidad. Intro: aplicarla solo en esta sesión. La tarjeta no cambia.", [this] {
+        return progress_ ? money_text(money_) : std::string("con el juego en marcha");
+    }, money, [this] {
+        if (!progress_) return void(status_ = "Disponible con el juego en marcha (F1 durante la partida).");
+        const std::string said = c_.cheats->write({money_, count_read_}, false);
+        open(Page::cheats, at_);
+        status_ = said;
+    }});
+    items_.push_back({"Hacer permanente...", "Guardar personajes y dinero en tu partida, con copia de seguridad antes.", nullptr, nullptr, [this] {
+        if (!progress_) return void(status_ = "Disponible con el juego en marcha (F1 durante la partida).");
+        open(Page::cheats_confirm, 0);
+    }});
+    items_.push_back({"Restaurar una copia...", "Devolver la tarjeta de memoria a una copia anterior. Se aplica al reiniciar el juego.", nullptr, nullptr, [this] { open(Page::cheats_restore, 0); }});
+    items_.push_back({"Restablecer trucos", "Todos los trucos a sus valores originales (x1, no). El interruptor no cambia.", nullptr, nullptr, [this, &v] {
+        v.reset();
+        status_ = "Trucos restablecidos.";
+    }});
+    items_.push_back({"Tarjeta de memoria", "Con trucos en la sesión, lo que guarde el juego se queda fuera de tu tarjeta hasta reiniciar.", [this] {
+        const ironcheats::SaveGuard &g = *c_.cheats->guard;
+        std::string pending;
+        if (g.restore_pending(pending)) return std::string("se restaurará al reiniciar");
+        return std::string(g.holding() ? "protegida en esta sesión" : "normal");
+    }, nullptr, nullptr});
+    add_back();
+}
+
+void Menu::build_cheats_confirm() {
+    if (!c_.cheats) return add_back();
+    const auto flip = [this](int) { unlock_ = !unlock_; };
+    items_.push_back({"Desbloquear personajes", "Los personajes ocultos del juego original, como al completar sus modos.", [this] { return std::string(unlock_ ? "Sí" : "No"); }, flip, [flip] { flip(1); }});
+    const auto money = [this](int by) {
+        const int n = static_cast<int>(std::size(kMoneySteps));
+        int i = 0;
+        while (i < n && kMoneySteps[i] < money_) ++i;
+        if (by > 0) money_ = i < n && kMoneySteps[i] == money_ ? kMoneySteps[std::min(i + 1, n - 1)] : kMoneySteps[std::min(i, n - 1)];
+        else money_ = kMoneySteps[std::max(i - 1, 0)];
+    };
+    items_.push_back({"Dinero", "La cantidad que quedará en la partida.", [this] { return money_text(money_); }, money, [money] { money(1); }});
+    items_.push_back({"CONFIRMAR Y COPIAR", "Copia la tarjeta y cambia la partida. Luego guarda en el juego: OPCIONES, TARJETA DE MEMORIA.", nullptr, nullptr, [this] {
+        ironcheats::t5::Progress q{money_, unlock_ ? std::max(count_read_, ironcheats::t5::kAllFighters) : count_read_};
+        const std::string said = c_.cheats->write(q, true);
+        open(Page::cheats, 0);
+        status_ = said;
+    }});
+    items_.push_back({"Cancelar", "No cambia nada.", nullptr, nullptr, [this] { open(Page::cheats, 0); }});
+}
+
+void Menu::build_cheats_restore() {
+    if (!c_.cheats) return add_back();
+    ironcheats::SaveGuard &g = *c_.cheats->guard;
+    std::string pending;
+    if (g.restore_pending(pending)) items_.push_back({"Anular la restauración", "La tarjeta se queda como está.", [pending] { return pending.substr(0, 46); }, nullptr, [this, &g] {
+        g.cancel_restore();
+        open(Page::cheats_restore, 0);
+        status_ = "Restauración anulada.";
+    }});
+    for (const std::string &name : g.backups()) items_.push_back({name.substr(0, 27), "Intro: restaurar esta copia al reiniciar el juego. La tarjeta actual se copia antes.", [name] { return name.size() > 27 ? name.substr(27, 46) : std::string(); }, nullptr, [this, &g, name] {
+        std::string error;
+        const std::string said = g.request_restore(name, error) ? "Se restaurará al reiniciar el juego (REINICIAR EL JUEGO)." : "No se puede: " + error;
+        open(Page::cheats, 0);
+        status_ = said;
+    }});
+    if (g.backups().empty()) items_.push_back({"No hay copias todavía", "Las crea IronCheats antes de cada cambio permanente.", nullptr, nullptr, nullptr});
+    items_.push_back({"Volver", "", nullptr, nullptr, [this] { open(Page::cheats, 0); }});
+}
+#endif
+
 bool Menu::restart_needed() const { return needs_restart(c_.running ? *c_.running : before_, s_); }
 
 void Menu::finish(MenuResult r) {
+#if T5_IRONCHEATS
+    if (c_.cheats && c_.cheats->save) c_.cheats->save();
+#endif
     if (r != MenuResult::quit && !save(c_.settings_file, s_)) {
         status_ = "No se puede guardar " + c_.settings_file.string();
         if (c_.in_game) status_ += " (se usará solo ahora)";
@@ -341,7 +506,7 @@ void Menu::text(float x, float y, const std::string &t, SDL_Color c) {
 
 void Menu::draw() {
     constexpr SDL_Color kGold{240, 190, 70, 255}, kWhite{235, 235, 235, 255}, kGrey{150, 150, 160, 255}, kRed{235, 90, 70, 255}, kGreen{120, 210, 120, 255};
-    static constexpr const char *kTitles[] = {"TEKKEN 5 NATIVE RECOMP", "IMAGEN Y PANTALLA", "SONIDO Y MANDO", "SISTEMA Y DIAGNÓSTICO", "ELEGIR EL DISCO", "CONTROLES DEL JUGADOR 1", "CONTROLES DEL JUGADOR 2"};
+    static constexpr const char *kTitles[] = {"TEKKEN 5 NATIVE RECOMP", "IMAGEN Y PANTALLA", "SONIDO Y MANDO", "SISTEMA Y DIAGNÓSTICO", "ELEGIR EL DISCO", "CONTROLES DEL JUGADOR 1", "CONTROLES DEL JUGADOR 2", "IRONCHEATS / TRUCOS", "CAMBIO PERMANENTE", "RESTAURAR UNA COPIA"};
     SDL_SetRenderDrawColor(renderer_, 16, 16, 24, 255);
     SDL_RenderClear(renderer_);
     text(16, 12, tr(kTitles[static_cast<std::size_t>(page_)]), kGold);
@@ -501,7 +666,7 @@ MenuResult Menu::run() {
     SDL_SetRenderLogicalPresentation(renderer_, kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_SetRenderVSync(renderer_, 1);
     SDL_RaiseWindow(window_);
-    if (c_.page > 0 && c_.page <= static_cast<int>(Page::player2)) page_ = static_cast<Page>(c_.page), folder_ = std::filesystem::absolute(c_.settings_file).parent_path();
+    if (c_.page > 0 && c_.page <= static_cast<int>(Page::cheats_restore)) page_ = static_cast<Page>(c_.page), folder_ = std::filesystem::absolute(c_.settings_file).parent_path();
     build();
     check_disc_again();
     if (!c_.capture.empty()) {

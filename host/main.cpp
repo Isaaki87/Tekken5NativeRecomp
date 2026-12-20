@@ -12,6 +12,8 @@
 #include "isa.hpp"
 #include "threads.hpp"
 #include "video_mode.hpp"
+#include "cheats_cli.hpp"
+#include "watch.hpp"
 
 #include "ps2/system.hpp"
 
@@ -155,6 +157,7 @@ int main(int argc, char **argv) {
     }
     std::vector<std::string> guest_args = video.arguments();
     guest_args.insert(guest_args.begin(), argv[1]);
+    t5::cheats_cli::install_from_env();  // before the boot: the card is read then
     ps2::boot(entry, guest_args);
     if (!load.empty() && !ps2::load_state(load)) return 1;
     t5::Audit audit;
@@ -173,8 +176,10 @@ int main(int argc, char **argv) {
 #ifdef T5_PROFILE
         if (!profile.empty() && ps2::frame_count() == std::max<std::uint64_t>(profile_from, 1)) t5::profile::start();
 #endif
+        t5::cheats_cli::vblank();
         runner.vblank();
     };
+    t5::watch::install_from_env();  // IronCheats research
     const auto start = std::chrono::steady_clock::now();
     runner.run();
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
@@ -183,6 +188,7 @@ int main(int argc, char **argv) {
 #endif
     if (final_state) std::fprintf(stderr, "[t5] final state %s\n", t5::state_line().c_str());
     if (auditing) audit.report();
+    t5::cheats_cli::report();
     runner.report();
     std::fprintf(stderr, "[t5] %llu frames in %.2f s; inside: IOP %.0f ms (SPU2 %.0f ms), VU0 %.0f ms, VU1 %.0f ms\n", static_cast<unsigned long long>(ps2::frame_count()),
                  seconds, ps2::subsystem_ms(ps2::Subsystem::iop), ps2::subsystem_ms(ps2::Subsystem::spu2), ps2::subsystem_ms(ps2::Subsystem::vu0_micro),

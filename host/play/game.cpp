@@ -9,6 +9,10 @@
 #include "../audit.hpp"
 #include "../irongs_observer.hpp"
 
+#if T5_IRONCHEATS
+#include "ironcheats/t5/t5_cheats.hpp"
+#endif
+
 #include "ps2/memory.hpp"
 #include "ipu/ipu.hpp"
 #include "ps2/system.hpp"
@@ -107,6 +111,15 @@ bool Game::prepare(std::string &error) {
     if (s_.memory_card) {
         const fs::path card = user_ / "memcard1.ps2";
         std::string note;
+#if T5_IRONCHEATS
+        // A restore asked for in the menu: before anything opens the card.
+        const auto whole = [](const fs::path &p) { return check_card(p) == CardFile::good; };
+        if (std::string restored; !ironcheats::SaveGuard::apply_pending(card, user_ / "ironcheats", whole, restored) || !restored.empty()) {
+            std::fprintf(stderr, "[cheats] %s\n", restored.c_str());
+            if (!std::getenv("T5_NO_DIALOGS")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Tekken 5 Native Recomp", menu_text(restored, s_.language).c_str(), nullptr);
+        }
+        guard_.open(card, user_ / "ironcheats", whole);
+#endif
         const bool usable = recover_card(card, note);
         if (!note.empty()) {
             std::fprintf(stderr, "[mc] %s\n", note.c_str());
@@ -115,11 +128,22 @@ bool Game::prepare(std::string &error) {
         if (usable) {
             o.memcard_path = card.string();
             card_.open(card);
+#if T5_IRONCHEATS
+            // SaveGuard: once a cheat has acted in this session, what the game saves stays off the card file.
+            o.store_memcard = [this](const std::uint8_t *data, std::size_t size) {
+                if (!ironcheats::t5::Runtime::get().may_store(guard_)) return true;
+                return card_.store(data, size);
+            };
+#else
             o.store_memcard = [this](const std::uint8_t *data, std::size_t size) { return card_.store(data, size); };
+#endif
         }
     }
     if (!choose_isa(s_.isa, isa_, error)) return false;
     register_translated(isa_);
+#if T5_IRONCHEATS
+    ironcheats::t5::Runtime::get().install();
+#endif
     std::fprintf(stderr, "[play] translated code: %s\n", describe(isa_).c_str());
     std::uint32_t entry = 0;
     if (!ps2::load_elf(boot_.string(), entry)) {

@@ -68,6 +68,41 @@ void Monitor::show(SDL_Window *game, const std::string &kind, const Second &s, c
     SDL_ShowWindow(window_);
 }
 
+void Badge::show(SDL_Window *game, const std::vector<std::string> &lines) {
+    if (lines.empty()) return hide();
+    int gw = 0, gh = 0, gx = 0, gy = 0;
+    SDL_GetWindowSize(game, &gw, &gh);
+    SDL_GetWindowPosition(game, &gx, &gy);
+    int columns = 0;
+    for (const std::string &l : lines) columns = std::max(columns, static_cast<int>(l.size()));
+    const int scale = std::max(1, gh / 480), n = static_cast<int>(lines.size());
+    if (!window_ || scale != scale_ || n != lines_ || columns != columns_) {
+        hide();
+        scale_ = scale, lines_ = n, columns_ = columns;
+        window_ = SDL_CreateWindow("Tekken 5 - IronCheats", (columns * 8 + 8) * scale, (n * 10 + 6) * scale,
+                                   SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_NOT_FOCUSABLE | SDL_WINDOW_UTILITY | SDL_WINDOW_HIDDEN);
+        renderer_ = window_ ? SDL_CreateRenderer(window_, "software") : nullptr;
+        if (!renderer_) return hide();
+        SDL_SetWindowOpacity(window_, 0.8f);
+        SDL_SetRenderScale(renderer_, static_cast<float>(scale), static_cast<float>(scale));
+    }
+    SDL_SetWindowPosition(window_, gx + gw - (columns * 8 + 16) * scale, gy + 8 * scale);
+    SDL_SetRenderDrawColor(renderer_, 40, 0, 0, 255);
+    SDL_RenderClear(renderer_);
+    for (int i = 0; i < n; ++i) {
+        SDL_SetRenderDrawColor(renderer_, i == 0 ? 255 : 230, i == 0 ? 190 : 230, i == 0 ? 70 : 230, 255);
+        SDL_RenderDebugText(renderer_, 4, static_cast<float>(4 + i * 10), lines[static_cast<std::size_t>(i)].c_str());
+    }
+    SDL_RenderPresent(renderer_);
+    SDL_ShowWindow(window_);
+}
+
+void Badge::hide() {
+    if (renderer_) SDL_DestroyRenderer(renderer_);
+    if (window_) SDL_DestroyWindow(window_);
+    renderer_ = nullptr, window_ = nullptr;
+}
+
 void Monitor::hide() {
     if (renderer_) SDL_DestroyRenderer(renderer_);
     if (window_) SDL_DestroyWindow(window_);

@@ -87,6 +87,10 @@ foreach(isa IN LISTS T5_COP2_ISAS)
     set_tests_properties(cop2_${isa}_negative_control PROPERTIES WILL_FAIL TRUE)
 endforeach()
 # Files of the playable host: memory card and configuration, without SDL3.
+# IronCheats without the game: rules, values and their file, SaveGuard.
+add_executable(ironcheats_test tests/ironcheats/ironcheats_test.cpp host/ironcheats/core/cheats.cpp host/ironcheats/core/saveguard.cpp host/ironcheats/t5/t5_rules.cpp)
+target_include_directories(ironcheats_test PRIVATE host)
+add_test(NAME ironcheats COMMAND ironcheats_test ${CMAKE_BINARY_DIR}/ironcheats_test_files)
 add_executable(play_test tests/play/play_test.cpp host/play/card_store.cpp host/play/settings.cpp)
 target_include_directories(play_test PRIVATE host)
 target_link_libraries(play_test PRIVATE Threads::Threads)
