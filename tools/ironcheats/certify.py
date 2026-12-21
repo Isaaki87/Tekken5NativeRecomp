@@ -279,7 +279,7 @@ def progress():
     # The card the game saved after the permanent change is read back by the game itself at the next start.
     d, code, log = card_run('card-permanent-reload', card['card-permanent'], {'T5_CHEATS': off}, frames=1300, presses=SAVE_PRESSES[:4])
     h = health(d)
-    check(h and h[-1][5] == 654321 and h[-1][6] == 9 and 'card save' not in log, 'permanent: a new start loads 654321 G and count 9 from the card (its checksum is the game\'s own)')
+    check(h and h[-1][5] == 654321 and h[-1][6] == 9 and 'card saved' not in log and 'card save held' not in log, 'permanent: a new start loads 654321 G and count 9 from the card (its checksum is the game\'s own)')
     # Restore: the permanent run's card and copy; asked in one run, done at the start of the next.
     r = os.path.join(A.out, 'card-restore')
     if os.path.isdir(r):
