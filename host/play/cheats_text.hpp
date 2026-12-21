@@ -20,7 +20,15 @@ inline const std::unordered_map<std::string, std::array<const char *, 4>> &cheat
         {"Daño, vida, tiempo, personajes y dinero. Todo apagado por defecto.", {"Damage, health, time, fighters and money. Everything off by default.", "Dégâts, vie, temps, personnages et argent. Tout est désactivé par défaut.", "Schaden, Leben, Zeit, Kämpfer und Geld. Standardmäßig alles aus.", "Danni, vita, tempo, personaggi e denaro. Tutto spento di serie."}},
         {"apagados", {"off", "désactivés", "aus", "spenti"}},
         {"Trucos activados", {"Cheats on", "Codes activés", "Cheats an", "Trucchi attivi"}},
-        {"Interruptor general. Apagado, el juego es exactamente el original.", {"Main switch. Off, the game is exactly the original.", "Interrupteur général. Désactivé, le jeu est exactement l'original.", "Hauptschalter. Aus ist das Spiel genau das Original.", "Interruttore generale. Spento, il gioco è esattamente l'originale."}},
+        {"Interruptor general. Apagado, el juego es exactamente el original. Al usar un truco, la sesión deja de guardarse en la tarjeta.", {"Main switch. Off, the game is exactly the original. Once a cheat is used, the session is no longer saved to the card.", "Interrupteur général. Désactivé, le jeu est l'original. Dès qu'un code sert, la session n'est plus sauvegardée sur la carte.", "Hauptschalter. Aus ist das Spiel das Original. Sobald ein Cheat wirkt, wird die Sitzung nicht mehr auf die Karte gespeichert.", "Interruttore generale. Spento, il gioco è l'originale. Usato un trucco, la sessione non si salva più sulla card."}},
+        {"Guardado de la partida", {"Game saving", "Sauvegarde de la partie", "Spielstand speichern", "Salvataggio della partita"}},
+        {"Con un truco activo, nada de lo que guarde el juego en esta sesión llega a la tarjeta, hasta reiniciar sin trucos. Guarda antes tu partida.", {"With a cheat on, nothing the game saves this session reaches the card, until a restart without cheats. Save your game first.", "Avec un code actif, rien de ce que le jeu sauvegarde cette session n'atteint la carte, jusqu'au redémarrage sans codes. Sauvegardez avant.", "Mit einem Cheat erreicht nichts, was das Spiel in dieser Sitzung speichert, die Karte, bis zum Neustart ohne Cheats. Vorher speichern.", "Con un trucco attivo, nulla di ciò che il gioco salva in questa sessione arriva alla card, fino al riavvio senza trucchi. Salva prima."}},
+        {"se restaurará una copia al reiniciar", {"a backup is restored at restart", "une copie sera restaurée au redémarrage", "beim Neustart wird eine Sicherung zurückgeholt", "una copia sarà ripristinata al riavvio"}},
+        {"NO en esta sesión", {"NOT this session", "NON cette session", "NICHT in dieser Sitzung", "NO in questa sessione"}},
+        {"NO SE GUARDA EN LA TARJETA", {"NOT SAVED TO THE CARD", "PAS SAUVEGARDÉ SUR LA CARTE", "NICHT AUF DIE KARTE GESPEICHERT", "NON SALVATO SULLA CARD"}},
+        {"guardados retenidos: ", {"saves held: ", "sauvegardes retenues : ", "zurückgehaltene Speicherungen: ", "salvataggi trattenuti: "}},
+        {"En esta sesión se usaron trucos: el juego guardó ", {"Cheats were used this session: the game saved ", "Des codes ont servi cette session : le jeu a sauvegardé ", "In dieser Sitzung wurden Cheats benutzt: das Spiel speicherte ", "In questa sessione sono stati usati trucchi: il gioco ha salvato "}},
+        {" veces y nada llegó a tu tarjeta de memoria, que sigue como al empezar la sesión.", {" times and none of it reached your memory card, which is as it was when the session began.", " fois et rien n'a atteint votre carte mémoire, restée comme au début de la session.", " Mal und nichts davon erreichte deine Memory Card; sie ist wie zu Sitzungsbeginn.", " volte e nulla è arrivato alla tua memory card, rimasta com'era all'inizio della sessione."}},
         {"Daño de P1", {"P1 damage", "Dégâts de J1", "Schaden von S1", "Danni di G1"}},
         {"Daño de P2", {"P2 damage", "Dégâts de J2", "Schaden von S2", "Danni di G2"}},
         {"Multiplica el daño que hace el jugador 1. Se aplica al golpe siguiente.", {"Multiplies the damage player 1 deals. Applies from the next hit.", "Multiplie les dégâts du joueur 1. S'applique au coup suivant.", "Vervielfacht den Schaden von Spieler 1. Gilt ab dem nächsten Treffer.", "Moltiplica i danni del giocatore 1. Vale dal colpo successivo."}},
@@ -84,8 +92,10 @@ inline const std::unordered_map<std::string, std::array<const char *, 4>> &cheat
 }
 
 // Pieces of longer texts (a number, a file name, an error after them): each one found is translated where it is.
-inline const std::array<std::array<const char *, 5>, 10> &cheats_pieces() {
-    static const std::array<std::array<const char *, 5>, 10> pieces = {{
+inline const std::array<std::array<const char *, 5>, 12> &cheats_pieces() {
+    static const std::array<std::array<const char *, 5>, 12> pieces = {{
+        {"NO: ", "NO: ", "NON : ", "NEIN: ", "NO: "},
+        {" retenidos", " held", " retenues", " zurückgehalten", " trattenuti"},
         {"activos: ", "on: ", "actifs : ", "an: ", "attivi: "},
         {"No se puede: ", "Not possible: ", "Impossible : ", "Nicht möglich: ", "Non possibile: "},
         {"No se hizo nada: ", "Nothing done: ", "Rien fait : ", "Nichts getan: ", "Nulla fatto: "},

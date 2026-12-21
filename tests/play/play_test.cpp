@@ -88,17 +88,19 @@ void settings(const fs::path &dir) {
     Settings a, b;
     check(!load(f, b).existed, "no file yet");
     a.iso = "D:\\juegos\\Tekken 5 = ñandú.iso";
-    a.window = "fullscreen", a.scale = 4, a.aspect = "16:9", a.present = "fifo", a.isa = "sse41", a.volume = 35, a.rumble = false;
+    a.window = "fullscreen", a.scale = "1.75", a.api = "d3d11", a.profile = true, a.aspect = "16:9", a.present = "fifo", a.isa = "sse41", a.volume = 35, a.rumble = false;
     a.player[1].key[kCross] = "Keypad 0", a.player[0].pad[kL1] = "";
     check(save(f, a), "save");
     const LoadReport r = load(f, b);
     check(r.existed && r.problems.empty(), "read without problems");
-    check(b.iso == a.iso && b.window == a.window && b.scale == 4 && b.aspect == a.aspect && b.present == a.present && b.isa == a.isa && b.volume == 35 && !b.rumble, "values come back");
+    check(b.iso == a.iso && b.window == a.window && b.scale == "1.75" && b.api == "d3d11" && b.profile && b.aspect == a.aspect && b.present == a.present && b.isa == a.isa && b.volume == 35 && !b.rumble, "values come back");
     check(b.player[0].key == a.player[0].key && b.player[0].pad == a.player[0].pad && b.player[1].key == a.player[1].key && b.player[1].pad == a.player[1].pad, "bindings come back");
-    std::ofstream(f, std::ios::binary) << "scale = 99\nisa = avx512\nvolume = 12x\n\x01\xff garbage\np3.key.cross = A\np1.key.jump = A\nvolume = 50\r\n";
+    std::ofstream(f, std::ios::binary) << "scale = 99\nscale = 2.5\napi = metal\nisa = avx512\nvolume = 12x\n\x01\xff garbage\np3.key.cross = A\np1.key.jump = A\nvolume = 50\r\n";
     Settings c;
     const LoadReport bad = load(f, c);
-    check(bad.problems.size() == 6 && c.scale == 2 && c.isa == "auto" && c.volume == 50, "bad lines reported, defaults kept, the rest read");
+    check(bad.problems.size() == 8 && c.scale == "2" && c.api == "auto" && c.isa == "auto" && c.volume == 50, "bad lines reported, defaults kept, the rest read");
+
+    check(scale_value("1.25") == 1.25 && scale_value("2") == 2.0 && scale_value("2.5") == 1.0 && scale_value("") == 1.0, "internal scales");
 
     // File format coverage only. This does not establish guest mode support.
     for (const char *aspect : {"4:3", "16:9"}) {
@@ -108,7 +110,7 @@ void settings(const fs::path &dir) {
             saved.video = video;
             for (int pass = 0; pass < 2; ++pass) {
                 saved.output = pass ? "native" : "720";
-                saved.scale = pass ? 4 : 2;
+                saved.scale = pass ? "4" : "1.25";
                 saved.present = pass ? "fifo" : "mailbox";
                 Settings restored;
                 check(save(f, saved) && load(f, restored).problems.empty() &&

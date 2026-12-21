@@ -156,13 +156,33 @@ bool Game::prepare(std::string &error) {
 
     // IronGS takes its options from the environment; what is already there wins, for diagnosis. Its documented
     // COREGS_HW_PRESENT_FILTER, _CAS_SHARPNESS and _SHADEBOOST are read and never used by the renderer that draws.
-    const std::string scale = std::to_string(s_.scale);
     set_renderer_switches();
     const auto option = [](const char *name, const char *value) {
         if (!std::getenv(name)) set_env(name, value), options_set.push_back(name);
     };
     option("COREGS_PRESENT_MODE", s_.present.c_str());
-    option("COREGS_HW_SCALE", scale.c_str());
+    option("COREGS_HW_SCALE", s_.scale.c_str());
+    if (s_.api != "auto") option("COREGS_HW_API", s_.api.c_str());  // asked by name: that one or a clear error, never another
+    // IronShaderCache: the renderer's own shaders, compiled once on this machine (none of the game's content is in them).
+    const std::string shaders = (user_ / "shaders").string(), profile = (user_ / "logs" / "irongs-profile.jsonl").string();
+    if (!std::getenv("COREGS_HW_SHADER_CACHE")) {
+        // v0.1.0: the package's shaders/ (Direct3D 12 and 11 bytecode of the renderer's own shaders, which does not depend on
+        // the card) seeds an empty cache, so the first fights do not wait for the compiler. A file that does not match is
+        // compiled again by IronGS, and the folder may be deleted at any time.
+        std::error_code ec;
+        const char *base = SDL_GetBasePath();
+        const std::filesystem::path seed = base ? std::filesystem::path(reinterpret_cast<const char8_t *>(base)) / "shaders" : std::filesystem::path();
+        if (!seed.empty() && std::filesystem::is_directory(seed, ec) && !std::filesystem::exists(user_ / "shaders", ec)) {
+            std::filesystem::copy(seed, user_ / "shaders", std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_existing, ec);
+            std::fprintf(stderr, "[play] shader cache seeded from %s%s\n", seed.string().c_str(), ec ? (": " + ec.message()).c_str() : "");
+        }
+    }
+    option("COREGS_HW_SHADER_CACHE", shaders.c_str());
+    if (s_.profile) {
+        std::error_code ec;
+        std::filesystem::create_directories(user_ / "logs", ec);
+        option("COREGS_HW_PROFILE_FILE", profile.c_str());
+    }
     if (s_.upscale != "fsr") option("COREGS_CORE2_PRESENT_FILTER", s_.upscale.c_str());  // unset: FSR 1 EASU, or Lanczos-2 when the picture shrinks
     if (s_.sharpness != "off") option("COREGS_CORE2_FSR_SHARPNESS", s_.sharpness == "soft" ? "1.5" : s_.sharpness == "medium" ? "0.8" : "0.2");  // stops: less is sharper
     if (s_.fxaa) option("COREGS_HW_POSTFX", "fxaa");
@@ -220,7 +240,8 @@ std::string Game::describe_setup() const {
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(window_, &w, &h);
     const int lines = s_.video == "pal50" ? 512 : 448;
-    return describe(isa_) + "\n" + std::to_string(s_.scale) + "x " + std::to_string(640 * s_.scale) + "x" + std::to_string(lines * s_.scale) + " a " + std::to_string(w) + "x" + std::to_string(h) + " " + s_.video;
+    const double scale = scale_value(s_.scale);
+    return describe(isa_) + "\n" + s_.scale + "x " + std::to_string(static_cast<int>(640 * scale)) + "x" + std::to_string(static_cast<int>(lines * scale)) + " a " + std::to_string(w) + "x" + std::to_string(h) + " " + s_.video;
 }
 
 std::string Game::gpu() {

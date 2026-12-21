@@ -1,0 +1,5 @@
+dxcompiler.dll 1.9.0.5512 (Microsoft DirectX Shader Compiler), unmodified, from the Vulkan SDK 1.4.363.1.
+Used by IronGS Core's Direct3D 12 backend to compile the renderer's own shaders on the player's PC.
+Licence: University of Illinois/NCSA Open Source License,
+https://github.com/microsoft/DirectXShaderCompiler/blob/main/LICENSE.TXT
+Private release candidate: before a public release this file must carry the full text of that licence.

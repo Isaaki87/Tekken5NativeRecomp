@@ -25,7 +25,9 @@ struct Settings {
     std::string window = "fullscreen";   // window, borderless (the desktop as it is), fullscreen (at `output`)
     std::string output = "1080";         // 720, 900, 1080 (16:9) or native: size of the screen mode, or of the window
     int window_width = 1280, window_height = 960;
-    int scale = 2;                       // internal resolution: times the PS2's
+    std::string scale = "2";             // internal resolution, times the PS2's: kScales (v0.1.0: 1.25 to 1.75 too)
+    std::string api = "auto";            // auto (Vulkan, then Direct3D 12, then 11, by what the card has), vulkan, d3d12, d3d11
+    bool profile = false;                // IronProfile: one line of renderer measures a second in user/logs
     std::string aspect = "4:3";          // 4:3, 16:9 (for the game's own wide setting), fill
     std::string video = "pal50";         // the game's own modes: pal50, pal60, 525p (host/video_mode.hpp)
     std::string upscale = "fsr";         // how the picture is fitted to the screen: fsr (Lanczos when it shrinks), lanczos, bilinear
@@ -52,9 +54,12 @@ struct Settings {
 };
 
 // Starting points for the picture, not measured promises: a profile is only the values it sets.
+extern const std::array<const char *, 11> kScales;
+double scale_value(const std::string &scale);  // 2 for "2"; 1 for anything that is not in kScales
+
 struct Profile {
     const char *name, *text;
-    int scale;
+    const char *scale;
     const char *output, *upscale, *sharpness;
     bool fxaa;
 };

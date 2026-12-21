@@ -30,6 +30,7 @@ struct CheatsMenu {
     std::function<bool(ironcheats::t5::Progress &)> read;                                       // false: the game is not running
     std::function<std::string(const ironcheats::t5::Progress &, bool permanent)> write;         // what happened, in words
     std::function<void()> save;                                                                  // user/ironcheats.ini
+    std::function<bool()> tainted;  // a cheat acted in this session or one is on: the game's saves stay off the card
 };
 #endif
 

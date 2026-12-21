@@ -239,7 +239,10 @@ void Menu::build_main() {
 void Menu::build_image() {
     items_.push_back(pick("Pantalla", s_.window, {{"fullscreen", "Completa"}, {"borderless", "Completa sin cambiar de modo"}, {"window", "Ventana"}}, "Completa usa la resolución de salida. La segunda deja el escritorio como está. F11 cambia en el juego."));
     items_.push_back(pick("Resolución de salida", s_.output, {{"720", "1280 x 720"}, {"900", "1600 x 900"}, {"1080", "1920 x 1080"}, {"native", "La de la pantalla"}}, "La de la pantalla o la ventana. Si la pantalla no tiene ese modo, se usa el suyo."));
-    items_.push_back(range("Resolución interna", s_.scale, 1, 8, 1, "x", "Veces la de PS2 (640x448). Independiente de la salida. Necesita reiniciar el juego."));
+    items_.push_back(pick("Resolución interna", s_.scale, {{"1", "1x"}, {"1.25", "1,25x"}, {"1.5", "1,5x"}, {"1.75", "1,75x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"5", "5x"}, {"6", "6x"}, {"7", "7x"}, {"8", "8x"}},
+                          "Veces la de PS2 (640x448). Independiente de la salida. Necesita reiniciar el juego."));
+    items_.push_back(pick("API gráfica", s_.api, {{"auto", "Automática"}, {"vulkan", "Vulkan"}, {"d3d12", "DirectX 12"}, {"d3d11", "DirectX 11"}},
+                          "Automática: Vulkan, luego DirectX 12, luego 11, según lo que tenga la tarjeta. Las tres dan la misma imagen. Necesita reiniciar el juego."));
     items_.push_back(pick("Escalado a la pantalla", s_.upscale, {{"fsr", "FSR 1"}, {"lanczos", "Lanczos"}, {"bilinear", "Bilineal"}}, "FSR 1 al ampliar y Lanczos al reducir, como en Tekken 4. Necesita reiniciar el juego."));
     items_.push_back(pick("Nitidez", s_.sharpness, {{"off", "No"}, {"soft", "Suave"}, {"medium", "Media"}, {"strong", "Fuerte"}}, "Realce RCAS de FSR. No actúa con el escalado bilineal. Necesita reiniciar el juego."));
     items_.push_back(toggle("Suavizado de bordes", s_.fxaa, "FXAA. Suaviza también un poco los textos. Necesita reiniciar el juego."));
@@ -259,6 +262,7 @@ void Menu::build_sound() {
 void Menu::build_system() {
     items_.push_back(pick("Monitor de rendimiento", s_.monitor, {{"off", "No"}, {"fps", "Solo FPS"}, {"full", "Completo"}}, "Se ve sobre el juego. Para medir sin influir, déjalo apagado: el registro se guarda igual."));
     items_.push_back(toggle("Modo diagnóstico", s_.diagnostics, "Guarda medidas de cada fotograma en user/diag al salir. Necesita reiniciar el juego."));
+    items_.push_back(toggle("Medidas del renderizador", s_.profile, "IronProfile: una línea de medidas por segundo en user/logs. Apagado no cuesta nada. Necesita reiniciar el juego."));
     items_.push_back(pick("Instrucciones (ISA)", s_.isa, {{"auto", "Automática"}, {"sse2", "SSE2"}, {"sse41", "SSE4.1"}, {"avx2", "AVX2"}}, "Automática elige la mejor de este procesador. Necesita reiniciar el juego."));
     items_.push_back(pick("Idioma de la consola", s_.language, {{"en", "English"}, {"es", "Español"}, {"fr", "Français"}, {"de", "Deutsch"}, {"it", "Italiano"}}, "Necesita reiniciar el juego."));
     items_.push_back(toggle("Arranque rápido", s_.fast_boot, "Pasa StarBlade pulsando START por ti en cuanto el juego lo permite. No: arranque original."));
@@ -377,7 +381,14 @@ void Menu::build_cheats() {
     if (progress_) money_read_ = p.money, count_read_ = p.unlock_count;
     if (progress_ && money_ == 0) money_ = p.money;
     const auto general = [&v](int) { v.set_enabled(!v.enabled()); };
-    items_.push_back({"Trucos activados", "Interruptor general. Apagado, el juego es exactamente el original.", [&v] { return std::string(v.enabled() ? "Sí" : "No"); }, general, [general] { general(1); }});
+    items_.push_back({"Guardado de la partida", "Con un truco activo, nada de lo que guarde el juego en esta sesión llega a la tarjeta, hasta reiniciar sin trucos. Guarda antes tu partida.", [this] {
+        const ironcheats::SaveGuard &g = *c_.cheats->guard;
+        std::string pending;
+        if (g.restore_pending(pending)) return std::string("se restaurará una copia al reiniciar");
+        if (!(c_.cheats->tainted && c_.cheats->tainted())) return std::string("normal");
+        return g.held() ? "NO: " + std::to_string(g.held()) + " retenidos" : std::string("NO en esta sesión");
+    }, nullptr, nullptr});
+    items_.push_back({"Trucos activados", "Interruptor general. Apagado, el juego es exactamente el original. Al usar un truco, la sesión deja de guardarse en la tarjeta.", [&v] { return std::string(v.enabled() ? "Sí" : "No"); }, general, [general] { general(1); }});
     for (int i = 0; i < static_cast<int>(v.cheats().size()); ++i) cheat_items(i);
     items_.push_back({"Desbloquear personajes", "Solo esta sesión: se ven al volver a la selección de personaje. La tarjeta no cambia.", [this] {
         return progress_ ? (count_read_ >= ironcheats::t5::kAllFighters ? std::string("ya desbloqueados") : std::string("temporal")) : std::string("con el juego en marcha");
@@ -412,12 +423,6 @@ void Menu::build_cheats() {
         v.reset();
         status_ = "Trucos restablecidos.";
     }});
-    items_.push_back({"Tarjeta de memoria", "Con trucos en la sesión, lo que guarde el juego se queda fuera de tu tarjeta hasta reiniciar.", [this] {
-        const ironcheats::SaveGuard &g = *c_.cheats->guard;
-        std::string pending;
-        if (g.restore_pending(pending)) return std::string("se restaurará al reiniciar");
-        return std::string(g.holding() ? "protegida en esta sesión" : "normal");
-    }, nullptr, nullptr});
     add_back();
 }
 

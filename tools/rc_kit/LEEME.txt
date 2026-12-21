@@ -1,0 +1,65 @@
+Tekken 5 Native Recomp v0.1.0 - Private RC (candidata privada, no publicada)
+
+Contenido
+  Tekken5Launcher.exe        el launcher de siempre: eliges tu ISO y juegas
+  app\0.1.0-rc.1\            el juego compilado (tekken5.exe), IronGS Core 0.1.0-rc.2, dxcompiler.dll y los sombreadores
+  PRUEBAS\                   la prueba automatica (unos 17 minutos) y estas instrucciones
+  SHA256.txt                 huellas de todos los archivos
+
+No contiene la ISO, ni el ejecutable del disco, ni nada del juego original. No instala nada fuera de esta carpeta
+y no busca actualizaciones por su cuenta si no lo pides.
+
+1. Instalar
+  Descomprime el ZIP entero en una carpeta nueva (por ejemplo C:\Juegos\Tekken5-010). No lo mezcles con la v0.0.2.
+  Si quieres conservar tus partidas de la v0.0.2: copia antes la carpeta "user" de la v0.0.2 dentro de esta carpeta
+  (al lado de Tekken5Launcher.exe). La v0.0.2 no se toca.
+
+2. Jugar normalmente
+  Abre Tekken5Launcher.exe, elige tu ISO de Tekken 5 PAL (SCES-53202) y pulsa JUGAR.
+  En el juego, F1 (o en el mando: los dos sticks pulsados, o Select y Start un segundo) abre el menu:
+    Imagen   -> API grafica: Automatica (Vulkan, luego DirectX 12, luego 11), Vulkan, DirectX 12 o DirectX 11
+             -> Resolucion interna: 1x, 1,25x, 1,5x, 1,75x, 2x ... 8x; Resolucion de salida, Pantalla, Escalado
+             -> Presentacion: "Sin cortes, sin esperas" es la recomendada
+    Sistema  -> Medidas del renderizador (IronProfile), Modo diagnostico, Monitor de rendimiento
+  Los cambios de API y de resolucion interna se aplican al reiniciar el juego.
+
+3. Prueba automatica (unos 17 minutos, a la velocidad original del juego)
+  Cargador conectado, otros programas cerrados, pantalla a 1080p y 60 Hz, sin limite de FPS, RSR ni AFMF.
+  En la Ally X: el mismo modo de energia que en G6 (Silencio), y apuntalo.
+  Arrastra la ISO sobre PRUEBAS\PROBAR-RC.cmd (o abrelo y escribe la ruta). No toques los mandos: las pulsaciones
+  vienen del guion. Desde CMD:
+      cd /d "C:\Juegos\Tekken5-010\PRUEBAS"
+      PROBAR-RC.cmd "D:\ISO\Tekken 5.iso"
+  Que hace:
+    A. La misma pelea con Vulkan, DirectX 12 y DirectX 11 (una pasada corta y una medida de 90 s cada una).
+    B. IronPresent en DirectX 11: la pelea con el presentador nuevo (G7, dos veces), el de G6 y sin colchon.
+    C. IronCheats: la pelea con trucos encendidos (P1 x2, vida infinita P1, tiempo infinito) en Vulkan.
+  Al acabar muestra un resumen (FPS, VBlanks tarde, cortes de audio, imagenes no mostradas y trucos) y lo guarda en
+  resultados-rc-...\resumen.txt. Usa carpetas de usuario propias: tus partidas no se tocan.
+  Devuelve la carpeta PRUEBAS\resultados-rc-... entera (sin imagenes del juego; las carpetas "sombreadores-..." y
+  "u.." se pueden borrar antes).
+  Solo una parte: PROBAR-RC.cmd "D:\ISO\Tekken 5.iso" -Only B
+
+4. Probar IronCheats y SaveGuard a mano
+  Antes: haz una copia de tu carpeta user (por si acaso; SaveGuard tambien hace las suyas).
+  a) Trucos de combate. En una pelea, F1 -> IronCheats / Trucos:
+     - "Trucos activados": Si. Cambia "Dano de P1" (x0,25 ... x10, y ajuste fino), "Vida infinita", "KO de un golpe"
+       para cada jugador y "Tiempo infinito". Se aplican al golpe siguiente, sin reiniciar.
+     - Arriba a la derecha aparece IRONCHEATS con los trucos activos y "NO SE GUARDA EN LA TARJETA".
+     - Comprueba que el KO, el cambio de asalto y la victoria funcionan como siempre.
+  b) SaveGuard. Con un truco activo, guarda en el juego (OPCIONES, TARJETA DE MEMORIA, GUARDAR):
+     - el juego dice que ha guardado, pero la fila "Guardado de la partida" del menu de trucos dice "NO: 1 retenidos";
+     - al salir del juego aparece un aviso: lo de esta sesion no ha llegado a la tarjeta.
+     - Vuelve a abrir el juego sin trucos: tu partida es la de antes.
+  c) Desbloqueos y dinero temporales: "Desbloquear personajes" y "Dinero" (Intro aplica). Se ven al volver a la seleccion
+     de personaje o en Customise. Al reiniciar el juego, todo vuelve a como estaba.
+  d) Permanente: reinicia el juego SIN trucos, F1 -> IronCheats -> "Hacer permanente..." -> "CONFIRMAR Y COPIAR".
+     Se hace una copia de tu tarjeta en user\ironcheats\ y luego debes guardar en el juego (OPCIONES, TARJETA DE MEMORIA).
+  e) Restaurar: "Restaurar una copia..." -> elige la copia -> se aplica al reiniciar. La tarjeta que habia queda tambien
+     guardada como copia ("antes-de-restaurar").
+  Apunta cualquier cosa rara: que truco, que jugador, que modo y que API.
+
+5. Comprobar la carpeta
+  PowerShell, dentro de la carpeta descomprimida:
+      Get-FileHash app\0.1.0-rc.1\tekken5.exe -Algorithm SHA256
+  Debe coincidir con la linea de tekken5.exe en SHA256.txt.

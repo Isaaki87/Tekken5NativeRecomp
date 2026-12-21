@@ -26,6 +26,9 @@ Options:
                                  Visual C++ runtime DLLs it was built with. The package then carries the game and no kit,
                                  no translators and no build tools: the player's PC only checks the disc. release.json
                                  says "prebuilt": true. Publishing such a package needs the rights to distribute it.
+  --game-extra <path>=<source>   model A: one more file beside tekken5.exe, as app/<version>/<path> (v0.1.0: Microsoft's
+                                 dxcompiler.dll for Direct3D 12, and shaders/ with the renderer's own compiled shaders)
+  --irongs-src <dir>             the IronGS sources whose LICENSE and NOTICE go in (external/IronGS)
 
 The kit is what the player's PC needs to build tekken5.exe from the player's disc: the project's sources as Git
 has them, the pinned third-party sources, IronGS 0.2.0 already built (its repository is private) and the derived
@@ -128,6 +131,8 @@ def main():
     a.add_argument("--kit-extra", action="append", default=[])
     a.add_argument("--llvm-zip")
     a.add_argument("--game", help="model A: folder with the built tekken5.exe and its runtime DLLs")
+    a.add_argument("--game-extra", action="append", default=[])
+    a.add_argument("--irongs-src")
     o = a.parse_args()
     o.signer = str(pathlib.Path(o.signer).resolve())
     v = o.version
@@ -153,10 +158,15 @@ def main():
         add(app + "tekken5.exe", (game / "tekken5.exe").read_bytes())
         for dll in RUNTIME_DLLS:
             add(app + dll, (game / dll).read_bytes())
+        for extra in o.game_extra:
+            rel, src = extra.split("=", 1)
+            add(app + rel, pathlib.Path(src).read_bytes())
         if o.llvm_zip:
             sys.exit("--llvm-zip: a package with the game built needs no build tools")
+    elif o.game_extra:
+        sys.exit("--game-extra is for a package with the game built (--game)")
 
-    ig = ROOT / "external" / "IronGS"
+    ig = pathlib.Path(o.irongs_src) if o.irongs_src else ROOT / "external" / "IronGS"
     if not prebuilt:
         # Project sources as Git has them (committed), only what the build of tekken5 needs.
         for rel in git_files(ROOT, "host", "src", "data/vu1_recipe.txt", "data/toolchain.json", "LICENSE", "NOTICE"):

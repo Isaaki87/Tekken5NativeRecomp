@@ -281,6 +281,10 @@ public:
             cheats_.guard = &game_.guard();
             cheats_.read = [](ironcheats::t5::Progress &p) { return ironcheats::t5::Runtime::get().read_progress(p); };
             cheats_.write = [this](const ironcheats::t5::Progress &p, bool permanent) { return change_progress(p, permanent); };
+            cheats_.tainted = [this] {
+                ironcheats::t5::Runtime &r = ironcheats::t5::Runtime::get();
+                return s_.memory_card && (r.used() || r.values().any_active() || game_.guard().holding());
+            };
             menu_.cheats = &cheats_;
         }
 #endif
@@ -359,9 +363,10 @@ void Session::show_cheats() {
             lines.push_back(line);
         }
     }
-    if (game_.guard().holding()) {
+    if (cheats_.tainted && cheats_.tainted()) {
         if (lines.empty()) lines.push_back("IRONCHEATS");
-        lines.push_back(menu_text("Tarjeta protegida", s_.language));
+        lines.push_back(menu_text("NO SE GUARDA EN LA TARJETA", s_.language));
+        if (const auto held = game_.guard().held()) lines.push_back(menu_text("guardados retenidos: ", s_.language) + std::to_string(held));
     }
     if (SDL_GetWindowFlags(game_.window()) & SDL_WINDOW_MINIMIZED) lines.clear();
     badge_.show(game_.window(), lines);
@@ -482,8 +487,8 @@ std::string Session::header() {
     GetSystemPowerStatus(&power);
 #endif
     char b[640];
-    std::snprintf(b, sizeof b, "%s\nCPU: %s, %d hilos\nGPU: %s\npantalla: %dx%d a %.2f Hz\najustes: vídeo %s, interna %dx, salida %s, pantalla %s, escalado %s, nitidez %s, FXAA %d, presentación %s, ISA %s, hilos %s\nen uso: %s", when, cpu.c_str(),
-                  SDL_GetNumLogicalCPUCores(), game_.gpu().c_str(), m ? m->w : 0, m ? m->h : 0, m ? static_cast<double>(m->refresh_rate) : 0.0, s_.video.c_str(), s_.scale, s_.output.c_str(), s_.window.c_str(), s_.upscale.c_str(),
+    std::snprintf(b, sizeof b, "%s\nCPU: %s, %d hilos\nGPU: %s\npantalla: %dx%d a %.2f Hz\najustes: vídeo %s, interna %sx, API %s, salida %s, pantalla %s, escalado %s, nitidez %s, FXAA %d, presentación %s, ISA %s, hilos %s\nen uso: %s", when, cpu.c_str(),
+                  SDL_GetNumLogicalCPUCores(), game_.gpu().c_str(), m ? m->w : 0, m ? m->h : 0, m ? static_cast<double>(m->refresh_rate) : 0.0, s_.video.c_str(), s_.scale.c_str(), s_.api.c_str(), s_.output.c_str(), s_.window.c_str(), s_.upscale.c_str(),
                   s_.sharpness.c_str(), s_.fxaa, s_.present.c_str(), s_.isa.c_str(), s_.threads.c_str(), game_.describe_setup().c_str());
     std::string text = b;
 #ifdef _WIN32
@@ -531,7 +536,21 @@ int Session::run(bool &restart) {
     monitor_.hide();
 #if T5_IRONCHEATS
     badge_.hide();
-    if (game_.guard().held()) std::fprintf(stderr, "[cheats] SaveGuard kept %llu card saves of this session off the disk (%s)\n", static_cast<unsigned long long>(game_.guard().held()), game_.guard().why().c_str());
+    {
+        ironcheats::t5::Runtime &r = ironcheats::t5::Runtime::get();
+        std::fprintf(stderr, "[cheats] switch %s, probe calls %llu, effects %llu, refused %llu, card saves held %llu\n", r.values().enabled() ? "on" : "off",
+                     static_cast<unsigned long long>(r.calls()), static_cast<unsigned long long>(r.effects()), static_cast<unsigned long long>(r.refused()),
+                     static_cast<unsigned long long>(game_.guard().held()));
+    }
+    if (game_.guard().held()) {
+        std::fprintf(stderr, "[cheats] SaveGuard kept %llu card saves of this session off the disk (%s)\n", static_cast<unsigned long long>(game_.guard().held()), game_.guard().why().c_str());
+        // Never silent: the player is told, in words, that this session's saves did not reach the card.
+        if (!std::getenv("T5_NO_DIALOGS")) {
+            const std::string text = menu_text("En esta sesión se usaron trucos: el juego guardó ", s_.language) + std::to_string(game_.guard().held()) +
+                                     menu_text(" veces y nada llegó a tu tarjeta de memoria, que sigue como al empezar la sesión.", s_.language);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, kTitle, text.c_str(), game_.window());
+        }
+    }
 #endif
     journal_.close();
     const int code = game_.join();

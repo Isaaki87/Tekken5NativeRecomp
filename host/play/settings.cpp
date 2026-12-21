@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstring>
 #include <fstream>
 #include <initializer_list>
 #include <sstream>
@@ -44,7 +45,9 @@ bool set(Settings &s, const std::string &key, const std::string &v) {
     if (key == "window") return choice(s.window, v, {"window", "borderless", "fullscreen"});
     if (key == "window_width") return number(s.window_width, v, 320, 16384);
     if (key == "window_height") return number(s.window_height, v, 240, 16384);
-    if (key == "scale") return number(s.scale, v, 1, 8);
+    if (key == "scale") return std::find_if(kScales.begin(), kScales.end(), [&](const char *k) { return v == k; }) != kScales.end() && (s.scale = v, true);
+    if (key == "api") return choice(s.api, v, {"auto", "vulkan", "d3d12", "d3d11"});
+    if (key == "profile") return flag(s.profile, v);
     if (key == "aspect") return choice(s.aspect, v, {"4:3", "16:9", "fill"});
     if (key == "filter") return true;  // of the first playable build: it had no effect
     if (key == "output") return choice(s.output, v, {"720", "900", "1080", "native"});
@@ -89,7 +92,16 @@ void Settings::reset_bindings(int p) {
     else b.key = {"", "", "", "Keypad Enter", "Up", "Right", "Down", "Left", "Keypad 7", "Keypad 9", "Keypad 1", "Keypad 3", "Keypad 8", "Keypad 6", "Keypad 5", "Keypad 4"};
 }
 
-const std::array<Profile, 3> kProfiles = {{{"ahorro", "Ahorro", 1, "720", "fsr", "off", false}, {"equilibrado", "Equilibrado", 2, "1080", "fsr", "off", false}, {"calidad", "Calidad", 3, "1080", "fsr", "soft", false}}};
+const std::array<const char *, 11> kScales = {"1", "1.25", "1.5", "1.75", "2", "3", "4", "5", "6", "7", "8"};
+
+double scale_value(const std::string &scale) {
+    double v = 1.0;
+    if (std::find_if(kScales.begin(), kScales.end(), [&](const char *k) { return scale == k; }) == kScales.end()) return 1.0;
+    std::from_chars(scale.data(), scale.data() + scale.size(), v);
+    return v;
+}
+
+const std::array<Profile, 3> kProfiles = {{{"ahorro", "Ahorro", "1", "720", "fsr", "off", false}, {"equilibrado", "Equilibrado", "2", "1080", "fsr", "off", false}, {"calidad", "Calidad", "3", "1080", "fsr", "soft", false}}};
 
 void apply_profile(Settings &s, const Profile &p) {
     s.scale = p.scale, s.output = p.output, s.upscale = p.upscale, s.sharpness = p.sharpness, s.fxaa = p.fxaa;
@@ -111,7 +123,7 @@ bool output_size(const Settings &s, int &width, int &height) {
 }
 
 bool needs_restart(const Settings &a, const Settings &b) {
-    return a.iso != b.iso || a.scale != b.scale || a.video != b.video || a.upscale != b.upscale || a.sharpness != b.sharpness || a.fxaa != b.fxaa || a.present != b.present || a.isa != b.isa ||
+    return a.iso != b.iso || a.scale != b.scale || a.api != b.api || a.profile != b.profile || a.video != b.video || a.upscale != b.upscale || a.sharpness != b.sharpness || a.fxaa != b.fxaa || a.present != b.present || a.isa != b.isa ||
            a.language != b.language || a.memory_card != b.memory_card || a.audio_ms != b.audio_ms || a.diagnostics != b.diagnostics;
 }
 
@@ -133,7 +145,7 @@ LoadReport load(const std::filesystem::path &file, Settings &s) {
 bool save(const std::filesystem::path &file, const Settings &s) {
     std::ostringstream o;
     o << "# Tekken 5 Native Recomp: configuración local. Se edita desde el propio juego (F1).\n"
-      << "iso = " << s.iso << "\nwindow = " << s.window << "\nwindow_width = " << s.window_width << "\nwindow_height = " << s.window_height << "\noutput = " << s.output << "\nscale = " << s.scale
+      << "iso = " << s.iso << "\nwindow = " << s.window << "\nwindow_width = " << s.window_width << "\nwindow_height = " << s.window_height << "\noutput = " << s.output << "\nscale = " << s.scale << "\napi = " << s.api << "\nprofile = " << s.profile
       << "\naspect = " << s.aspect << "\nvideo = " << s.video << "\nupscale = " << s.upscale << "\nsharpness = " << s.sharpness << "\nfxaa = " << s.fxaa << "\npresent = " << s.present << "\nisa = " << s.isa << "\nthreads = " << s.threads << "\nlanguage = " << s.language
       << "\nfast_boot = " << s.fast_boot << "\nmemory_card = " << s.memory_card << "\nvolume = " << s.volume << "\naudio_ms = " << s.audio_ms << "\nrumble = " << s.rumble
       << "\ndeadzone = " << s.deadzone << "\ndiagnostics = " << s.diagnostics << "\nmonitor = " << s.monitor << "\n";
