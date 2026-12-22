@@ -11,7 +11,7 @@
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 > **Technical Preview.** This is an early, incomplete release for testing. Expect bugs. It has been tested on one
-> desktop PC (Windows 11, NVIDIA RTX 4080 SUPER); its renderer has also been measured on a ROG Ally X.
+> desktop PC (Windows 11, NVIDIA RTX 4080 SUPER) and by the project owner on a ROG Ally X.
 
 ## What this is
 
@@ -96,8 +96,8 @@ the picture settings on the game's page. Under RecompLauncher:
 
 ### Updating from 0.0.1
 
-Version 0.0.1 built the game on your PC; 0.0.2 brings it built, and 0.0.1's updater cannot install that kind of
-package, so it does not offer it. Download the 0.0.2 package, extract it over your 0.0.1 folder and start
+Version 0.0.1 built the game on your PC; since 0.0.2 it comes built, and 0.0.1's updater cannot install that kind of
+package, so it does not offer it. Download the latest package, extract it over your 0.0.1 folder and start
 `Tekken5Launcher.exe`: your `user` folder (memory card, settings, language, disc path) is kept, 0.0.1 stays as the
 version to restore, and the build tools 0.0.1 needed are no longer used (you can uninstall them).
 
@@ -125,11 +125,11 @@ Default keyboard: W A S D directions, U I O / J K L for the PS2 buttons, Enter f
 
 ## Known limitations
 
-- **Technical Preview.** Tested on one Windows 11 desktop PC. Not tested on a ROG Ally X, on other handhelds, on
-  AMD or Intel GPUs, or on Windows 10.
+- **Technical Preview.** Tested on one Windows 11 desktop PC (NVIDIA) and on one ROG Ally X. Not tested on other
+  handhelds, on other AMD or on Intel GPUs, or on Windows 10.
 - Not yet certified on a clean Windows (a PC that never had Visual Studio or its runtime).
-- **Devil Within** and **Arcade History** are separate programs on the disc and are not recompiled: choosing them
-  closes the game (the memory card is kept).
+- **Devil Within** and **Arcade History** are separate programs on the disc and are not available yet: choosing them
+  closes the game (the memory card is kept). They are planned for a later update.
 - The fast start presses START for you on the StarBlade loading screen; it can be turned off in the settings.
 - Changing the aspect ratio needs a restart of the game to change the 3D projection.
 - The in-game settings menu uses a small 8 × 8 font: some capital letters with accents look rough.

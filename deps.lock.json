@@ -217,11 +217,11 @@
     },
     {
       "name": "IronGS",
-      "version": "0.1.0-rc.2",
+      "version": "0.1.0",
       "url": "https://github.com/Isaaki87/IronGS.git",
       "commit": "b57fd3463585d45b7eb7e1499ae7bcfa1755ebc2",
       "license": "Apache-2.0, with MIT lineage (its NOTICE)",
-      "note": "private repository, used unmodified; linked by host/ (Vulkan, Direct3D 12, Direct3D 11). IronGS Core, tag v0.1.0-rc.2: the commit must be in the repository before this file is published",
+      "note": "private repository, used unmodified; linked by host/ (Vulkan, Direct3D 12, Direct3D 11). IronGS Core v0.1.0, tag core-v0.1.0; it names itself 0.1.0-rc.2, as the certified build does",
       "dest": "external/IronGS"
     },
     {

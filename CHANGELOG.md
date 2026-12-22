@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] — not published yet
+## [0.1.0] — Technical Preview — 2026-12-23
 
 ### Renderer: IronGS Core 0.1.0
 - Vulkan, Direct3D 12 and Direct3D 11 (feature level 11_0 is enough), with the same picture on the three. The automatic choice
@@ -29,6 +29,11 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Updating from 0.0.2
 - Saves, settings, language and disc path are kept, and 0.0.2 stays as the version to restore. 0.0.2 ignores the new settings.
+- 0.0.1's updater does not offer this version (`min_upgrade_from`): extract the package over the 0.0.1 folder.
+
+### Not in this version
+- Devil Within and Arcade History (Tekken 1, 2, 3 and StarBlade) are not available yet: choosing them closes the game with a message,
+  and the memory card is kept. They are planned for a later update.
 
 ## [0.0.2] — Technical Preview — 2026-12-19
 
