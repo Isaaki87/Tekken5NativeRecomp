@@ -546,8 +546,8 @@ int Session::run(bool &restart) {
         std::fprintf(stderr, "[cheats] SaveGuard kept %llu card saves of this session off the disk (%s)\n", static_cast<unsigned long long>(game_.guard().held()), game_.guard().why().c_str());
         // Never silent: the player is told, in words, that this session's saves did not reach the card.
         if (!std::getenv("T5_NO_DIALOGS")) {
-            const std::string text = menu_text("En esta sesión se usaron trucos: el juego guardó ", s_.language) + std::to_string(game_.guard().held()) +
-                                     menu_text(" veces y nada llegó a tu tarjeta de memoria, que sigue como al empezar la sesión.", s_.language);
+            const std::string text = menu_text("En esta sesión se usaron trucos. Guardados retenidos desde entonces: ", s_.language) + std::to_string(game_.guard().held()) +
+                                     menu_text(". No han llegado a tu tarjeta de memoria, que conserva lo último que guardaste sin trucos.", s_.language);
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, kTitle, text.c_str(), game_.window());
         }
     }
