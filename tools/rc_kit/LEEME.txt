@@ -2,7 +2,7 @@ Tekken 5 Native Recomp v0.1.0 - Private RC (candidata privada, no publicada)
 
 Contenido
   Tekken5Launcher.exe        el launcher de siempre: eliges tu ISO y juegas
-  app\0.1.0-rc.1\            el juego compilado (tekken5.exe), IronGS Core 0.1.0-rc.2, dxcompiler.dll y los sombreadores
+  app\0.1.0-rc.2\            el juego compilado (tekken5.exe), IronGS Core 0.1.0-rc.2, dxcompiler.dll y los sombreadores
   PRUEBAS\                   la prueba automatica (unos 15 minutos) y estas instrucciones
   SHA256.txt                 huellas de todos los archivos
 
@@ -61,7 +61,11 @@ no cambia nada (se puede desactivar con la casilla de actualizaciones automatica
      guardada como copia ("antes-de-restaurar").
   Apunta cualquier cosa rara: que truco, que jugador, que modo y que API.
 
-5. Comprobar la carpeta
+5. Probar la voz entre combates (lo nuevo de esta candidata)
+  Modo Arcade o Historia: gana tres o cuatro combates seguidos. Cada vez que salga el rotulo "GET READY FOR THE NEXT BATTLE!"
+  tiene que oirse la frase. Repite con trucos (KO de un golpe) y sin ellos. Si falta alguna, apunta modo, numero de combate y API.
+
+6. Comprobar la carpeta
   PowerShell, dentro de la carpeta descomprimida:
-      Get-FileHash app\0.1.0-rc.1\tekken5.exe -Algorithm SHA256
+      Get-FileHash app\0.1.0-rc.2\tekken5.exe -Algorithm SHA256
   Debe coincidir con la linea de tekken5.exe en SHA256.txt.

@@ -4,6 +4,7 @@ New renderer and cheats.
 - Internal resolution in finer steps: 1.25x, 1.5x and 1.75x besides the whole ones. Less memory, fewer stutters in the first fights.
 - IronCheats (F1, IronCheats / Cheats): damage multiplier, infinite health and one-hit KO for each player, infinite time, all fighters and fight money, temporary or permanent. Everything is off unless you turn it on; off, the game is exactly the original.
 - Your memory card is protected: while cheats are used in a session, what the game saves does not reach the card, and you are told so. A permanent change makes a copy of your card first, and any copy can be restored.
+- Sound: voice lines that were sometimes missing between fights ("Get ready for the next battle!") are now played.
 - Your saves, settings, language and disc path are kept.
 [es]
 Nuevo renderizador y trucos.
@@ -11,6 +12,7 @@ Nuevo renderizador y trucos.
 - Resolución interna con pasos más finos: 1,25x, 1,5x y 1,75x además de las enteras. Menos memoria y menos tirones en los primeros combates.
 - IronCheats (F1, IronCheats / Trucos): multiplicador de daño, vida infinita y KO de un golpe para cada jugador, tiempo infinito, todos los personajes y dinero, temporales o permanentes. Todo está apagado si no lo enciendes; apagado, el juego es exactamente el original.
 - Tu tarjeta de memoria está protegida: mientras se usen trucos en una sesión, lo que guarde el juego no llega a la tarjeta, y se te avisa. Un cambio permanente hace antes una copia de tu tarjeta, y cualquier copia se puede restaurar.
+- Sonido: ya se oyen las frases que a veces faltaban entre combates («Get ready for the next battle!»).
 - Se conservan tus partidas, la configuración, el idioma y la ruta del disco.
 [fr]
 Nouveau moteur de rendu et codes de triche.
@@ -18,6 +20,7 @@ Nouveau moteur de rendu et codes de triche.
 - Résolution interne par pas plus fins : 1,25x, 1,5x et 1,75x en plus des entières. Moins de mémoire et moins de saccades dans les premiers combats.
 - IronCheats (F1, IronCheats / Codes) : multiplicateur de dégâts, vie infinie et KO en un coup pour chaque joueur, temps infini, tous les combattants et l'argent, temporaires ou permanents. Tout est éteint si vous ne l'activez pas ; éteint, le jeu est exactement l'original.
 - Votre carte mémoire est protégée : tant que des codes servent dans une session, ce que le jeu sauvegarde n'atteint pas la carte, et vous en êtes averti. Un changement permanent copie d'abord votre carte, et toute copie peut être restaurée.
+- Son : les voix qui manquaient parfois entre les combats (« Get ready for the next battle! ») sont maintenant jouées.
 - Vos sauvegardes, réglages, langue et chemin du disque sont conservés.
 [de]
 Neuer Renderer und Cheats.
@@ -25,6 +28,7 @@ Neuer Renderer und Cheats.
 - Interne Auflösung in feineren Stufen: 1,25x, 1,5x und 1,75x neben den ganzen. Weniger Speicher und weniger Ruckler in den ersten Kämpfen.
 - IronCheats (F1, IronCheats / Cheats): Schadensfaktor, unendliche Energie und K.o. mit einem Treffer für jeden Spieler, unendliche Zeit, alle Kämpfer und Geld, vorübergehend oder dauerhaft. Alles ist aus, solange du es nicht einschaltest; aus ist das Spiel genau das Original.
 - Deine Memory Card ist geschützt: Solange in einer Sitzung Cheats benutzt werden, erreicht nichts, was das Spiel speichert, die Karte, und du wirst darauf hingewiesen. Eine dauerhafte Änderung sichert vorher deine Karte, und jede Sicherung lässt sich zurückholen.
+- Ton: Ansagen, die zwischen den Kämpfen manchmal fehlten („Get ready for the next battle!“), sind jetzt zu hören.
 - Spielstände, Einstellungen, Sprache und Disc-Pfad bleiben erhalten.
 [it]
 Nuovo renderer e trucchi.
@@ -32,4 +36,5 @@ Nuovo renderer e trucchi.
 - Risoluzione interna a passi più fini: 1,25x, 1,5x e 1,75x oltre a quelle intere. Meno memoria e meno scatti nei primi combattimenti.
 - IronCheats (F1, IronCheats / Trucchi): moltiplicatore di danno, vita infinita e KO con un colpo per ogni giocatore, tempo infinito, tutti i personaggi e il denaro, temporanei o permanenti. È tutto spento se non lo accendi; spento, il gioco è esattamente l'originale.
 - La tua memory card è protetta: finché in una sessione si usano trucchi, ciò che il gioco salva non arriva alla card, e te lo si dice. Un cambio permanente copia prima la tua card, e ogni copia si può ripristinare.
+- Audio: ora si sentono le frasi che a volte mancavano tra un incontro e l'altro ("Get ready for the next battle!").
 - Si conservano salvataggi, impostazioni, lingua e percorso del disco.
