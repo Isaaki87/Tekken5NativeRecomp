@@ -2,6 +2,28 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.0] — not published yet
+
+### Renderer: IronGS Core 0.1.0
+- Vulkan, Direct3D 12 and Direct3D 11 (feature level 11_0 is enough), with the same picture on the three. The automatic choice
+  prefers them in that order; the F1 menu (Image, Graphics API) asks for one by name, and then it is that one or a clear error.
+- Internal resolution x1.25, x1.5 and x1.75 besides the whole steps. Less memory than 0.0.2.
+- The package carries the renderer's own Direct3D shaders already compiled for x1 to x2 and x3, so the first fights do not wait for
+  the compiler. They hold nothing of the game; a file that does not match or is damaged is compiled again. Vulkan compiles its own
+  on the first session, as its driver needs.
+- `dxcompiler.dll` (Microsoft's DirectX Shader Compiler) comes beside the game, for Direct3D 12.
+- Optional measurements of the renderer (System page), written to `user/logs`.
+
+### IronCheats
+- F1, IronCheats / Cheats: damage multiplier, infinite health and one-hit KO for each player, infinite time, all fighters and
+  fight money. All of it is off unless turned on, and then the game is exactly the original.
+- SaveGuard: from the moment a cheat is used, what the game saves in that session does not reach the memory card. The indicator on
+  the screen, the first row of the cheats page and a message on leaving the game say so. A permanent change copies the card first,
+  and any copy can be restored.
+
+### Updating from 0.0.2
+- Saves, settings, language and disc path are kept, and 0.0.2 stays as the version to restore. 0.0.2 ignores the new settings.
+
 ## [0.0.2] — Technical Preview — 2026-12-19
 
 ### The game comes built

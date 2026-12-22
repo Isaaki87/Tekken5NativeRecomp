@@ -11,7 +11,7 @@ Components (pinned in deps.lock.json)
 ------------------------------------
 
 The Git repository fetches them (tools/fetch_deps.py). The release package carries, for the build on the
-player's PC, the pinned sources of ps2-web-recomp and SDL3 and IronGS 0.2.0 already built (libraries and public
+player's PC, the pinned sources of ps2-web-recomp and SDL3 and IronGS already built (libraries and public
 headers), each with its licence; it carries no game code and no game data.
 
 - ps2-web-recomp (snuri00/ps2-web-recomp @ 36006f70): MIT, Copyright (c) 2026 Samir Nuri. Static
@@ -21,7 +21,7 @@ headers), each with its licence; it carries no game code and no game data.
   0019 to 0042 are new here (Apache-2.0).
 - host/irongs_observer.hpp and .cpp: adapted from Tekken 4 Native Recomp (Apache-2.0, same owner).
 - host/play: the rate control of the sound follows the one of Tekken 4 Native Recomp (Apache-2.0, same owner).
-- IronGS 0.2.0 (@ 4d8f68a8): Apache-2.0 with MIT lineage (its NOTICE), linked unmodified by host/. Its
+- IronGS Core 0.1.0 (from IronGS 0.2.0): Apache-2.0 with MIT lineage (its NOTICE), linked unmodified by host/. Its
   repository is private; the release package has its four static libraries, its public headers, LICENSE and NOTICE.
 - Vulkan-Headers (Apache-2.0 OR MIT) and glslang 16.7.0 (build tool, not linked): needed to build IronGS.
 - SDL3: Zlib licence (licenses/SDL3-Zlib.txt), linked statically and unmodified by tekken5: window, controllers
@@ -30,7 +30,7 @@ headers), each with its licence; it carries no game code and no game data.
 Game program and runtime in the release package (model A, from 0.0.2)
 -------------------------------------------------------------------
 
-- app/<version>/tekken5.exe: the engine (this project's code, ps2-web-recomp, IronGS 0.2.0, SDL3, statically
+- app/<version>/tekken5.exe: the engine (this project's code, ps2-web-recomp, IronGS Core, SDL3, statically
   linked) together with the Tekken 5 PAL (SCES-53202) game program translated automatically to native code. The
   translated program is derived from Bandai Namco's original executable and is not covered by this project's
   licence nor by any free licence. It contains no disc data: models, textures, sounds, movies, stages and the BIOS
@@ -38,7 +38,10 @@ Game program and runtime in the release package (model A, from 0.0.2)
 - msvcp140.dll, msvcp140_atomic_wait.dll, vcruntime140.dll, vcruntime140_1.dll: Microsoft Visual C++ runtime
   14.44, unmodified, from the redistributable folder of Visual Studio Build Tools 2022 17.14 (listed in its
   redist.txt as distributable code), under Microsoft's licence terms for those files.
-- No build tools are downloaded or distributed by this version.
+- dxcompiler.dll: Microsoft's DirectX Shader Compiler 1.9.0.5512, unmodified, from the Vulkan SDK 1.4.363.1
+  (licenses/DirectXShaderCompiler.txt). Direct3D 12 compiles the renderer's shaders with it.
+- shaders/: IronGS Core's own shaders compiled for Direct3D 12 and 11. They hold nothing of the game.
+- No other build tool is downloaded or distributed by this version.
 
 
 No GPL code is part of this project: the VU0 kernels of Tekken Tag Native Recomp are not used. No code

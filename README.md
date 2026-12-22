@@ -2,21 +2,21 @@
 
 **Tekken 5 (PlayStation 2, PAL) statically recompiled to native x86-64 code for Windows.**
 
-![Version](https://img.shields.io/badge/version-0.0.2-blue)
+![Version](https://img.shields.io/badge/version-0.1.0-blue)
 ![Status](https://img.shields.io/badge/status-Technical%20Preview-yellow)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
-![Renderer](https://img.shields.io/badge/renderer-IronGS%200.2.0%20%2F%20Vulkan-red)
+![Renderer](https://img.shields.io/badge/renderer-IronGS%20Core%200.1.0-red)
 ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 > **Technical Preview.** This is an early, incomplete release for testing. Expect bugs. It has been tested on one
-> desktop PC (Windows 11, NVIDIA RTX 4080 SUPER). **It has not been tested on a ROG Ally X or any other handheld.**
+> desktop PC (Windows 11, NVIDIA RTX 4080 SUPER); its renderer has also been measured on a ROG Ally X.
 
 ## What this is
 
 Tekken 5 Native Recomp runs the original game program of Tekken 5 PAL as native x86-64 code, with a PlayStation 2
-runtime and the IronGS Vulkan renderer. It is not an emulator and it is not a remake: the game's own code runs,
+runtime and the IronGS Core renderer. It is not an emulator and it is not a remake: the game's own code runs,
 translated ahead of time.
 
 **You need your own disc.** The package contains the launcher, the engine and the game program already translated
@@ -33,9 +33,12 @@ is derived automatically from the original executable and has no free licence; s
 - Native 16:9: the game's own WIDESCREEN projection, applied at start-up; or 4:3, or fill the screen.
 - Translated code in SSE2, SSE4.1 and AVX2 variants; the best one for your CPU is chosen automatically.
 - EE, VU1 and GS on separate threads; VU1 microcode recompiled ahead of time.
-- Internal resolution x1 to x8, FSR 1 / Lanczos / bilinear scaling, RCAS sharpening, FXAA.
+- Vulkan, DirectX 12 or DirectX 11, chosen automatically or by hand; the same picture on the three.
+- Internal resolution x1 to x8 with x1.25, x1.5 and x1.75, FSR 1 / Lanczos / bilinear scaling, RCAS sharpening, FXAA.
 - Keyboard and controllers (two players, remapping, hot-plug), rumble, memory card in a file with recovery.
 - Fast start: skips the StarBlade loading mini-game for you; can be turned off.
+- IronCheats, all off by default: damage, health and one-hit KO for each player, infinite time, fighters and money. While
+  cheats are used, the session does not touch your memory card, and the game says so.
 - In-game settings menu (F1, or L3 + R3 on a controller) in the five languages.
 
 ## Requirements
@@ -45,9 +48,9 @@ is derived automatically from the original executable and has no free licence; s
 | Disc | Your own 1:1 ISO image of **Tekken 5, PAL, SCES-53202**. SHA-256 `aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce`. Other regions and versions are refused. |
 | System | Windows 10 (1903 or later) or Windows 11, 64-bit. .NET Framework 4.8 (included in Windows 10 1903+ and 11). |
 | CPU | x86-64 with SSE2 (SSE4.1 and AVX2 used when present). 4 or more cores recommended. |
-| GPU | Vulkan 1.2 or later with a current driver. |
-| Disk | About 250 MB for two installed versions, plus your disc image. |
-| Internet | Only to download the package (about 32 MB) and for updates. The game plays offline. |
+| GPU | Vulkan 1.2 or later, DirectX 12, or DirectX 11 (feature level 11_0), with a current driver. |
+| Disk | About 350 MB for two installed versions, plus your disc image. |
+| Internet | Only to download the package (about 53 MB) and for updates. The game plays offline. |
 
 Nothing to install: the package carries the Visual C++ runtime the game needs, next to it. No build tools are
 downloaded and nothing is compiled on your PC. No administrator rights.
