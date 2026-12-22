@@ -22,6 +22,11 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
   the screen, the first row of the cheats page and a message on leaving the game say so. A permanent change copies the card first,
   and any copy can be restored.
 
+### Sound
+- Voice lines such as "Get ready for the next battle!" are no longer missed. The sound chip's "voice ended" flag is cleared as soon
+  as a voice is started, as on the console: the game took new sounds for finished, never freed their channels and ran out of them.
+  Versions 0.0.1 and 0.0.2 have the fault too.
+
 ### Updating from 0.0.2
 - Saves, settings, language and disc path are kept, and 0.0.2 stays as the version to restore. 0.0.2 ignores the new settings.
 

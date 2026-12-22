@@ -207,6 +207,11 @@
           "file": "patches/ps2-web-recomp/0043-freed-hard-timers-are-freed.patch",
           "sha256": "e6d402329c4dd0b56d4097c9f7444c9bf62d47dba646509f5c7ea48b5d5c8737",
           "why": "IOP: FreeHardTimer frees the timer; the game allocates one for every short wait and they piled up for the whole session"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0044-key-on-clears-the-end-flag.patch",
+          "sha256": "8a61efb54a12cfda3b39abc48ae549ba24948c06875a675a3eeb513fc1e1c7b1",
+          "why": "SPU2: KON clears ENDX when it is written; the sound driver took new voices for finished, their channels were never freed and some lines were not played"
         }
       ]
     },
