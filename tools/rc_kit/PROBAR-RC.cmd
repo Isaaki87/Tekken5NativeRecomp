@@ -1,6 +1,6 @@
 @echo off
 rem SPDX-License-Identifier: Apache-2.0
-rem Tekken 5 Native Recomp v0.1.0 Private RC: automatic check, about 17 minutes. Drop your disc image on this file, or type its path.
+rem Tekken 5 Native Recomp v0.1.0 Private RC: automatic check, about 15 minutes. Drop your disc image on this file, or type its path.
 setlocal
 cd /d "%~dp0"
 set "ISO=%~1"

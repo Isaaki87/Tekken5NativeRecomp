@@ -3,7 +3,7 @@ Tekken 5 Native Recomp v0.1.0 - Private RC (candidata privada, no publicada)
 Contenido
   Tekken5Launcher.exe        el launcher de siempre: eliges tu ISO y juegas
   app\0.1.0-rc.1\            el juego compilado (tekken5.exe), IronGS Core 0.1.0-rc.2, dxcompiler.dll y los sombreadores
-  PRUEBAS\                   la prueba automatica (unos 17 minutos) y estas instrucciones
+  PRUEBAS\                   la prueba automatica (unos 15 minutos) y estas instrucciones
   SHA256.txt                 huellas de todos los archivos
 
 No contiene la ISO, ni el ejecutable del disco, ni nada del juego original. No instala nada fuera de esta carpeta.
@@ -24,11 +24,11 @@ no cambia nada (se puede desactivar con la casilla de actualizaciones automatica
     Sistema  -> Medidas del renderizador (IronProfile), Modo diagnostico, Monitor de rendimiento
   Los cambios de API y de resolucion interna se aplican al reiniciar el juego.
 
-3. Prueba automatica (unos 17 minutos, a la velocidad original del juego)
+3. Prueba automatica (unos 15 minutos, a la velocidad original del juego)
   Cargador conectado, otros programas cerrados, pantalla a 1080p y 60 Hz, sin limite de FPS, RSR ni AFMF.
   En la Ally X: el mismo modo de energia que en G6 (Silencio), y apuntalo.
   Arrastra la ISO sobre PRUEBAS\PROBAR-RC.cmd (o abrelo y escribe la ruta). No toques los mandos: las pulsaciones
-  vienen del guion. Desde CMD:
+  vienen del guion. No tapes ni minimices el juego: Windows frena las ventanas tapadas y falsea la medida. Desde CMD:
       cd /d "C:\Juegos\Tekken5-010\PRUEBAS"
       PROBAR-RC.cmd "D:\ISO\Tekken 5.iso"
   Que hace:

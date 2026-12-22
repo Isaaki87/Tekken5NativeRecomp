@@ -38,7 +38,9 @@ $manifest = [ordered]@{
 }
 $ErrorActionPreference = 'Continue'
 $caps = Join-Path $here 'irongs_caps.exe'
+$path0 = $env:PATH; $env:PATH = $app.FullName + ';' + $env:PATH  # the Visual C++ runtime irongs_caps needs is beside the game
 if (Test-Path $caps) { & $caps | Out-File -Encoding utf8 (Join-Path $Out 'caps.json') }
+$env:PATH = $path0
 dxdiag /t (Join-Path $Out 'dxdiag.txt') | Out-Null
 $ErrorActionPreference = 'Stop'
 
