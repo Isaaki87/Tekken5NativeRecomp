@@ -26,7 +26,7 @@ Options:
                                  Visual C++ runtime DLLs it was built with. The package then carries the game and no kit,
                                  no translators and no build tools: the player's PC only checks the disc. release.json
                                  says "prebuilt": true. Publishing such a package needs the rights to distribute it.
-  --game-extra <path>=<source>   model A: one more file beside tekken5.exe, as app/<version>/<path> (v0.1.0: Microsoft's
+  --game-extra <path>=<source>   model A: one more file (or folder) beside tekken5.exe, as app/<version>/<path> (v0.1.0: Microsoft's
                                  dxcompiler.dll for Direct3D 12, and shaders/ with the renderer's own compiled shaders)
   --irongs-src <dir>             the IronGS sources whose LICENSE and NOTICE go in (external/IronGS)
 
@@ -39,6 +39,7 @@ import datetime
 import hashlib
 import json
 import pathlib
+import struct
 import subprocess
 import sys
 import zipfile
@@ -62,9 +63,31 @@ def git_files(repo, *paths):
     return [p for p in out.decode("utf-8").split("\0") if p]
 
 
-def check_allowed(rel):
+def is_renderer_shader(rel, data):
+    """app/<v>/shaders/<api>/: only what IronGS writes in its Direct3D shader cache, told by its content and not by its name.
+    A list of variants is a 24-byte header and `count` keys of 33 words; a shader is a 24-byte header with the FNV-1a of the
+    rest, and a DXBC container."""
+    parts = rel.split("/")
+    if len(parts) != 5 or parts[0] != "app" or parts[2] != "shaders" or parts[3] not in ("dx11", "dx12") or len(data) < 28:
+        return False
+    if parts[4] == "variants.bin":
+        words, count = struct.unpack_from("<II", data, 16)
+        return data[:8] == {"dx11": b"IG11VAR1", "dx12": b"IG12VAR1"}[parts[3]] and words == 33 and len(data) == 24 + count * 132
+    magic, suffix = {"dx11": (b"IGDXBC01", ".dxbc"), "dx12": (b"IGDXIL01", ".dxil")}[parts[3]]
+    key, content = struct.unpack_from("<QQ", data, 8)
+    h = 1469598103934665603
+    for c in data[24:]:
+        h = ((h ^ c) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+    return parts[4] == f"{key:016x}{suffix}" and data[:8] == magic and data[24:28] == b"DXBC" and h == content
+
+
+def check_allowed(rel, data=b""):
     low = rel.lower()
     name = rel.rsplit("/", 1)[-1]
+    if "/shaders/" in low:
+        if not is_renderer_shader(rel, data):
+            sys.exit(f"refused: {rel} is not a compiled shader of IronGS")
+        return
     if low.endswith(FORBIDDEN_SUFFIXES) or name in FORBIDDEN_NAMES or name.upper().startswith(("SCES_", "SLUS_", "SLPS_")):
         sys.exit(f"refused: {rel} is of a kind that is never distributed")
     for part in low.split("/")[:-1]:
@@ -104,12 +127,19 @@ def progression(c):
     return False
 
 
+def abi_names(c):
+    """True for a piece of the type names of the C++ ABI (N10__cxxabiv117__class_type_infoE and its neighbours), which GCC and
+    Clang put in every program with type information: the game's modules and Microsoft's dxcompiler.dll both have them."""
+    names = b"\0".join(b"N10__cxxabiv1%d__%sE" % (len(n) + 2, n) for n in (b"class_type_info", b"si_class_type_info", b"vmi_class_type_info"))
+    return all(x == b"" or x in names for x in c.split(b"\0"))
+
+
 def game_pieces(folder):
     chunks = set()
     for p in pathlib.Path(folder).rglob("*"):
         if p.is_file():
             b = p.read_bytes()
-            chunks.update(c for i in range(0, len(b) - 31, 16) if len(set(c := b[i:i + 32])) > 12 and not periodic(c) and not progression(c))
+            chunks.update(c for i in range(0, len(b) - 31, 16) if len(set(c := b[i:i + 32])) > 12 and not periodic(c) and not progression(c) and not abi_names(c))
     return chunks
 
 
@@ -140,7 +170,7 @@ def main():
     files = {}  # path in zip -> bytes
 
     def add(rel, data):
-        check_allowed(rel)
+        check_allowed(rel, data)
         if rel in files:
             sys.exit(f"twice: {rel}")
         files[rel] = data
@@ -160,7 +190,9 @@ def main():
             add(app + dll, (game / dll).read_bytes())
         for extra in o.game_extra:
             rel, src = extra.split("=", 1)
-            add(app + rel, pathlib.Path(src).read_bytes())
+            src = pathlib.Path(src)
+            for f in sorted(x for x in src.rglob("*") if x.is_file()) if src.is_dir() else [src]:
+                add(app + (rel + "/" + f.relative_to(src).as_posix() if src.is_dir() else rel), f.read_bytes())
         if o.llvm_zip:
             sys.exit("--llvm-zip: a package with the game built needs no build tools")
     elif o.game_extra:

@@ -6,8 +6,9 @@ Contenido
   PRUEBAS\                   la prueba automatica (unos 17 minutos) y estas instrucciones
   SHA256.txt                 huellas de todos los archivos
 
-No contiene la ISO, ni el ejecutable del disco, ni nada del juego original. No instala nada fuera de esta carpeta
-y no busca actualizaciones por su cuenta si no lo pides.
+No contiene la ISO, ni el ejecutable del disco, ni nada del juego original. No instala nada fuera de esta carpeta.
+Como la v0.0.2, al abrirse el launcher pregunta a GitHub si hay una version mas nueva: no hay ninguna publicada, asi que
+no cambia nada (se puede desactivar con la casilla de actualizaciones automaticas del launcher).
 
 1. Instalar
   Descomprime el ZIP entero en una carpeta nueva (por ejemplo C:\Juegos\Tekken5-010). No lo mezcles con la v0.0.2.
