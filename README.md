@@ -149,7 +149,7 @@ reference assemblies); `t5disc.exe`, `eerecomp.exe` and `vurecomp.exe` with `too
 `tools/fetch_deps.py`, with clang 23.1.4. `tekken5.exe` is reproducible too: the same sources, disc and clang give
 the same file in any folder, so anyone with the disc can rebuild it and compare its SHA-256 with the release's.
 
-IronGS, the renderer, is linked from its pinned 0.2.0 build (Apache-2.0, with its LICENSE and NOTICE).
+IronGS Core 0.1.0, the renderer, is linked from its pinned build (Apache-2.0, with its LICENSE and NOTICE).
 
 ## Licence
 

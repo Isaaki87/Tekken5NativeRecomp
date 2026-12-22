@@ -31,7 +31,7 @@ Options:
   --irongs-src <dir>             the IronGS sources whose LICENSE and NOTICE go in (external/IronGS)
 
 The kit is what the player's PC needs to build tekken5.exe from the player's disc: the project's sources as Git
-has them, the pinned third-party sources, IronGS 0.2.0 already built (its repository is private) and the derived
+has them, the pinned third-party sources, IronGS Core 0.1.0 already built (its repository is private) and the derived
 data (VU1 recipe and hashes of the code eerecomp and vurecomp must produce). Every file is checked against a list of
 what may be distributed, and no file may contain 32 bytes of the extracted game (--against <extracted image dir>)."""
 import argparse
@@ -215,7 +215,7 @@ def main():
                 if rel.startswith(skip):
                     continue
                 add(app + f"kit/external/{dep}/" + rel, (repo / rel).read_bytes())
-        # IronGS 0.2.0, built: public headers, the four libraries, its licence and notice.
+        # IronGS Core 0.1.0, built: public headers, the four libraries, its licence and notice.
         ig = ROOT / "external" / "IronGS"
         for h in sorted((ig / "include" / "coregs").glob("*.h")):
             add(app + "kit/sdk/irongs/include/coregs/" + h.name, h.read_bytes())
@@ -225,7 +225,7 @@ def main():
         for t in ("LICENSE", "NOTICE"):
             add(app + "kit/sdk/irongs/" + t, (ig / t).read_bytes())
         commit = subprocess.run(["git", "-C", str(ig), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-        add(app + "kit/sdk/irongs/VERSION.txt", f"IronGS 0.2.0, commit {commit}, Release, clang {get_clang()}\n".encode())
+        add(app + "kit/sdk/irongs/VERSION.txt", f"IronGS Core 0.1.0, commit {commit}, Release, clang {get_clang()}\n".encode())
         for extra in o.kit_extra:
             rel, src = extra.split("=", 1)
             files.pop(app + "kit/" + rel, None)
