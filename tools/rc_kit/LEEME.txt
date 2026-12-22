@@ -36,7 +36,8 @@ no cambia nada (se puede desactivar con la casilla de actualizaciones automatica
     B. IronPresent en DirectX 11: la pelea con el presentador nuevo (G7, dos veces), el de G6 y sin colchon.
     C. IronCheats: la pelea con trucos encendidos (P1 x2, vida infinita P1, tiempo infinito) en Vulkan.
   Al acabar muestra un resumen (FPS, VBlanks tarde, cortes de audio, imagenes no mostradas y trucos) y lo guarda en
-  resultados-rc-...\resumen.txt. Usa carpetas de usuario propias: tus partidas no se tocan.
+  resultados-rc-...\resumen.txt. Los FPS salen por debajo de 60 (unos 58) porque el juego arranca a 50 Hz y luego pasa a
+  60: lo que cuenta es que "tarde" y "cortes_audio" sean 0 o casi. Usa carpetas de usuario propias: tus partidas no se tocan.
   Devuelve la carpeta PRUEBAS\resultados-rc-... entera (sin imagenes del juego; las carpetas "sombreadores-..." y
   "u.." se pueden borrar antes).
   Solo una parte: PROBAR-RC.cmd "D:\ISO\Tekken 5.iso" -Only B
