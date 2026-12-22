@@ -147,7 +147,8 @@ Every program in a release can be rebuilt from its tag and compared byte for byt
 `tools/build_launcher.py` (Roslyn `csc` from Visual Studio 2022 Build Tools, deterministic, .NET Framework 4.8
 reference assemblies); `t5disc.exe`, `eerecomp.exe` and `vurecomp.exe` with `tools/build_tools.py` after
 `tools/fetch_deps.py`, with clang 23.1.4. `tekken5.exe` is reproducible too: the same sources, disc and clang give
-the same file in any folder, so anyone with the disc can rebuild it and compare its SHA-256 with the release's.
+the same code, byte for byte. Built in another folder, only the build identifier and the names clang makes from the
+folder's path (`?A0x...`, in the type information) differ.
 
 IronGS Core 0.1.0, the renderer, is linked from its pinned build (Apache-2.0, with its LICENSE and NOTICE).
 
