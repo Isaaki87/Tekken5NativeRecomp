@@ -7,6 +7,7 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 ### Renderer: IronGS Core 0.1.0
 - Vulkan, Direct3D 12 and Direct3D 11 (feature level 11_0 is enough), with the same picture on the three. The automatic choice
   prefers them in that order; the F1 menu (Image, Graphics API) asks for one by name, and then it is that one or a clear error.
+- Memory no longer grows for as long as you play: the timers the game frees are freed, and the renderer keeps a bounded list.
 - Internal resolution x1.25, x1.5 and x1.75 besides the whole steps. Less memory than 0.0.2.
 - The package carries the renderer's own Direct3D shaders already compiled for x1 to x2 and x3, so the first fights do not wait for
   the compiler. They hold nothing of the game; a file that does not match or is damaged is compiled again. Vulkan compiles its own

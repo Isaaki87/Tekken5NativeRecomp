@@ -202,6 +202,11 @@
           "file": "patches/ps2-web-recomp/0042-video-decoder-with-less-work.patch",
           "sha256": "cc211cd48f651730767da99da2ded5a5e4d61371f9bcefd30295e27190bf88b2",
           "why": "IPU: bit reads, inverse transform and colour conversion give the same bits with less work; plain reference kept for the test"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0043-freed-hard-timers-are-freed.patch",
+          "sha256": "e6d402329c4dd0b56d4097c9f7444c9bf62d47dba646509f5c7ea48b5d5c8737",
+          "why": "IOP: FreeHardTimer frees the timer; the game allocates one for every short wait and they piled up for the whole session"
         }
       ]
     },

@@ -1,0 +1,22 @@
+diff --git a/runtime/src/iop/libs.cpp b/runtime/src/iop/libs.cpp
+index 72b9b24..14cafd2 100644
+--- a/runtime/src/iop/libs.cpp
++++ b/runtime/src/iop/libs.cpp
+@@ -1143,7 +1143,16 @@ void install_timrman() {
+         c.r[2] = id;
+     });
+     def("timrman", 5, "ReferHardTimer", [](Cpu &c) { c.r[2] = 1; });
+-    def("timrman", 6, "FreeHardTimer", [](Cpu &c) { c.r[2] = 0; });
++    // A game that allocates and frees one for every short wait (Tekken 5, dozens a second) must not keep them all. One that
++    // was left running goes on as before; its number is not given again.
++    def("timrman", 6, "FreeHardTimer", [](Cpu &c) {
++        const auto it = g_hard_timers.find(arg(c, 0));
++        if (it != g_hard_timers.end() && !it->second.running) {
++            g_hard_timers.erase(it);
++            g_hard_timer_start.erase(arg(c, 0));
++        }
++        c.r[2] = 0;
++    });
+     def("timrman", 7, "SetTimerMode", [](Cpu &c) {
+         HardTimer &t = g_hard_timers[arg(c, 0)];
+         t.mode = arg(c, 1);
