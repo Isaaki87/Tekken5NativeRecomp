@@ -27,6 +27,9 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
   as a voice is started, as on the console: the game took new sounds for finished, never freed their channels and ran out of them.
   Versions 0.0.1 and 0.0.2 have the fault too.
 
+### Launcher
+- An icon of its own.
+
 ### Updating from 0.0.2
 - Saves, settings, language and disc path are kept, and 0.0.2 stays as the version to restore. 0.0.2 ignores the new settings.
 - 0.0.1's updater does not offer this version (`min_upgrade_from`): extract the package over the 0.0.1 folder.
