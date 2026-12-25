@@ -474,9 +474,10 @@ void Game::screenshot(coregs::Renderer &r, std::uint64_t frame, coregs::PresentP
 
 void Game::give_input() {
     for (int p = 0; p < 2; ++p) {
-        const PadState s = input_.take(p);
+        PadState s = input_.take(p);
         input_.set_rumble(p, ps2::pad_rumble(p));
         if (p == 0 && !ps2::g_options.presses.empty()) continue;  // a test's own button presses
+        if (std::strcmp(mode_running(), "DW.BIN") == 0) s.keys_on_stick();
         ps2::set_pad_connected(p, s.connected);
         ps2::set_pad_buttons(s.buttons, p);
         for (int i = 0; i < 4; ++i) ps2::set_pad_axis(i, s.axes[static_cast<std::size_t>(i)], p);

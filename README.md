@@ -127,6 +127,7 @@ version to restore, and the build tools 0.0.1 needed are no longer used (you can
 | F12 | Screenshot to `user/capturas` |
 
 Default keyboard: W A S D directions, U I O / J K L for the PS2 buttons, Enter for START. Everything can be remapped.
+Devil Within walks with the left stick, as on the console; with the keyboard, the directions do it.
 
 ## Known limitations
 

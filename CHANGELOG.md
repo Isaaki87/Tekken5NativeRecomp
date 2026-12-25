@@ -8,6 +8,7 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - **Arcade History**: the arcade versions of Tekken 1, Tekken 2 and Tekken 3, and **Devil Within**, with their own programs translated to native
   code like Tekken 5's. They are entered from Tekken 5's menu and come back to it as on the console: START and SELECT in the arcade games, "Return to
   mode select" in Devil Within. They use the same memory card.
+- Devil Within walks with the controller's left stick, as on the console. Without a controller, the keyboard's directions do it.
 - Tekken 3's pictures no longer wait for the graphics card hundreds of times a frame.
 - StarBlade is not in this version: choosing it says so and Tekken 5 starts again.
 

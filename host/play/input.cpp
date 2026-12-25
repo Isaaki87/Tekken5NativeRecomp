@@ -119,6 +119,7 @@ void Input::refresh(int player) {
     PadState s;
     for (std::size_t i = 0; i < kButtons; ++i) {
         std::uint8_t force = map_[p].key[i] != SDL_SCANCODE_UNKNOWN && keys_[map_[p].key[i]] ? 255 : 0;
+        if (force && (i == kUp || i == kDown || i == kLeft || i == kRight)) s.keys |= static_cast<std::uint16_t>(1u << i);
         if (d.pad && map_[p].pad[i] >= kTriggerBase) {
             const Sint16 v = SDL_GetGamepadAxis(d.pad, static_cast<SDL_GamepadAxis>(map_[p].pad[i] - kTriggerBase));
             if (v >= kTriggerDown) force = std::max<std::uint8_t>(force, static_cast<std::uint8_t>(v >> 7));
@@ -133,6 +134,7 @@ void Input::refresh(int player) {
     };
     opposite(kUp, kDown);
     opposite(kLeft, kRight);
+    s.keys &= s.buttons;
     if (d.pad) {
         stick(d.pad, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, deadzone_, s.axes[0], s.axes[1]);
         stick(d.pad, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, deadzone_, s.axes[2], s.axes[3]);

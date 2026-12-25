@@ -21,6 +21,15 @@ struct PadState {
     std::array<std::uint8_t, 4> axes{128, 128, 128, 128};  // right x, right y, left x, left y, as the PS2 sends them
     std::array<std::uint8_t, kButtons> pressure{};      // 0..255 for each pressed button
     bool connected = false;
+    std::uint16_t keys = 0;                             // the directions among `buttons` that a key holds
+
+    // Devil Within walks with the left stick alone, which a keyboard does not have: its directions move it there too.
+    void keys_on_stick() {
+        const auto held = [this](Button b) { return (keys >> b & 1u) != 0; };
+        if (axes[2] != 128 || axes[3] != 128) return;  // a controller's own stick
+        if (held(kLeft) || held(kRight)) axes[2] = held(kLeft) ? 0 : 255;
+        if (held(kUp) || held(kDown)) axes[3] = held(kUp) ? 0 : 255;
+    }
 };
 
 class Input {
