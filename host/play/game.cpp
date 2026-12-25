@@ -8,6 +8,7 @@
 
 #include "../audit.hpp"
 #include "../irongs_observer.hpp"
+#include "../modes.hpp"
 
 #if T5_IRONCHEATS
 #include "ironcheats/t5/t5_cheats.hpp"
@@ -59,6 +60,19 @@ void schedule_game_thread(int thread) {
 #else
     (void)thread;
 #endif
+}
+
+// This program's file, UTF-8; "" when unknown.
+std::string own_path() {
+#ifdef _WIN32
+    std::wstring name(32768, L'\0');
+    name.resize(GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size())));
+    const auto text = std::filesystem::path(name).u8string();
+#else
+    std::error_code ec;
+    const auto text = std::filesystem::read_symlink("/proc/self/exe", ec).u8string();
+#endif
+    return std::string(text.begin(), text.end());
 }
 
 std::uint16_t guest_u16(std::uint32_t address) {
@@ -152,6 +166,7 @@ bool Game::prepare(std::string &error) {
     }
     std::vector<std::string> arguments = video_.arguments();
     arguments.insert(arguments.begin(), boot_.string());
+    install_modes();
     ps2::boot(entry, arguments);
 
     // IronGS takes its options from the environment; what is already there wins, for diagnosis. Its documented
@@ -178,6 +193,7 @@ bool Game::prepare(std::string &error) {
         }
     }
     option("COREGS_HW_SHADER_CACHE", shaders.c_str());
+    if (const std::string self = own_path(); !self.empty()) option("COREGS_HW_SHADER_HELPER", self.c_str());
     if (s_.profile) {
         std::error_code ec;
         std::filesystem::create_directories(user_ / "logs", ec);

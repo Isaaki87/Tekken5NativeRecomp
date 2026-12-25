@@ -10,6 +10,12 @@
 #include <cstdlib>
 #include <vector>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace t5 {
 
 void set_renderer_switches() {
@@ -21,6 +27,13 @@ void set_renderer_switches() {
         // A fill of a whole target turned into a clear of its image leaves every texture black from then on, once the
         // sun of the city stage has drawn its 128x128 target over the texture memory. The fill as a draw is right.
         {"COREGS_CORE2_CLEAR_WHOLE", "0"},
+        // v0.2.0, from Tekken 4's certified set. The shadow map (block 14496) and the 256x256 target (13472) are kept for the
+        // game in memory without waiting for the GPU: their pixels are taken only if something reads them.
+        {"COREGS_CORE2_STORE_LAZY", "1"},
+        {"COREGS_CORE2_TEXTURE_TRIM", "1"},
+        {"COREGS_CORE2_UPLOAD_MEMO_EDGES", "1"},
+        {"COREGS_CLUT_DECODE_MEMO", "direct"},
+        {"COREGS_CORE2_PALETTE_KEY_MEMO", "fast"},
     };
     for (const auto &[name, value] : kSwitches) {
         if (std::getenv(name)) continue;
@@ -30,6 +43,25 @@ void set_renderer_switches() {
         setenv(name, value, 1);
 #endif
     }
+}
+
+int compile_shaders() {
+#ifdef _WIN32
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);  // a crash here is an answer, not a dialog
+#endif
+    coregs::Options options;
+    std::string error;
+    try {
+        options = coregs::parse_options([](const char *name) { return std::getenv(name); });
+    } catch (const coregs::OptionError &) {
+        return 1;
+    }
+    coregs::Renderer renderer;
+    if (!renderer.init(options, error) || !renderer.prepare_shaders([](std::size_t, std::size_t) {}, error)) {
+        std::fprintf(stderr, "[shaders] %s\n", error.c_str());
+        return 1;
+    }
+    return 0;
 }
 
 namespace {
@@ -113,6 +145,14 @@ void IronGsObserver::dump(std::uint64_t frame, coregs::PresentPhase phase) {
     std::fwrite(rgb.data(), 1, rgb.size(), f);
     std::fclose(f);
     ++t_.dumps;
+}
+
+void IronGsObserver::save(std::vector<std::uint8_t> &out) { out = r_.save_state(); }
+
+void IronGsObserver::load(const std::vector<std::uint8_t> &data) {
+    std::uint64_t smode2;
+    if (data.size() > 0x100) std::memcpy(&smode2, data.data() + data.size() - 0x100 + 0x20, sizeof smode2), smode2_ = smode2;
+    if (!r_.load_state(data.data(), data.size())) std::fprintf(stderr, "[t5] the state's video memory belongs to another build\n");
 }
 
 bool IronGsObserver::read_image(std::uint8_t *data, std::uint32_t qwords) {

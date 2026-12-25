@@ -10,6 +10,8 @@
 #include "profile_win.hpp"
 #endif
 #include "isa.hpp"
+#include "modes.hpp"
+#include "ps2/memory.hpp"
 #include "threads.hpp"
 #include "video_mode.hpp"
 #include "cheats_cli.hpp"
@@ -38,6 +40,9 @@ int usage() {
 }
 
 int main(int argc, char **argv) {
+#ifdef T5_IRONGS
+    if (argc == 2 && std::string(argv[1]) == "--compile-shaders") return t5::compile_shaders();
+#endif
     if (argc < 2) return usage();
     auto &o = ps2::g_options;
     o.rtc = 1104537600;  // 2005-01-01 00:00 UTC: a run never depends on the day it is made
@@ -158,6 +163,7 @@ int main(int argc, char **argv) {
     std::vector<std::string> guest_args = video.arguments();
     guest_args.insert(guest_args.begin(), argv[1]);
     t5::cheats_cli::install_from_env();  // before the boot: the card is read then
+    t5::install_modes();
     ps2::boot(entry, guest_args);
     if (!load.empty() && !ps2::load_state(load)) return 1;
     t5::Audit audit;
@@ -187,6 +193,9 @@ int main(int argc, char **argv) {
     if (!profile.empty()) t5::profile::write(profile);
 #endif
     if (final_state) std::fprintf(stderr, "[t5] final state %s\n", t5::state_line().c_str());
+    if (const char *dump = std::getenv("T5_DUMP_RAM")) {  // the main memory where the run ended
+        std::ofstream(dump, std::ios::binary).write(reinterpret_cast<const char *>(ps2::g_ram), 0x02000000);
+    }
     if (auditing) audit.report();
     t5::cheats_cli::report();
     runner.report();

@@ -7,6 +7,7 @@
 #include "menu_text.hpp"
 #include "monitor.hpp"
 
+#include "../irongs_observer.hpp"
 #include "ps2/system.hpp"
 
 #if T5_IRONCHEATS
@@ -581,6 +582,14 @@ LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
     const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)), at = reinterpret_cast<std::uintptr_t>(e->ExceptionRecord->ExceptionAddress);
     std::fprintf(stderr, "[play] crash 0x%08lX at 0x%llX (program + 0x%llX), frame %llu\n", e->ExceptionRecord->ExceptionCode, static_cast<unsigned long long>(at), static_cast<unsigned long long>(at - base),
                  static_cast<unsigned long long>(ps2::frame_count()));
+    // Whose code it was: a graphics driver's file name says at once what an address outside the program does not.
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH] = L"";
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(e->ExceptionRecord->ExceptionAddress), &module) &&
+        GetModuleFileNameW(module, path, MAX_PATH)) {
+        const wchar_t *name = wcsrchr(path, L'\\');
+        std::fprintf(stderr, "[play] in %ls + 0x%llX, thread %lu\n", name ? name + 1 : path, static_cast<unsigned long long>(at - reinterpret_cast<std::uintptr_t>(module)), GetCurrentThreadId());
+    }
     return EXCEPTION_CONTINUE_SEARCH;
 }
 #endif
@@ -643,6 +652,7 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1]) == "--compile-shaders") return t5::compile_shaders();
     ps2::g_options.rtc = -1;  // the console's clock is the computer's
     Arguments a;
     if (!parse(argc, argv, a)) return usage();
