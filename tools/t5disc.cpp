@@ -38,6 +38,30 @@ std::map<std::string, Bytes> sources(Iso &iso) {
     return out;
 }
 
+// The loader deciphers its unpacker (46 words) to another address, runs it once and wipes it. For eerecomp it goes as
+// one more segment of the ELF, in the second program header, which the file leaves unused.
+Bytes loader_with_unpacker(Bytes elf) {
+    constexpr std::uint32_t kFrom = 0x01E1D2C0u, kTo = 0x01E93480u, kSize = 46 * 4, kKey = 0xFF0FFF0Fu;
+    const auto get = [&](std::size_t at) {
+        if (at + 4 > elf.size()) throw std::runtime_error("TK5DATA4.BIN: too short");
+        std::uint32_t v;
+        std::memcpy(&v, elf.data() + at, 4);
+        return v;
+    };
+    const std::uint32_t headers = get(28), offset = get(headers + 4), address = get(headers + 8), size = get(headers + 16);
+    if (kFrom < address || kFrom + kSize > address + size) throw std::runtime_error("TK5DATA4.BIN: not the expected loader");
+    Bytes routine(kSize);
+    for (std::uint32_t i = 0; i < kSize; i += 4) {
+        const std::uint32_t word = get(offset + kFrom - address + i) ^ kKey;
+        std::memcpy(routine.data() + i, &word, 4);
+    }
+    while (elf.size() % 0x1000 != kTo % 0x1000) elf.push_back(0);
+    const std::uint32_t segment[8] = {1, static_cast<std::uint32_t>(elf.size()), kTo, kTo, kSize, kSize, 7, 0x1000};
+    std::memcpy(elf.data() + headers + 32, segment, sizeof segment);
+    elf.insert(elf.end(), routine.begin(), routine.end());
+    return elf;
+}
+
 int vu(Iso &iso, const std::filesystem::path &recipe, const std::filesystem::path &dir) {
     const auto src = sources(iso);
     std::ifstream in(recipe);
@@ -115,6 +139,12 @@ int run(int argc, char **argv) {
         if (used != packed.size()) throw std::runtime_error("module " + std::to_string(i) + ": trailing compressed bytes");
         save(dir / ("module" + std::to_string(i) + ".bin"), out);
     }
+    // The programs Tekken 5 changes itself for, with the names host/modes.cpp knows them by.
+    const std::filesystem::path programs = dir / "programs";
+    std::filesystem::create_directories(programs);
+    constexpr std::pair<int, const char *> kModes[] = {{0, "T1.BIN"}, {1, "T2.BIN"}, {2, "T3.BIN"}, {4, "DW.BIN"}};
+    for (const auto &[i, name] : kModes) std::filesystem::copy_file(dir / ("module" + std::to_string(i) + ".bin"), programs / name, std::filesystem::copy_options::overwrite_existing);
+    save(programs / "TK5DATA4.BIN", loader_with_unpacker(iso.read(iso.file("TK5DATA4.BIN"))));
     save(dir / "SCES_532.02.elf", iso.read(iso.file("SCES_532.02")));
     save(dir / "main_image.elf", to_elf(image));
     return 0;

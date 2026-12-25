@@ -158,6 +158,7 @@ inline const std::unordered_map<std::string, std::array<const char *, 4>> &menu_
         {"Tekken 5 PAL (SCES-53202): compatible.", {"Tekken 5 PAL (SCES-53202): supported.", "Tekken 5 PAL (SCES-53202) : compatible.", "Tekken 5 PAL (SCES-53202): unterstützt.", "Tekken 5 PAL (SCES-53202): compatibile."}},
         {"Imagen completa verificada: idéntica al volcado de referencia.", {"Whole image verified: identical to the reference dump.", "Image complète vérifiée : identique au dump de référence.", "Ganzes Image geprüft: identisch mit dem Referenz-Dump.", "Immagine completa verificata: identica al dump di riferimento."}},
         {"La imagen completa no coincide con el volcado de referencia.", {"The whole image does not match the reference dump.", "L'image complète ne correspond pas au dump de référence.", "Das ganze Image entspricht nicht dem Referenz-Dump.", "L'immagine completa non corrisponde al dump di riferimento."}},
+        {"StarBlade no está en esta versión. Tekken 5 vuelve a empezar; lo guardado en la tarjeta de memoria se conserva.", {"StarBlade is not in this version. Tekken 5 starts again; what is saved on the memory card is kept.", "StarBlade n'est pas dans cette version. Tekken 5 redémarre ; la carte mémoire est conservée.", "StarBlade ist in dieser Version nicht enthalten. Tekken 5 startet neu; die Memory Card bleibt erhalten.", "StarBlade non è in questa versione. Tekken 5 ricomincia; la memory card resta com'è."}},
     };
     return table;
 }

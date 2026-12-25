@@ -8,6 +8,7 @@
 #include "monitor.hpp"
 
 #include "../irongs_observer.hpp"
+#include "../modes.hpp"
 #include "coregs/caps.h"
 #include "ps2/system.hpp"
 
@@ -558,7 +559,10 @@ int Session::run(bool &restart) {
     journal_.close();
     const int code = game_.join();
     if (game_.failed()) complain("No se pudo iniciar el vídeo: " + game_.error());
-    else if (code) complain("El juego se ha detenido: " + ps2::halt_reason());
+    else if (t5::starblade_chosen()) {
+        complain("StarBlade no está en esta versión. Tekken 5 vuelve a empezar; lo guardado en la tarjeta de memoria se conserva.");
+        restart_ = !std::getenv("T5_NO_DIALOGS");
+    } else if (code) complain("El juego se ha detenido: " + ps2::halt_reason());
     restart = restart_;
     return code;
 }

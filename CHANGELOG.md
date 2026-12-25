@@ -2,6 +2,35 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — Technical Preview — unreleased
+
+### Four more games of the disc
+- **Arcade History**: the arcade versions of Tekken 1, Tekken 2 and Tekken 3, and **Devil Within**, with their own programs translated to native
+  code like Tekken 5's. They are entered from Tekken 5's menu and come back to it as on the console: START and SELECT in the arcade games, "Return to
+  mode select" in Devil Within. They use the same memory card.
+- Tekken 3's pictures no longer wait for the graphics card hundreds of times a frame.
+- StarBlade is not in this version: choosing it says so and Tekken 5 starts again.
+
+### Renderer
+- Fewer waits between the processor and the graphics card, and less work on the card, with the same picture. Of note on cards without ordered pixel
+  access (AMD's before RDNA, among others).
+- Shaders made for one kind of drawing are compiled apart, in another process, on AMD's Windows driver. If the driver fails with one, the game goes on
+  with the general shader, which draws the same, and does not try that one again. This is aimed at the crash some players had in the first fights with
+  Vulkan on Radeon cards; it has been tested in the laboratory with provoked failures, not yet on those cards.
+- **Bilinear** is the scaling of new installations. FSR 1 and Lanczos stay in the settings, and an installation that already had FSR 1 keeps it.
+
+### Launcher
+- New window: everything can be set without starting the game, with the mouse, the keyboard or a controller. It finds the disc image by itself.
+- **IronAdvisor**: plays the same seconds of a fight with Vulkan, DirectX 12 and DirectX 11, each in its own process, measures them and recommends API,
+  resolution and scaling for this PC. It takes 30 to 90 seconds, changes nothing without your yes, and can be skipped or repeated.
+- Copies of the memory card can be made and restored.
+
+### IronCheats
+- They act in Tekken 5 only: in the other four games the cheats have no effect.
+
+### Updating from 0.1.0
+- Saves, settings, language and disc path are kept, and 0.1.0 stays as the version to restore.
+
 ## [0.1.0] — Technical Preview — 2026-12-23
 
 ### Renderer: IronGS Core 0.1.0

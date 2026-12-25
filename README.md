@@ -2,7 +2,7 @@
 
 **Tekken 5 (PlayStation 2, PAL) statically recompiled to native x86-64 code for Windows.**
 
-![Version](https://img.shields.io/badge/version-0.1.0-blue)
+![Version](https://img.shields.io/badge/version-0.2.0-blue)
 ![Status](https://img.shields.io/badge/status-Technical%20Preview-yellow)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
 ![Renderer](https://img.shields.io/badge/renderer-IronGS%20Core%200.1.0-red)
@@ -26,6 +26,7 @@ is derived automatically from the original executable and has no free licence; s
 
 ## Features
 
+- **Tekken 5, Devil Within and the arcade versions of Tekken 1, 2 and 3** (Arcade History), all from the same disc and all native.
 - The game's own five PAL languages — English, Spanish, French, German, Italian — chosen in the launcher.
 - Launcher in the same five languages; the language of Windows is used on first start.
 - Built-in updater for GitHub Releases: signed, verified, installed side by side, with the previous version kept.
@@ -72,8 +73,12 @@ Your settings, memory card, captures and logs are in the `user` folder next to t
   settings, as on a PS2; the launcher sets them. Tekken 5 PAL does not store the language on the memory card, so
   the launcher's choice always applies and your progress is never changed by it.
 - **Disc image.** Chosen once; kept in `user/tekken5.ini`. The image is only read, never modified.
-- **Game settings.** Opens the game's own settings menu (also F1 in game): video mode, aspect ratio, resolution,
-  scaling, controls and more.
+- **Settings.** Picture, sound, controls, system, memory card and IronCheats have their own pages; the same settings are in
+  the game's menu (F1). Everything works with the mouse, the keyboard or a controller.
+- **IronAdvisor.** Plays the same seconds of a fight with each graphics API and measures them, then recommends API, internal
+  resolution and scaling for your PC. It asks before changing anything. It is offered once, before the first game, and
+  can be repeated from its page. Close other programs first: it tells you when they were taking the processor.
+- **Memory card.** Copies of the card, made and restored from the launcher.
 - **Updates.** At start-up the launcher asks GitHub for a newer release of the selected channel (Stable or
   Preview). A newer version is downloaded, verified and installed without asking; your disc is not checked again
   unless you choose another image. Turn the check off with the check box; **Check now** still works. You can always
@@ -128,8 +133,8 @@ Default keyboard: W A S D directions, U I O / J K L for the PS2 buttons, Enter f
 - **Technical Preview.** Tested on one Windows 11 desktop PC (NVIDIA) and on one ROG Ally X. Not tested on other
   handhelds, on other AMD or on Intel GPUs, or on Windows 10.
 - Not yet certified on a clean Windows (a PC that never had Visual Studio or its runtime).
-- **Devil Within** and **Arcade History** are separate programs on the disc and are not available yet: choosing them
-  closes the game (the memory card is kept). They are planned for a later update.
+- **StarBlade** is not available: choosing it in Arcade History says so and Tekken 5 starts again (the memory card is kept).
+- IronCheats act in Tekken 5, not in Devil Within or the arcade games.
 - The fast start presses START for you on the StarBlade loading screen; it can be turned off in the settings.
 - Changing the aspect ratio needs a restart of the game to change the 3D projection.
 - The in-game settings menu uses a small 8 × 8 font: some capital letters with accents look rough.

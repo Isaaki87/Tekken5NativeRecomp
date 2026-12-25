@@ -27,6 +27,8 @@ constexpr Mode kModes[] = {
     {0x0016F61Cu, 0x20971CE4AE068BD2ull, "T3.BIN"},
     {0x00100904u, 0xA2392B3D256C650Aull, "DW.BIN"},
 };
+constexpr Mode kStarBlade = {0x0010001Cu, 0xFB8C0DAC0E0B28D9ull, "StarBlade"};  // on the disc, not in this build
+bool g_starblade = false;
 constexpr std::uint32_t kWords = 4096;
 
 std::uint64_t code_at(std::uint32_t entry) {
@@ -49,10 +51,17 @@ void install_modes() {
         const std::uint64_t code = code_at(entry);
         for (const Mode &m : kModes)
             if (m.entry == entry && m.code == code) return m.name;
+        if (kStarBlade.entry == entry && kStarBlade.code == code) {
+            g_starblade = true;
+            std::fprintf(stderr, "[modes] StarBlade was chosen: it is not in this version\n");
+            return "";
+        }
         std::fprintf(stderr, "[modes] unknown program in memory: entry 0x%08X, code %016llX\n", entry, static_cast<unsigned long long>(code));
         return "";
     };
 }
+
+bool starblade_chosen() { return g_starblade; }
 
 const char *mode_running() { return ps2::active_program().c_str(); }
 

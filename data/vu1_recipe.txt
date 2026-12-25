@@ -1,5 +1,28 @@
 # Tekken 5 Native Recomp VU1 recipe 1: program <key>_<entry> <sha256 of the 16384 bytes put back>,
 # then run <offset in VU1 code memory> <file written by t5disc extract> <offset> <length>. No game data.
+program 016C4ADDADDC8AEA_1800 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
+program 035F1CD944708D7C_2800 a313533442b3e68a267d4543b944ab8d1b5254862dcd240b9e2f2955de599c99
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 module4.bin 1745536 784
+run 11024 main_image.elf 2060553 40
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
+program 05553BCB8DC4A20A_2800 10e21be112bdcda2d9d6e91c1aa946c0b54928058b33b93b83b057b8691f9e79
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2127241 1936
 program 08E21A3B55CD8FF2_18F0 2c5e8fad69f132ad7056c7c0452cc449ca59f2eae246db3188874a18729bcf5c
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -39,6 +62,12 @@ run 10240 main_image.elf 2113657 824
 run 11064 main_image.elf 2061841 936
 run 12000 main_image.elf 2064569 136
 run 12136 main_image.elf 1997473 296
+program 1BEC6A00D5F5B5E8_2800 ac21e23785d0b6c4330b458044aa19b2b66266a07012f411fb620f1391bdeb0f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2131049 1968
 program 1E49B2AB07D793E8_0128 d9158d6c72edb57ec5c0805f122f0826e833c7a3a7b1db93f01c26395a337820
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -72,6 +101,16 @@ run 11064 main_image.elf 2172145 56
 run 11120 main_image.elf 2061897 880
 run 12000 main_image.elf 2064569 136
 run 12136 main_image.elf 1997473 296
+program 3167E231588BCBCE_12B0 2e24294d49bb285b3723bfc4303bd77327bc2f6f0a270380982f13cb3f8a149f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 module4.bin 1747184 528
+run 10768 main_image.elf 2171057 256
+run 11024 main_image.elf 2060553 40
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program 3273DE740239FE9C_1090 52b00512d0c4c1e9aa7b6f2d45e6dc9315faf68111c3c745229611aa4f0574f4
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -140,6 +179,32 @@ run 8064 main_image.elf 2183865 496
 run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 1984713 1792
 run 12032 main_image.elf 2003001 416
+program 482640467D44AD0A_19A0 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
+program 4C27778438D1FC22_2978 4b8a8cd39e66ac812d83407425a1f1f96365260fe16a1f320b6faa1695f1dcd0
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2166937 480
+run 10720 main_image.elf 2171009 304
+run 11024 main_image.elf 2060553 40
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
+program 4E9B81F073C647D2_17A8 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program 4FE94F3D41077A5D_2800 69ec1a43de4c44b2afc66b59c0e8baf8671d45e50e1293e66a5f7c64081b8b66
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -150,6 +215,14 @@ run 11064 main_image.elf 2172145 56
 run 11120 main_image.elf 2061897 880
 run 12000 main_image.elf 2064569 136
 run 12136 main_image.elf 1997473 296
+program 4FF5CD4F20AE6FB5_2800 6e9439d4bcd7141446897cfcce262e47120f8e584b467422e0516b6eb5f51ff3
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2093945 1848
+run 12088 main_image.elf 2064657 48
+run 12136 main_image.elf 2129105 72
 program 5136E0262D0E82A2_18A0 2c5e8fad69f132ad7056c7c0452cc449ca59f2eae246db3188874a18729bcf5c
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -184,6 +257,16 @@ run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
 run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 2175625 2576
+program 601E1673DC1FA800_2800 2e24294d49bb285b3723bfc4303bd77327bc2f6f0a270380982f13cb3f8a149f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 module4.bin 1747184 528
+run 10768 main_image.elf 2171057 256
+run 11024 main_image.elf 2060553 40
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program 6080F3BA3A988CE9_0E60 12e931a1a1d67423eb1695337fdf9647f456e8fa047e3c73cf37a525c80ea46b
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -210,6 +293,22 @@ run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
 run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 2171321 880
+program 7A731AB2B9E125CA_17E0 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
+program 7D2569656B789DD8_0080 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program 7F5952D322C9001C_2800 19e202249347d71b111f2ba1609daf21320eb23804bf565a4bc5f82168e497c4
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -224,6 +323,14 @@ run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 2104569 1848
 run 12088 main_image.elf 2064657 48
 run 12136 main_image.elf 1995345 232
+program 880186487462F65A_1930 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program 8E34593D9189862F_2800 83fb678a2d8dba368573a367e96fba3d0bfbfb5f97f813c24348c8d9b64d0b42
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -235,6 +342,14 @@ run 8064 main_image.elf 2183865 496
 run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 2172201 768
 run 11008 main_image.elf 2172089 112
+program 90B42E2685417872_17C8 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program 90FEAC8AD7D4A5EE_2800 985cd05583f46abcc7266d915cfc2a3c288c2c9bad4c9e97ec3145028b78c69b
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -286,6 +401,13 @@ run 11064 main_image.elf 2172145 56
 run 11120 main_image.elf 2061897 880
 run 12000 main_image.elf 1995209 368
 run 12368 main_image.elf 2003337 80
+program 9FACA78A502C3415_0030 5277e87abef7f7860cb07beb4f6462ce528ac1ffa19823cc3a197c845662b199
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2107241 1896
+run 12136 main_image.elf 2129105 72
 program A1B92B7021C67538_2810 230a176dced96499b51ba70b80dc0b7b0d4eeb39e7e7596bedb0d4667ce988a3
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -299,6 +421,24 @@ run 10240 main_image.elf 2139753 760
 run 11000 main_image.elf 2061777 1000
 run 12000 main_image.elf 1995209 368
 run 12368 main_image.elf 2003337 80
+program A5B6AF96BE20082B_2810 4b8a8cd39e66ac812d83407425a1f1f96365260fe16a1f320b6faa1695f1dcd0
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2166937 480
+run 10720 main_image.elf 2171009 304
+run 11024 main_image.elf 2060553 40
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
+program A68BFE3C8270BDBA_1790 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program A6D41E2C5599B80E_1F80 12e931a1a1d67423eb1695337fdf9647f456e8fa047e3c73cf37a525c80ea46b
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -309,12 +449,30 @@ run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
 run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 2083273 1760
+program B01AC29A37E2A6EE_2800 15e91eacb9b75590e7f3faf333c94bea048e15a04a6677ad195cd5c33e0c2216
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 module4.bin 1746320 864
+run 11104 main_image.elf 2061881 896
+run 12000 main_image.elf 2095705 88
+run 12088 main_image.elf 2064657 48
+run 12136 main_image.elf 2129105 72
 program B2CAAD7B11A774C1_13C0 2c5e8fad69f132ad7056c7c0452cc449ca59f2eae246db3188874a18729bcf5c
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
 run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 2172201 768
 run 11008 main_image.elf 2172089 112
+program B8E2B72D17B2B354_0000 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program BB482D4D0DD5A9EC_2800 2c5e8fad69f132ad7056c7c0452cc449ca59f2eae246db3188874a18729bcf5c
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -364,6 +522,13 @@ run 11064 main_image.elf 2172145 56
 run 11120 main_image.elf 2061897 880
 run 12000 main_image.elf 2064569 136
 run 12136 main_image.elf 1997473 296
+program CC3A739D4A6D7956_1F80 5277e87abef7f7860cb07beb4f6462ce528ac1ffa19823cc3a197c845662b199
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2107241 1896
+run 12136 main_image.elf 2129105 72
 program CE1E406465736D11_2800 aa9908950d51f743a4ee319e928287bfb44590cf4e595afc02384ff5d91551b1
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -380,6 +545,17 @@ run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
 run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 2083273 1760
+program DAA12E224740624A_0060 8380c2ddcdb97a438129d3ef523aa9800934eebef5a18f33f84239e3a44b1ce5
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2172161 40
+run 11104 main_image.elf 2061881 896
+run 12000 main_image.elf 2095705 88
+run 12088 main_image.elf 2064657 48
+run 12136 main_image.elf 2129105 72
 program DCC893D546BEA7B8_0240 4b5d8689d78fde2c3d91005f0a09c380f3f2e8dcbe2e52159d26a305d9681c4f
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -414,6 +590,14 @@ run 10240 main_image.elf 2133017 728
 run 10968 main_image.elf 1983681 1032
 run 12000 main_image.elf 1995209 368
 run 12368 main_image.elf 2003337 80
+program EBE926A977A9B012_1768 f77989a019d39801e127b438c4f5324d523465ef35828a447d9e3b5096911c7f
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2113657 824
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program ED4F33CA1F6698C8_2800 12e931a1a1d67423eb1695337fdf9647f456e8fa047e3c73cf37a525c80ea46b
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496
@@ -425,6 +609,16 @@ run 8064 main_image.elf 2183865 496
 run 9472 main_image.elf 2184361 432
 run 10240 main_image.elf 2172201 768
 run 11008 main_image.elf 2172089 112
+program F727D5AE0CE7370F_2800 4b8a8cd39e66ac812d83407425a1f1f96365260fe16a1f320b6faa1695f1dcd0
+run 0 module4.bin 1649152 7920
+run 7920 main_image.elf 2081257 144
+run 8064 main_image.elf 2181113 768
+run 9472 main_image.elf 2181881 656
+run 10240 main_image.elf 2166937 480
+run 10720 main_image.elf 2171009 304
+run 11024 main_image.elf 2060553 40
+run 11064 main_image.elf 2063633 1072
+run 12136 main_image.elf 2129105 72
 program FC97B5F4A8062A35_2800 da7b17998e4327617387848007d389f2f0b5e92bdf253b75ca66dcb413f485ed
 run 0 main_image.elf 2073337 8064
 run 8064 main_image.elf 2183865 496

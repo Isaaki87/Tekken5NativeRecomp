@@ -1,0 +1,2 @@
+# Code that eerecomp cannot find by itself: <program>:<address>. The loader's unpacker, called only through a register.
+TK5DATA4.BIN:1E93480

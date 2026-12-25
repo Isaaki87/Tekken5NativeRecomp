@@ -201,7 +201,7 @@ def main():
     ig = pathlib.Path(o.irongs_src) if o.irongs_src else ROOT / "external" / "IronGS"
     if not prebuilt:
         # Project sources as Git has them (committed), only what the build of tekken5 needs.
-        for rel in git_files(ROOT, "host", "src", "data/vu1_recipe.txt", "data/toolchain.json", "LICENSE", "NOTICE"):
+        for rel in git_files(ROOT, "host", "src", "data/vu1_recipe.txt", "data/mode_entries.txt", "data/toolchain.json", "LICENSE", "NOTICE"):
             add(app + "kit/" + rel, (ROOT / rel).read_bytes())
         gen = pathlib.Path(o.generated)
         add(app + "kit/data/generated.sha256", tree_list(gen).encode())

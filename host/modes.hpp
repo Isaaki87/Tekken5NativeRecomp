@@ -11,4 +11,7 @@ void install_modes();
 // The program running now: "" for Tekken 5, else "TK5DATA4.BIN" (the loader), "T1.BIN", "T2.BIN", "T3.BIN" or "DW.BIN".
 const char *mode_running();
 
+// The game stopped because the player chose StarBlade, which this version does not have.
+bool starblade_chosen();
+
 }

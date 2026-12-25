@@ -50,7 +50,7 @@ foreach(name IN ITEMS unit_test kernel_test bench)
     target_link_libraries(${name} PRIVATE t5core)
 endforeach()
 # The independent implementation of the same arithmetic in the pinned MIT base, when it has been fetched.
-set(PS2WR ${CMAKE_SOURCE_DIR}/external/ps2-web-recomp)
+set(PS2WR "${CMAKE_SOURCE_DIR}/external/ps2-web-recomp" CACHE PATH "ps2-web-recomp, as tools/fetch_deps.py leaves it")
 if(EXISTS ${PS2WR}/runtime/include/ps2/fpu.hpp)
     target_include_directories(kernel_test SYSTEM PRIVATE ${PS2WR}/runtime/include)
     target_compile_definitions(kernel_test PRIVATE T5_HAVE_PS2WR=1)

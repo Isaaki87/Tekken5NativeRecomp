@@ -231,7 +231,9 @@ namespace T5Launcher
             Exec(t5disc, new[] { "vu", fi.FullName, Path.Combine(kit, "data", "vu1_recipe.txt"), Path.Combine(fresh, "vurec") }, env, cancel);
 
             Progress(Lang.T("gen_translate"), 0.12);
-            Exec(eerecomp, new[] { Path.Combine(fresh, "image", "main_image.elf"), "--out", Path.Combine(fresh, "gen", "ee") }, env, cancel);
+            Exec(eerecomp, new[] { Path.Combine(fresh, "image", "main_image.elf"), "--entries", Path.Combine(kit, "data", "mode_entries.txt") }
+                .Concat(new[] { "TK5DATA4.BIN", "T1.BIN", "T2.BIN", "T3.BIN", "DW.BIN" }.SelectMany(p => new[] { "--program", Path.Combine(fresh, "image", "programs", p) }))
+                .Concat(new[] { "--out", Path.Combine(fresh, "gen", "ee") }).ToArray(), env, cancel);
             Exec(vurecomp, new[] { Path.Combine(fresh, "vurec"), Path.Combine(fresh, "gen", "vu1") }, env, cancel);
 
             Progress(Lang.T("gen_check"), 0.15);
