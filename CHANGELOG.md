@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] — Technical Preview — unreleased
+## [0.2.0] — Technical Preview — 2026-12-25
 
 ### Four more games of the disc
 - **Arcade History**: the arcade versions of Tekken 1, Tekken 2 and Tekken 3, and **Devil Within**, with their own programs translated to native
