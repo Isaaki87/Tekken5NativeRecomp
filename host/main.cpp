@@ -189,7 +189,29 @@ int main(int argc, char **argv) {
             s += used;
             if (*s == ',') ++s;
         }
+    // Laboratory only: T5_DUMP_RAM=<first frame>:<step>:<prefix>, the EE's memory to <prefix><frame>.bin; T5_HOLD=<address>:<value>[,...] (hexadecimal,
+    // 16 bits), written every VBlank.
+    unsigned long long dump_first = 0, dump_step = 0;
+    char dump_prefix[400] = "";
+    if (const char *s = std::getenv("T5_DUMP_RAM")) std::sscanf(s, "%llu:%llu:%399s", &dump_first, &dump_step, dump_prefix);
+    std::vector<std::pair<std::uint32_t, std::uint16_t>> holds;
+    if (const char *s = std::getenv("T5_HOLD"))
+        for (unsigned address = 0, value = 0; *s; *s == ',' ? ++s : s) {
+            int used = 0;
+            if (std::sscanf(s, "%x:%x%n", &address, &value, &used) != 2) return usage();
+            holds.emplace_back(address & 0x01FFFFFFu, static_cast<std::uint16_t>(value));
+            s += used;
+        }
     o.on_vblank = [&] {
+        for (const auto &[address, value] : holds) {  // an odd address: only down to the value, never up (a hit still ends the round)
+            std::uint16_t now;
+            std::memcpy(&now, ps2::g_ram + (address & ~1u), 2);
+            if (!(address & 1u) || static_cast<std::int16_t>(now) > static_cast<std::int16_t>(value)) std::memcpy(ps2::g_ram + (address & ~1u), &value, 2);
+        }
+        if (const std::uint64_t f = ps2::frame_count(); dump_step && f >= dump_first && (f - dump_first) % dump_step == 0) {
+            const std::string name = dump_prefix + std::to_string(f) + ".bin";
+            if (std::FILE *out = std::fopen(name.c_str(), "wb")) std::fwrite(ps2::g_ram, 1, ps2::kRamSize, out), std::fclose(out);
+        }
         for (auto [p, end] = pokes.equal_range(ps2::frame_count()); p != end; ++p) std::memcpy(ps2::g_ram + (p->second.first & 0x01FFFFFFu), &p->second.second, 4);
         video.step(ps2::frame_count());
         if (auditing) audit.vblank();

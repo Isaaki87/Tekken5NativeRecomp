@@ -31,7 +31,8 @@ template <class T> bool read(std::uint32_t address, T &out) {
 bool jin(double &x, double &z) {  // where he stands; false while no level is on
     std::uint32_t p = 0, q = 0;
     float at[4];
-    if (!read(0x41DCB8u, p) || !read(p + 0x168u, q) || !q || !read(0x2ACB70u, at) || at[3] != 1.0f) return false;
+    static const bool aimed = std::getenv("T5_BOT_AIM") != nullptr;  // (a boss room has no map)
+    if (!read(0x41DCB8u, p) || !read(p + 0x168u, q) || (!q && !aimed) || !read(0x2ACB70u, at) || at[3] != 1.0f) return false;
     x = at[0], z = at[2];
     return true;
 }
@@ -87,6 +88,19 @@ void vblank() {
         ps2::iop::sio2::set_axis(0, 2, 0x80);
         ps2::iop::sio2::set_axis(0, 3, 0x80);
         ps2::iop::sio2::set_buttons(0, f % 60 < 4 ? kCross : 0);
+        return;
+    }
+    // T5_BOT_AIM=<address of x, y, z>: a boss; he is walked to and hit.
+    static const char *aim = std::getenv("T5_BOT_AIM");
+    static const std::uint32_t target = aim ? static_cast<std::uint32_t>(std::strtoul(aim, nullptr, 16)) : 0u;
+    if (float at[4]; target && read(target, at) && std::isfinite(at[0]) && std::isfinite(at[2])) {
+        const double dx = at[0] - x, dz = at[2] - z, turn = std::atan2(dz, dx) - camera(), push = std::hypot(dx, dz) < 900 ? 40 : 127;
+        const std::uint64_t t = f % 24;
+        pad = std::hypot(dx, dz) > 2500 ? 0 : t < 4 || (t >= 8 && t < 12) ? kSquare : t >= 16 && t < 20 ? kTriangle : 0;
+        ps2::iop::sio2::set_buttons(0, pad);
+        ps2::iop::sio2::set_axis(0, 2, static_cast<std::uint8_t>(128 + std::lround(std::cos(turn) * push)));
+        ps2::iop::sio2::set_axis(0, 3, static_cast<std::uint8_t>(128 + std::lround(std::sin(turn) * push)));
+        if ((f - from) % 300 == 0) std::fprintf(stderr, "[bot] frame %llu at %.0f %.0f, target %.0f %.0f\n", static_cast<unsigned long long>(f), x, z, at[0], at[2]);
         return;
     }
     const Cell here = cell(x, z);
