@@ -1,0 +1,15 @@
+diff --git a/runtime/src/dmac.cpp b/runtime/src/dmac.cpp
+index ebd0bba..d4775de 100644
+--- a/runtime/src/dmac.cpp
++++ b/runtime/src/dmac.cpp
+@@ -473,7 +473,9 @@ void write(std::uint32_t a, std::uint32_t v) {
+         switch (a - kBase[ch]) {
+         case 0x00: {
+             const bool was = c.chcr & 0x100u;
+-            c.chcr = v;
++            // While a channel runs only STR can be written: a program that stops one between two pictures of a film (libipu writes 1)
++            // still finds its mode and its last tag there, and goes on with the chain (Tekken 5's Tekken 1: films of more than 1 MiB).
++            c.chcr = was ? (c.chcr & ~0x100u) | (v & 0x100u) : v;
+             if (!(v & 0x100u)) {
+                 c.paused = false;
+                 if (ch == 1) g_mfifo_waiting = false;

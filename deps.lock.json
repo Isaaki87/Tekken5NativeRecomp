@@ -212,6 +212,21 @@
           "file": "patches/ps2-web-recomp/0044-key-on-clears-the-end-flag.patch",
           "sha256": "8a61efb54a12cfda3b39abc48ae549ba24948c06875a675a3eeb513fc1e1c7b1",
           "why": "SPU2: KON clears ENDX when it is written; the sound driver took new voices for finished, their channels were never freed and some lines were not played"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0045-programs-unpacked-in-memory.patch",
+          "sha256": "4e00e6c0c02e1224b9e5278284152afa972db1a7a7a7553d5fdc7a71277a838d",
+          "why": "the disc's other programs: code unpacked in memory and entered by LoadExecPS2, a real IOP restart, the observer in saved states"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0046-silent-voices-and-rgb16-alpha.patch",
+          "sha256": "7aab2472619c203a59da4d27f075d459b6faef9886f399ec1450fc9f41ee4312",
+          "why": "SPU2: a silent voice keeps reading its blocks (IRQA, ENDX); IPU: the alpha bit of RGB16 marks the translucent pixels"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0047-dma-running-channel-keeps-its-registers.patch",
+          "sha256": "818b070c8ff4d466c47926b17f96a876e058461527f092b98f3df28dccb2b194",
+          "why": "DMA: while a channel runs only STR can be written; chained films of more than 1 MiB stopped at the first tag"
         }
       ]
     },
@@ -219,9 +234,9 @@
       "name": "IronGS",
       "version": "0.1.0",
       "url": "https://github.com/Isaaki87/IronGS.git",
-      "commit": "b57fd3463585d45b7eb7e1499ae7bcfa1755ebc2",
+      "commit": "cebcbeb55d48a9c01a1950ed859a8e61752a81c8",
       "license": "Apache-2.0, with MIT lineage (its NOTICE)",
-      "note": "private repository, used unmodified; linked by host/ (Vulkan, Direct3D 12, Direct3D 11). IronGS Core v0.1.0, tag core-v0.1.0; it names itself 0.1.0-rc.2, as the certified build does",
+      "note": "private repository, used unmodified; linked by host/ (Vulkan, Direct3D 12, Direct3D 11). the branch f2-legado, after IronGS Core v0.1.0; it still names itself 0.1.0-rc.2, with this commit beside",
       "dest": "external/IronGS"
     },
     {

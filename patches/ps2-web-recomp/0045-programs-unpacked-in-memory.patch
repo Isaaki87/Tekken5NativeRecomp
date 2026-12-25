@@ -1,0 +1,209 @@
+diff --git a/runtime/include/ps2/generated.hpp b/runtime/include/ps2/generated.hpp
+index 5d65625..988ccb0 100644
+--- a/runtime/include/ps2/generated.hpp
++++ b/runtime/include/ps2/generated.hpp
+@@ -64,6 +64,8 @@ inline std::uint32_t template_mask(std::uint32_t w) {
+ 
+ void register_units(const UnitInfo *units, std::uint32_t count);
+ void register_program(const char *name, const UnitInfo *units, std::uint32_t count);
++// Another name of the program registered first (register_units): the disc's boot file, when a program starts it again.
++void register_alias(const char *name);
+ void register_modules(const ModuleInfo *modules, std::uint32_t count);
+ void register_templates(const TemplatePiece *pieces, std::uint32_t count, std::uint32_t area_begin, std::uint32_t area_end);
+ 
+diff --git a/runtime/include/ps2/gs_observer.hpp b/runtime/include/ps2/gs_observer.hpp
+index 0120349..f62fe45 100644
+--- a/runtime/include/ps2/gs_observer.hpp
++++ b/runtime/include/ps2/gs_observer.hpp
+@@ -10,6 +10,7 @@
+ 
+ #include <cstddef>
+ #include <cstdint>
++#include <vector>
+ 
+ namespace ps2::gs {
+ 
+@@ -26,6 +27,9 @@ struct Observer {
+     // The answer to a LOCAL->HOST transfer when the observer replaces the rasteriser; return false
+     // to keep the runtime's own answer.
+     virtual bool read_image(std::uint8_t *data, std::uint32_t qwords) { (void)data, (void)qwords; return false; }
++    // Saved states: what the observer needs to go on from here, and back. Nothing: it starts from an empty GS.
++    virtual void save(std::vector<std::uint8_t> &out) { (void)out; }
++    virtual void load(const std::vector<std::uint8_t> &data) { (void)data; }
+ };
+ 
+ // replace_raster: the software rasteriser stops drawing (the observer is the renderer and answers
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index 19acefe..ec2f364 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -61,6 +61,8 @@ struct Options {
+     std::vector<AxisPress> axis_presses;
+     std::vector<Patch> patches;
+     std::function<void()> on_vblank;
++    // ExecPS2 of a program the game loaded itself: its registered name from its entry, "" when unknown.
++    std::function<std::string(std::uint32_t entry)> loaded_program;
+     std::function<void(const std::string &name, const std::uint8_t *code, std::size_t size)> on_vu_program;
+     std::string vu_record_dir;
+     std::function<void(const std::string &token)> on_miss;
+@@ -141,6 +143,7 @@ QueueStats vu_queue_stats();
+ void flush_vu_thread();
+ bool select_program(const std::string &name);
+ bool load_exec(Cpu &c, const std::string &path, const std::vector<std::string> &args);
++bool exec_loaded(Cpu &c, std::uint32_t entry, std::uint32_t gp, const std::vector<std::string> &args);
+ const std::string &active_program();
+ double vu_thread_idle_ms();
+ double thread_waited_ms(int role);
+diff --git a/runtime/src/dispatch.cpp b/runtime/src/dispatch.cpp
+index d1638d4..19649f5 100644
+--- a/runtime/src/dispatch.cpp
++++ b/runtime/src/dispatch.cpp
+@@ -385,6 +385,10 @@ void register_units(const UnitInfo *units, std::uint32_t count) {
+ 
+ void register_program(const char *name, const UnitInfo *units, std::uint32_t count) { g_executables.push_back(ExecutableUnits{name, units, count}); }
+ 
++void register_alias(const char *name) {
++    if (!g_executables.empty()) register_program(name, g_executables.front().units, g_executables.front().count);
++}
++
+ bool select_program(const std::string &name) {
+     for (const ExecutableUnits &e : g_executables) {
+         if (e.name != name) continue;
+@@ -466,6 +470,15 @@ bool translated(std::uint32_t pc) {
+     return instance_with_entry(pc) != nullptr;
+ }
+ 
++// A program the running one unpacked in memory and jumps to (Tekken 5's TK5DATA4.BIN does it with a plain jump): the host says which.
++bool enter_loaded(std::uint32_t pc) {
++    if (!g_options.loaded_program) return false;
++    const std::string name = g_options.loaded_program(pc);
++    if (name.empty() || name == g_program || !select_program(name)) return false;
++    std::fprintf(stderr, "[ee] running %s, unpacked in memory, from 0x%08X\n", name.c_str(), pc);
++    return true;
++}
++
+ void dispatch(Cpu &c, std::uint32_t, std::uint32_t depth) {
+     const std::uint32_t pc = c.pc;
+     if (pc & kUnwind) return;
+@@ -502,6 +515,7 @@ void dispatch(Cpu &c, std::uint32_t, std::uint32_t depth) {
+             c.base = other->base;
+             [[clang::musttail]] return mu->function(c, mu->entries[(pc - other->base - mu->base) >> 2], depth);
+         }
++        if (enter_loaded(pc)) [[clang::musttail]] return dispatch(c, 0u, depth);
+         record_miss(pc);
+         if (interpreter_on()) [[clang::musttail]] return interpret(c, 0u, depth);
+         char reason[64];
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index 270e82c..caa77d3 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -1439,6 +1439,12 @@ void render_state(ps2::state::Stream &s) {
+         gpu::write_state(vram, scale, clut);
+     }
+ #endif
++    if (s.version() >= 10) {
++        std::vector<std::uint8_t> own;
++        if (s.saving() && g_observer) g_observer->save(own);
++        s.vec(own);
++        if (s.loading() && g_observer && !own.empty()) g_observer->load(own);
++    }
+ }
+ 
+ }
+diff --git a/runtime/src/iop/sif.cpp b/runtime/src/iop/sif.cpp
+index dc975a8..1fea810 100644
+--- a/runtime/src/iop/sif.cpp
++++ b/runtime/src/iop/sif.cpp
+@@ -4,6 +4,7 @@
+ #include "iop.hpp"
+ #include "io.hpp"
+ #include "kernel.hpp"
++#include "sio2.hpp"
+ #include "ps2/disc.hpp"
+ #include "ps2/memory.hpp"
+ #include "ps2/system.hpp"
+@@ -315,6 +316,18 @@ void reboot(std::uint32_t src) {
+     std::memcpy(&args_size, packet + 16, 4);
+     const std::string path(reinterpret_cast<const char *>(packet + 24), strnlen(reinterpret_cast<const char *>(packet + 24), std::min<std::uint32_t>(args_size, 80)));
+     std::fprintf(stderr, "[sif] IOP reboot requested with \"%s\"\n", path.c_str());
++    // A program that takes over from another one finds the IOP as the console leaves it: no modules, all its memory free.
++    // The first restart after power on has nothing to undo.
++    if (!iop::kernel::modules().empty()) {
++        iop::sio2::flush_cards(true);
++        const std::uint32_t next_dma = g_ee_dma_id;
++        const std::uint64_t dma_done = g_ee_dma_done;
++        std::memset(iop::g_ram, 0, iop::kRamSize);
++        iop::reset();
++        g_ee_dma_id = next_dma;
++        g_ee_dma_done = dma_done;
++        std::fprintf(stderr, "[sif] IOP restarted\n");
++    }
+     if (path.find("IOPRP") != std::string::npos) g_fileio_async = true;
+     if (const auto space = path.find(' '); space != std::string::npos) read_reboot_image(path.substr(space + 1));
+ }
+diff --git a/runtime/src/kernel.cpp b/runtime/src/kernel.cpp
+index 5e90363..2fd1181 100644
+--- a/runtime/src/kernel.cpp
++++ b/runtime/src/kernel.cpp
+@@ -518,9 +518,22 @@ void handle_syscall(Cpu &c, std::uint32_t pc) {
+         break;
+     }
+     case 0x07: {
+-        char reason[96];
+-        std::snprintf(reason, sizeof reason, "ExecPS2 of a program the game loaded itself (entry 0x%08X) is not supported", arg(c, 0));
+-        halt(reason);
++        std::vector<std::string> args;
++        for (std::uint32_t i = 0; arg(c, 3) && i < arg(c, 2) && i < 16; ++i) {
++            std::string text;
++            for (std::uint32_t at = ld32(arg(c, 3) + i * 4), k = 0; at && k < 256; ++k) {
++                const char ch = static_cast<char>(ld8(at + k));
++                if (!ch) break;
++                text += ch;
++            }
++            args.push_back(text);
++        }
++        const std::uint32_t entry = arg(c, 0);
++        if (!exec_loaded(c, entry, arg(c, 1), args)) {
++            char reason[96];
++            std::snprintf(reason, sizeof reason, "ExecPS2 of a program the game loaded itself (entry 0x%08X) is not supported", entry);
++            halt(reason);
++        }
+         break;
+     }
+     case 0x10: add_handler(c, g_intc_handlers); break;
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index c9fdc19..474020c 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -278,7 +278,7 @@ namespace {
+ 
+ constexpr char kStateMagic[8] = {'P', 'S', '2', 'S', 'T', 'A', 'T', 'E'};
+ // Version 7 adds the retained INTC latch and i.Link PHY register state.
+-constexpr std::uint32_t kStateVersion = 9;
++constexpr std::uint32_t kStateVersion = 10;
+ 
+ std::function<void()> event_action(int id, std::uint64_t at) {
+     if (id == hw::kEventVblank) return vblank;
+@@ -480,6 +480,22 @@ bool load_exec(Cpu &c, const std::string &path, const std::vector<std::string> &
+     return true;
+ }
+ 
++// ExecPS2: a program the running one put in memory itself. The host names it (g_options.loaded_program: it knows what the
++// memory should hold); the translation of that name must be in this build.
++bool exec_loaded(Cpu &c, std::uint32_t entry, std::uint32_t gp, const std::vector<std::string> &args) {
++    if (kernel::in_handler() || !g_options.loaded_program) return false;
++    const std::string name = g_options.loaded_program(entry);
++    if (name.empty() || !select_program(name)) return false;
++    const std::int64_t budget = c.budget;
++    kernel::reset();
++    kernel::start_main_thread(entry, gp, static_cast<std::uint32_t>(args.size()), write_args(args));
++    c.r[28].sd[0] = static_cast<std::int32_t>(gp);
++    c.budget = budget;
++    std::fprintf(stderr, "[ee] ExecPS2: running %s from 0x%08X\n", name.c_str(), entry);
++    c.pc |= kUnwind;
++    return true;
++}
++
+ void sync_iop() {
+     const auto start = std::chrono::steady_clock::now();
+     const std::uint64_t t = now();

@@ -1,0 +1,82 @@
+diff --git a/runtime/src/iop/spu2.cpp b/runtime/src/iop/spu2.cpp
+index 88499d4..17847db 100644
+--- a/runtime/src/iop/spu2.cpp
++++ b/runtime/src/iop/spu2.cpp
+@@ -221,6 +221,27 @@ std::int32_t volume(std::uint16_t reg, Envelope &e) {
+ 
+ std::int16_t clamp16(std::int32_t v) { return static_cast<std::int16_t>(std::clamp(v, -32768, 32767)); }
+ 
++// A voice whose envelope has reached zero is silent, not stopped: it keeps reading its blocks, sets ENDX and trips IRQA.
++// Tekken 1 Arcade's music driver takes its clock from two voices and, on the way out, waits for them after keying them off.
++void walk_silent(Voice &v, unsigned samples) {
++    if (!(v.block[0] | v.block[1])) return;  // never keyed on
++    std::uint32_t position = v.position + std::min<std::uint32_t>(v.pitch, 0x3FFFu) * samples;
++    while ((position >> 12) >= 28) {
++        position -= 28u << 12;
++        v.end |= block_end(v)[0];
++        v.block[0] = v.block[1];
++        block_end(v)[0] = block_end(v)[1];
++        check_irq(v.block[0], 8);
++        const std::uint32_t at = v.next & kRamMask;
++        const unsigned flags = g_ram[at] >> 8;
++        v.block[1] = at;
++        block_end(v)[1] = (flags & 1u) != 0;
++        if ((flags & 4u) && !v.lsax_written) v.lsax = at;
++        v.next = (flags & 1u) ? v.lsax : (at + 8) & kRamMask;
++    }
++    v.position = position;
++}
++
+ void render_voice(Voice &v, std::uint32_t gates, std::int32_t (*dry)[2], std::int32_t (*wet)[2], std::int16_t *raw) {
+     if (v.key_on) key_on(v);
+     const std::uint32_t step = std::min<std::uint32_t>(v.pitch, 0x3FFFu);
+@@ -228,7 +249,11 @@ void render_voice(Voice &v, std::uint32_t gates, std::int32_t (*dry)[2], std::in
+     const std::int32_t fixed_l = static_cast<std::int16_t>(v.voll << 1), fixed_r = static_cast<std::int16_t>(v.volr << 1);
+     std::uint32_t position = v.position;
+     for (unsigned n = 0; n < kBatch; ++n) {
+-        if (v.phase == kOff) break;
++        if (v.phase == kOff) {
++            v.position = position;
++            walk_silent(v, kBatch - n);
++            return;
++        }
+         const std::uint32_t index = position >> 12, frac = position & 0xFFFu;
+         const std::int32_t sample = (v.buffer[index] * static_cast<std::int32_t>(0x1000 - frac) + v.buffer[index + 1] * static_cast<std::int32_t>(frac)) >> 12;
+         position += step;
+@@ -401,7 +426,10 @@ void tick() {
+         const std::uint32_t vl = mask24(k, 0x188), el = mask24(k, 0x18C), vr = mask24(k, 0x190), er = mask24(k, 0x194);
+         for (int i = 0; i < 24; ++i) {
+             Voice &v = k.voices[i];
+-            if (!v.key_on && v.phase == kOff) continue;
++            if (!v.key_on && v.phase == kOff) {
++                walk_silent(v, kBatch);
++                continue;
++            }
+             if (count) {
+                 ++active;
+                 ++phases[v.phase];
+diff --git a/runtime/src/ipu/kernels.hpp b/runtime/src/ipu/kernels.hpp
+index 98da339..659ff03 100644
+--- a/runtime/src/ipu/kernels.hpp
++++ b/runtime/src/ipu/kernels.hpp
+@@ -74,8 +74,10 @@ inline std::size_t convert(const std::uint8_t *raw, bool rgb16, int th0, int th1
+             int a = 0x80;
+             if (r < th0 && g < th0 && b < th0) a = 0;
+             else if (r < th1 && g < th1 && b < th1) a = 0x40;
++            // The one bit of RGB16 says "translucent": Tekken 1 Arcade sets TH1 to 0x100 so that every pixel of its
++            // portraits and logo gets it, and draws only those whose bit is set.
+             if (rgb16) {
+-                const std::uint16_t p = static_cast<std::uint16_t>((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10) | (a & 0x80 ? 0x8000 : 0));
++                const std::uint16_t p = static_cast<std::uint16_t>((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10) | (a == 0x40 ? 0x8000 : 0));
+                 std::memcpy(pixels + size, &p, 2);
+                 size += 2;
+             } else {
+@@ -155,7 +157,7 @@ inline void convert_rows(const std::uint8_t *raw, int th0, int th1, std::uint8_t
+                 const std::int32_t under0 = -static_cast<std::int32_t>(r < th0) & -static_cast<std::int32_t>(g < th0) & -static_cast<std::int32_t>(b < th0);
+                 const std::int32_t under1 = -static_cast<std::int32_t>(r < th1) & -static_cast<std::int32_t>(g < th1) & -static_cast<std::int32_t>(b < th1);
+                 const std::int32_t a = ((under1 & 0x40) | (~under1 & 0x80)) & ~under0;
+-                if constexpr (Narrow) out[x] = static_cast<std::uint32_t>(r >> 3 | (g >> 3) << 5 | (b >> 3) << 10 | (a & 0x80) << 8);
++                if constexpr (Narrow) out[x] = static_cast<std::uint32_t>(r >> 3 | (g >> 3) << 5 | (b >> 3) << 10 | (a & 0x40) << 9);
+                 else out[x] = static_cast<std::uint32_t>(r | g << 8 | b << 16) | static_cast<std::uint32_t>(a) << 24;
+             }
+             if constexpr (Narrow) {
