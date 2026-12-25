@@ -26,10 +26,12 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <fstream>
 #include <utility>
 
 namespace t5::play {
@@ -108,6 +110,33 @@ std::uint16_t FastBoot::step(std::uint64_t frame) {
     return seen_ && !done_ && frame % 8 < 2 ? static_cast<std::uint16_t>(1u << kStart) : std::uint16_t{0};
 }
 
+// Compiled shaders are named after their content: only the missing ones are copied. A list of variants (24-byte header, bytes 8 to
+// 15 the hash of the shaders it is for) replaces one of other shaders, so an update of the game brings its own; the player's
+// own list for the same shaders stays, as it knows more.
+static void seed_shaders(const std::filesystem::path &from, const std::filesystem::path &to) {
+    std::error_code ec;
+    if (!std::filesystem::is_directory(from, ec)) return;
+    const auto shaders_of = [](const std::filesystem::path &file) {
+        std::array<char, 16> head{};
+        std::ifstream(file, std::ios::binary).read(head.data(), head.size());
+        return head;
+    };
+    unsigned copied = 0;
+    for (std::filesystem::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code failed;
+        const std::filesystem::path target = to / it->path().lexically_relative(from);
+        if (it->is_directory(failed)) {
+            std::filesystem::create_directories(target, failed);
+            continue;
+        }
+        const bool there = std::filesystem::exists(target, failed);
+        if (there && (it->path().filename() != "variants.bin" || shaders_of(it->path()) == shaders_of(target))) continue;
+        std::filesystem::create_directories(target.parent_path(), failed);
+        copied += std::filesystem::copy_file(it->path(), target, std::filesystem::copy_options::overwrite_existing, failed) ? 1 : 0;
+    }
+    if (copied) std::fprintf(stderr, "[play] shader cache: %u files from the package%s\n", copied, ec ? (": " + ec.message()).c_str() : "");
+}
+
 bool Game::prepare(std::string &error) {
     auto &o = ps2::g_options;
     if (!extract_boot(s_.iso, user_ / "cache", boot_, error)) return false;
@@ -181,16 +210,11 @@ bool Game::prepare(std::string &error) {
     // IronShaderCache: the renderer's own shaders, compiled once on this machine (none of the game's content is in them).
     const std::string shaders = (user_ / "shaders").string(), profile = (user_ / "logs" / "irongs-profile.jsonl").string();
     if (!std::getenv("COREGS_HW_SHADER_CACHE")) {
-        // v0.1.0: the package's shaders/ (Direct3D 12 and 11 bytecode of the renderer's own shaders, which does not depend on
-        // the card) seeds an empty cache, so the first fights do not wait for the compiler. A file that does not match is
-        // compiled again by IronGS, and the folder may be deleted at any time.
-        std::error_code ec;
+        // The package's shaders/ (Direct3D 12 and 11 bytecode of the renderer's own shaders and, for each API, the list of
+        // variants the game asks for: neither depends on the card) go into the player's cache, so the first fights do not wait
+        // for the compiler. IronGS compiles again whatever does not match, and the folder may be deleted at any time.
         const char *base = SDL_GetBasePath();
-        const std::filesystem::path seed = base ? std::filesystem::path(reinterpret_cast<const char8_t *>(base)) / "shaders" : std::filesystem::path();
-        if (!seed.empty() && std::filesystem::is_directory(seed, ec) && !std::filesystem::exists(user_ / "shaders", ec)) {
-            std::filesystem::copy(seed, user_ / "shaders", std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_existing, ec);
-            std::fprintf(stderr, "[play] shader cache seeded from %s%s\n", seed.string().c_str(), ec ? (": " + ec.message()).c_str() : "");
-        }
+        if (base) seed_shaders(std::filesystem::path(reinterpret_cast<const char8_t *>(base)) / "shaders", user_ / "shaders");
     }
     option("COREGS_HW_SHADER_CACHE", shaders.c_str());
     if (const std::string self = own_path(); !self.empty()) option("COREGS_HW_SHADER_HELPER", self.c_str());

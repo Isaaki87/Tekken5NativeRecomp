@@ -68,6 +68,9 @@ def is_renderer_shader(rel, data):
     A list of variants is a 24-byte header and `count` keys of 33 words; a shader is a 24-byte header with the FNV-1a of the
     rest, and a DXBC container."""
     parts = rel.split("/")
+    if len(parts) == 4 and parts[0] == "app" and parts[2:] == ["shaders", "variants.bin"] and len(data) >= 24:  # Vulkan's list: no bytecode
+        words, count = struct.unpack_from("<II", data, 16)
+        return data[:8] == b"GT4VARS1" and words == 33 and len(data) == 24 + count * 132
     if len(parts) != 5 or parts[0] != "app" or parts[2] != "shaders" or parts[3] not in ("dx11", "dx12") or len(data) < 28:
         return False
     if parts[4] == "variants.bin":

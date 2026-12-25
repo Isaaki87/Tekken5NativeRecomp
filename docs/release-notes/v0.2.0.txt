@@ -1,0 +1,50 @@
+[en]
+Four more games of the disc, a new launcher and a lighter renderer.
+- Arcade History: the arcade versions of Tekken 1, Tekken 2 and Tekken 3, from Tekken 5's own menu. START and SELECT together return to Tekken 5.
+- Devil Within: the whole game, with its saves and its unlockables, on the same memory card.
+- New launcher: every setting without starting the game, with the mouse, the keyboard or a controller. It finds your disc image by itself.
+- IronAdvisor: in 30 to 90 seconds it measures Vulkan, DirectX 12 and DirectX 11 on your PC and recommends the settings for smooth play. It changes nothing without your yes, and can be skipped or repeated.
+- Less work for the graphics card and fewer waits, with the same picture. New installations scale with the bilinear filter; if you were using FSR, you keep it.
+- Radeon cards: Vulkan shaders are prepared outside the game, so a failure of the driver should no longer close it. Tested in the laboratory, not yet on the affected cards: tell us how it goes.
+- Not available: StarBlade. The IronCheats act in Tekken 5 only.
+- Your saves, settings, language and disc path are kept.
+[es]
+Cuatro juegos más del disco, un lanzador nuevo y un renderizador más ligero.
+- Historia Arcade: las versiones recreativas de Tekken 1, Tekken 2 y Tekken 3, desde el propio menú de Tekken 5. START y SELECT a la vez vuelven a Tekken 5.
+- Devil Within: el juego completo, con sus partidas y sus desbloqueables, en la misma tarjeta de memoria.
+- Lanzador nuevo: todos los ajustes sin arrancar el juego, con ratón, teclado o mando. Encuentra solo la imagen de tu disco.
+- IronAdvisor: en 30 a 90 segundos mide Vulkan, DirectX 12 y DirectX 11 en tu PC y recomienda los ajustes para jugar con fluidez. No cambia nada sin tu permiso, y se puede omitir o repetir.
+- Menos trabajo para la tarjeta gráfica y menos esperas, con la misma imagen. Las instalaciones nuevas escalan con el filtro bilineal; si usabas FSR, lo conservas.
+- Tarjetas Radeon: los shaders de Vulkan se preparan fuera del juego, así que un fallo del controlador ya no debería cerrarlo. Probado en el laboratorio, todavía no en las tarjetas afectadas: cuéntanos cómo te va.
+- No disponible: StarBlade. Los IronCheats solo actúan en Tekken 5.
+- Se conservan tus partidas, la configuración, el idioma y la ruta del disco.
+[fr]
+Quatre autres jeux du disque, un nouveau lanceur et un moteur de rendu plus léger.
+- Arcade History : les versions arcade de Tekken 1, Tekken 2 et Tekken 3, depuis le menu de Tekken 5. START et SELECT ensemble ramènent à Tekken 5.
+- Devil Within : le jeu complet, avec ses sauvegardes et ses éléments à débloquer, sur la même carte mémoire.
+- Nouveau lanceur : tous les réglages sans démarrer le jeu, à la souris, au clavier ou à la manette. Il trouve seul l'image de votre disque.
+- IronAdvisor : en 30 à 90 secondes, il mesure Vulkan, DirectX 12 et DirectX 11 sur votre PC et recommande les réglages pour jouer de façon fluide. Il ne change rien sans votre accord, et peut être ignoré ou répété.
+- Moins de travail pour la carte graphique et moins d'attentes, avec la même image. Les nouvelles installations utilisent le filtre bilinéaire ; si vous utilisiez FSR, vous le gardez.
+- Cartes Radeon : les shaders Vulkan sont préparés hors du jeu, une défaillance du pilote ne devrait donc plus le fermer. Testé en laboratoire, pas encore sur les cartes concernées : dites-nous ce qu'il en est.
+- Non disponible : StarBlade. Les IronCheats n'agissent que dans Tekken 5.
+- Vos sauvegardes, réglages, langue et chemin du disque sont conservés.
+[de]
+Vier weitere Spiele der Disc, ein neuer Launcher und ein schlankerer Renderer.
+- Arcade History: die Arcade-Fassungen von Tekken 1, Tekken 2 und Tekken 3, direkt aus dem Menü von Tekken 5. START und SELECT zusammen führen zu Tekken 5 zurück.
+- Devil Within: das ganze Spiel, mit Spielständen und Freischaltungen, auf derselben Memory Card.
+- Neuer Launcher: alle Einstellungen, ohne das Spiel zu starten, mit Maus, Tastatur oder Controller. Er findet dein Disc-Image selbst.
+- IronAdvisor: misst in 30 bis 90 Sekunden Vulkan, DirectX 12 und DirectX 11 auf deinem PC und empfiehlt die Einstellungen für flüssiges Spielen. Er ändert nichts ohne dein Ja und lässt sich überspringen oder wiederholen.
+- Weniger Arbeit für die Grafikkarte und weniger Wartezeiten, bei gleichem Bild. Neue Installationen skalieren mit dem bilinearen Filter; wer FSR benutzt hat, behält es.
+- Radeon-Karten: Vulkan-Shader werden außerhalb des Spiels vorbereitet, ein Fehler des Treibers sollte es also nicht mehr beenden. Im Labor getestet, noch nicht auf den betroffenen Karten: Sag uns, wie es läuft.
+- Nicht verfügbar: StarBlade. Die IronCheats wirken nur in Tekken 5.
+- Spielstände, Einstellungen, Sprache und Disc-Pfad bleiben erhalten.
+[it]
+Altri quattro giochi del disco, un nuovo launcher e un renderer più leggero.
+- Arcade History: le versioni arcade di Tekken 1, Tekken 2 e Tekken 3, dal menu stesso di Tekken 5. START e SELECT insieme riportano a Tekken 5.
+- Devil Within: il gioco completo, con i salvataggi e i contenuti sbloccabili, sulla stessa memory card.
+- Nuovo launcher: tutte le impostazioni senza avviare il gioco, con mouse, tastiera o controller. Trova da solo l'immagine del tuo disco.
+- IronAdvisor: in 30-90 secondi misura Vulkan, DirectX 12 e DirectX 11 sul tuo PC e consiglia le impostazioni per giocare in modo fluido. Non cambia nulla senza il tuo consenso, e si può saltare o ripetere.
+- Meno lavoro per la scheda grafica e meno attese, con la stessa immagine. Le nuove installazioni usano il filtro bilineare; se usavi FSR, resta.
+- Schede Radeon: gli shader Vulkan vengono preparati fuori dal gioco, quindi un errore del driver non dovrebbe più chiuderlo. Provato in laboratorio, non ancora sulle schede interessate: facci sapere come va.
+- Non disponibile: StarBlade. Gli IronCheats agiscono solo in Tekken 5.
+- Salvataggi, impostazioni, lingua e percorso del disco vengono conservati.

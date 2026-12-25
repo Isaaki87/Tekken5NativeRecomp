@@ -17,6 +17,10 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - Shaders made for one kind of drawing are compiled apart, in another process, on AMD's Windows driver. If the driver fails with one, the game goes on
   with the general shader, which draws the same, and does not try that one again. This is aimed at the crash some players had in the first fights with
   Vulkan on Radeon cards; it has been tested in the laboratory with provoked failures, not yet on those cards.
+- The last column of some 2D pieces was read from the wrong side of their picture: a thin vertical line in the films of the arcade games, and one level
+  of colour in a few columns of Tekken 5's glow. The coordinate is now the console's.
+- The package also carries the list of shaders the game asks for with Vulkan, so they are prepared when the game starts and not in the first fight; and
+  an update brings its own shaders to an installation that already has some.
 - **Bilinear** is the scaling of new installations. FSR 1 and Lanczos stay in the settings, and an installation that already had FSR 1 keeps it.
 
 ### Launcher
