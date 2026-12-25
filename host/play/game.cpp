@@ -27,12 +27,15 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace t5::play {
 
@@ -113,28 +116,47 @@ std::uint16_t FastBoot::step(std::uint64_t frame) {
 // Compiled shaders are named after their content: only the missing ones are copied. A list of variants (24-byte header, bytes 8 to
 // 15 the hash of the shaders it is for) replaces one of other shaders, so an update of the game brings its own; the player's
 // own list for the same shaders stays, as it knows more.
-static void seed_shaders(const std::filesystem::path &from, const std::filesystem::path &to) {
+//
+// Only what `api` reads: Direct3D 12 and 11 keep theirs in dx12/ and dx11/, Vulkan has its list alone. They are thousands of small
+// files, each one looked at by the antivirus, and the player waits for them before there is a window: several at a time.
+static void seed_shaders(const std::filesystem::path &from, const std::filesystem::path &to, const std::string &api) {
+    const std::string folder = api == "d3d12" ? "dx12" : api == "d3d11" ? "dx11" : "";
+    const std::filesystem::path source = from / folder, target = to / folder;
     std::error_code ec;
-    if (!std::filesystem::is_directory(from, ec)) return;
+    if (!std::filesystem::is_directory(source, ec)) return;
     const auto shaders_of = [](const std::filesystem::path &file) {
         std::array<char, 16> head{};
         std::ifstream(file, std::ios::binary).read(head.data(), head.size());
         return head;
     };
-    unsigned copied = 0;
-    for (std::filesystem::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+    std::vector<std::filesystem::path> missing;
+    for (std::filesystem::directory_iterator it(source, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code failed;
-        const std::filesystem::path target = to / it->path().lexically_relative(from);
-        if (it->is_directory(failed)) {
-            std::filesystem::create_directories(target, failed);
-            continue;
-        }
-        const bool there = std::filesystem::exists(target, failed);
-        if (there && (it->path().filename() != "variants.bin" || shaders_of(it->path()) == shaders_of(target))) continue;
-        std::filesystem::create_directories(target.parent_path(), failed);
-        copied += std::filesystem::copy_file(it->path(), target, std::filesystem::copy_options::overwrite_existing, failed) ? 1 : 0;
+        if (it->is_directory(failed)) continue;
+        const std::filesystem::path name = it->path().filename();
+        const bool there = std::filesystem::exists(target / name, failed);
+        if (!there || (name == "variants.bin" && shaders_of(it->path()) != shaders_of(target / name))) missing.push_back(name);
     }
-    if (copied) std::fprintf(stderr, "[play] shader cache: %u files from the package%s\n", copied, ec ? (": " + ec.message()).c_str() : "");
+    if (missing.empty()) return;
+    std::error_code made;
+    std::filesystem::create_directories(target, made);
+    std::atomic<std::size_t> next{0};
+    std::atomic<unsigned> copied{0};
+    const auto work = [&] {
+        for (std::size_t i; (i = next.fetch_add(1)) < missing.size();) {
+            std::error_code failed;
+            if (std::filesystem::copy_file(source / missing[i], target / missing[i], std::filesystem::copy_options::overwrite_existing, failed)) ++copied;
+        }
+    };
+    std::vector<std::thread> others;
+    for (std::size_t n = std::min<std::size_t>({std::max(1u, std::thread::hardware_concurrency()), 8, missing.size()}); n > 1; --n) others.emplace_back(work);
+    work();
+    for (std::thread &t : others) t.join();
+    std::fprintf(stderr, "[play] shader cache: %u files from the package%s\n", copied.load(), ec ? (": " + ec.message()).c_str() : "");
+}
+// The package's shaders/ into the player's cache.
+static void seed_package_shaders(const std::filesystem::path &user, const std::string &api) {
+    if (const char *base = SDL_GetBasePath()) seed_shaders(std::filesystem::path(reinterpret_cast<const char8_t *>(base)) / "shaders", user / "shaders", api);
 }
 
 bool Game::prepare(std::string &error) {
@@ -213,8 +235,7 @@ bool Game::prepare(std::string &error) {
         // The package's shaders/ (Direct3D 12 and 11 bytecode of the renderer's own shaders and, for each API, the list of
         // variants the game asks for: neither depends on the card) go into the player's cache, so the first fights do not wait
         // for the compiler. IronGS compiles again whatever does not match, and the folder may be deleted at any time.
-        const char *base = SDL_GetBasePath();
-        if (base) seed_shaders(std::filesystem::path(reinterpret_cast<const char8_t *>(base)) / "shaders", user_ / "shaders");
+        seed_package_shaders(user_, s_.api);  // automatic: Vulkan, the first it tries
     }
     option("COREGS_HW_SHADER_CACHE", shaders.c_str());
     if (const std::string self = own_path(); !self.empty()) option("COREGS_HW_SHADER_HELPER", self.c_str());
@@ -380,6 +401,8 @@ void Game::gs_thread() {
         const std::lock_guard lock(m_);
         device_ = renderer.device_report().device_name;
     }
+    // Automatic and Vulkan was not possible here: the shaders of the one in use, for the next start.
+    if (s_.api == "auto" && !std::getenv("COREGS_HW_API") && renderer.device_report().api != "vulkan") seed_package_shaders(user_, renderer.device_report().api);
     std::fprintf(stderr, "[play] IronGS on %s, scale %u, %s, window %dx%d\n", device_.c_str(), options.scale, std::getenv("COREGS_PRESENT_MODE"), w, h);
     {
         IronGsObserver observer(renderer);
