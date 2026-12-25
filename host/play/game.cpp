@@ -225,6 +225,7 @@ bool Game::prepare(std::string &error) {
         });
     }
     booted_ = a_.fast_boot < 0 ? !s_.fast_boot : a_.fast_boot == 0;
+    if (!a_.load_state.empty()) booted_ = movie_ready_ = true;  // past the start-up and its film
     if (booted_) first_output_ = 0;
     return true;
 }
@@ -360,6 +361,10 @@ void Game::gs_thread() {
         IronGsObserver observer(renderer);
         observer.set_after_vblank([&](std::uint64_t frame, coregs::PresentPhase phase) { show(renderer, frame, phase); });
         ps2::gs::set_observer(&observer, true);
+        if (!a_.load_state.empty() && !ps2::load_state(a_.load_state)) {
+            ps2::gs::set_observer(nullptr, false);
+            return fail("cannot load the state");
+        }
         runner_->run();
         ps2::gs::set_observer(nullptr, false);
     }
@@ -571,13 +576,14 @@ int Game::join() {
     std::fprintf(stderr, "[play] %s; %llu frames, %llu late VBlanks; sound: %.2f s made, %llu underruns, %llu overruns, rate %.4f..%.4f; card stored %llu times\n", ps2::halt_reason().c_str(), u(ps2::frame_count()),
                  u(telemetry_.late()), static_cast<double>(sound.produced) / 48000, u(sound.underruns), u(sound.overruns), sound.ratio_min, sound.ratio_max, u(card_.written()));
     if (measure_ && !failed_) {
+        const std::string measures = "  \"api\": \"" + s_.api + "\",\n";
         char stamp[32];
         const std::time_t t = std::time(nullptr);
         std::strftime(stamp, sizeof stamp, "%Y%m%d_%H%M%S", std::localtime(&t));
         const fs::path dir = a_.diagnostics.empty() ? user_ / "diag" / stamp : a_.diagnostics;
         std::vector<float> input;
         input_.take_latency(input);
-        const std::string info = "  \"isa\": \"" + describe(isa_) + "\",\n  \"threads\": \"" + s_.threads + "\",\n  \"gpu\": \"" + device_ + "\",\n  \"scale\": " + std::getenv("COREGS_HW_SCALE") +
+        const std::string info = measures + "  \"isa\": \"" + describe(isa_) + "\",\n  \"threads\": \"" + s_.threads + "\",\n  \"gpu\": \"" + device_ + "\",\n  \"scale\": " + std::getenv("COREGS_HW_SCALE") +
                                  ",\n  \"present\": \"" + std::getenv("COREGS_PRESENT_MODE") + "\",\n  \"pal50\": " + (ps2::g_options.pal ? "true" : "false") + ",\n  \"fast_boot_frame\": " + std::to_string(boot_frame_) +
                                  ",\n  \"fast_boot_ms\": " + std::to_string(boot_ms_) + ",\n";
         std::string text;

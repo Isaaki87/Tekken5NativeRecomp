@@ -50,6 +50,7 @@ struct Arguments {
     std::vector<std::uint64_t> shots, pauses, menus;
     std::uint64_t stall = 0;  // test: the GS thread stops at this frame
     int stall_ms = 0;
+    std::string load_state;   // IronBenchmark: go on from a saved state instead of the start-up
 };
 
 // StarBlade, the game's own loading screen, is a loop over a state that ends by itself when START is pressed once the

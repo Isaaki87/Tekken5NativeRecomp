@@ -5,6 +5,7 @@
 #include "ps2/cpu.hpp"
 #include "ps2/generated.hpp"
 #include "ps2/memory.hpp"
+#include "ps2/system.hpp"
 
 #include <cstring>
 
@@ -124,12 +125,14 @@ bool Runtime::on_probe(ps2::Cpu &c, std::uint32_t pc) {
 }
 
 bool Runtime::read_progress(Progress &p) const {
+    if (!ps2::active_program().empty()) return false;  // Arcade History or Devil Within: another program in that memory
     p.money = word(kMoneyAt);
     p.unlock_count = word(kUnlockCountAt);
     return true;
 }
 
 bool Runtime::write_progress(const Progress &p, bool permanent) {
+    if (!ps2::active_program().empty()) return false;
     if (p.money > kMaxMoney || p.unlock_count > 0xFFFFu) return false;  // the game counts on: more than 9 is a real save
     std::memcpy(ps2::g_ram + kMoneyAt, &p.money, 4);
     std::memcpy(ps2::g_ram + kUnlockCountAt, &p.unlock_count, 4);

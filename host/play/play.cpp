@@ -8,6 +8,7 @@
 #include "monitor.hpp"
 
 #include "../irongs_observer.hpp"
+#include "coregs/caps.h"
 #include "ps2/system.hpp"
 
 #if T5_IRONCHEATS
@@ -83,6 +84,7 @@ bool parse(int argc, char **argv, Arguments &a) {
         else if (s == "--pad-script") a.pad_script = v;
         else if (s == "--menu-page") a.menu_page = std::atoi(v);
         else if (s == "--save-state") o.save_state_frame = number(), o.save_state_path = std::strchr(v, ':') ? std::strchr(v, ':') + 1 : "";
+        else if (s == "--load-state") a.load_state = v;
         else if (s == "--rtc") o.rtc = std::strtoll(v, nullptr, 10);
         else if (s == "--press-file") {
             std::ifstream in(v);
@@ -556,8 +558,6 @@ int Session::run(bool &restart) {
     journal_.close();
     const int code = game_.join();
     if (game_.failed()) complain("No se pudo iniciar el vídeo: " + game_.error());
-    else if (ps2::halt_reason().find("TK5DATA4.BIN") != std::string::npos)
-        complain("Devil Within e Historia Arcade son programas aparte del disco y no están en esta versión. El juego se cerrará; lo guardado en la tarjeta de memoria se conserva.");
     else if (code) complain("El juego se ha detenido: " + ps2::halt_reason());
     restart = restart_;
     return code;
@@ -653,6 +653,10 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
 
 int main(int argc, char **argv) {
     if (argc == 2 && std::string(argv[1]) == "--compile-shaders") return t5::compile_shaders();
+    if (argc == 2 && std::string(argv[1]) == "--caps") {  // IronAdvisor: what the graphics APIs of this machine offer
+        std::puts(coregs::caps::json(coregs::caps::probe_all()).c_str());
+        return std::fflush(stdout), 0;
+    }
     ps2::g_options.rtc = -1;  // the console's clock is the computer's
     Arguments a;
     if (!parse(argc, argv, a)) return usage();

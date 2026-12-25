@@ -101,7 +101,7 @@ double scale_value(const std::string &scale) {
     return v;
 }
 
-const std::array<Profile, 3> kProfiles = {{{"ahorro", "Ahorro", "1", "720", "fsr", "off", false}, {"equilibrado", "Equilibrado", "2", "1080", "fsr", "off", false}, {"calidad", "Calidad", "3", "1080", "fsr", "soft", false}}};
+const std::array<Profile, 3> kProfiles = {{{"ahorro", "Ahorro", "1", "720", "bilinear", "off", false}, {"equilibrado", "Equilibrado", "2", "1080", "bilinear", "off", false}, {"calidad", "Calidad", "3", "1080", "fsr", "soft", false}}};
 
 void apply_profile(Settings &s, const Profile &p) {
     s.scale = p.scale, s.output = p.output, s.upscale = p.upscale, s.sharpness = p.sharpness, s.fxaa = p.fxaa;
@@ -133,12 +133,16 @@ LoadReport load(const std::filesystem::path &file, Settings &s) {
     if (!in) return report;
     report.existed = true;
     std::string line;
+    bool filter = false;
     for (int n = 1; std::getline(in, line); ++n) {
         line = trim(line);
         if (line.empty() || line[0] == '#') continue;
         const auto eq = line.find('=');
+        if (eq != std::string::npos && trim(line.substr(0, eq)) == "upscale") filter = true;
         if (eq == std::string::npos || !set(s, trim(line.substr(0, eq)), trim(line.substr(eq + 1)))) report.problems.push_back("línea " + std::to_string(n) + ": " + line);
     }
+    // Until v0.1.0 a file without the line meant FSR, and its owner keeps it. New files have the line (bilinear).
+    if (!filter) s.upscale = "fsr";
     return report;
 }
 

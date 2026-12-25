@@ -4,10 +4,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace T5Launcher
 {
-    static class Lang
+    static partial class Lang
     {
         // Order of the columns below, and the code Tekken 5 gets in its console settings (host/play/game.cpp).
         public static readonly string[] Codes = { "en", "es", "fr", "de", "it" };
@@ -34,13 +35,13 @@ namespace T5Launcher
         public static string T(string key, params object[] args)
         {
             string[] row;
-            if (!Table.TryGetValue(key, out row)) return key;
+            if (!Table.TryGetValue(key, out row) && !Shell.TryGetValue(key, out row)) return key;
             string text = row[current];
             return args.Length == 0 ? text : string.Format(CultureInfo.InvariantCulture, text, args);
         }
 
-        public static IEnumerable<string> Keys { get { return Table.Keys; } }
-        public static string[] Row(string key) { return Table[key]; }
+        public static IEnumerable<string> Keys { get { return Table.Keys.Concat(Shell.Keys); } }
+        public static string[] Row(string key) { return Table.ContainsKey(key) ? Table[key] : Shell[key]; }
 
         static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]>
         {

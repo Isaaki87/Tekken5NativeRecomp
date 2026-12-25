@@ -30,7 +30,9 @@ struct Settings {
     bool profile = false;                // IronProfile: one line of renderer measures a second in user/logs
     std::string aspect = "4:3";          // 4:3, 16:9 (for the game's own wide setting), fill
     std::string video = "pal50";         // the game's own modes: pal50, pal60, 525p (host/video_mode.hpp)
-    std::string upscale = "fsr";         // how the picture is fitted to the screen: fsr (Lanczos when it shrinks), lanczos, bilinear
+    // How the picture is fitted to the screen: bilinear (since v0.2.0, for new installs: a file already written keeps its
+    // own), fsr (Lanczos when it shrinks), lanczos.
+    std::string upscale = "bilinear";
     std::string sharpness = "off";       // off, soft, medium, strong: FSR's own sharpening, not with bilinear
     bool fxaa = false;
     // mailbox (no tearing and never waits for the monitor), fifo (vsync: a late compositor holds the game back),

@@ -243,7 +243,7 @@ void Menu::build_image() {
                           "Veces la de PS2 (640x448). Independiente de la salida. Necesita reiniciar el juego."));
     items_.push_back(pick("API gráfica", s_.api, {{"auto", "Automática"}, {"vulkan", "Vulkan"}, {"d3d12", "DirectX 12"}, {"d3d11", "DirectX 11"}},
                           "Automática: Vulkan, luego DirectX 12, luego 11, según lo que tenga la tarjeta. Las tres dan la misma imagen. Necesita reiniciar el juego."));
-    items_.push_back(pick("Escalado a la pantalla", s_.upscale, {{"fsr", "FSR 1"}, {"lanczos", "Lanczos"}, {"bilinear", "Bilineal"}}, "FSR 1 al ampliar y Lanczos al reducir, como en Tekken 4. Necesita reiniciar el juego."));
+    items_.push_back(pick("Escalado a la pantalla", s_.upscale, {{"bilinear", "Bilineal"}, {"fsr", "FSR 1"}, {"lanczos", "Lanczos"}}, "Bilineal: el más ligero. FSR 1 y Lanczos: bordes más definidos, más trabajo para la gráfica. Necesita reiniciar el juego."));
     items_.push_back(pick("Nitidez", s_.sharpness, {{"off", "No"}, {"soft", "Suave"}, {"medium", "Media"}, {"strong", "Fuerte"}}, "Realce RCAS de FSR. No actúa con el escalado bilineal. Necesita reiniciar el juego."));
     items_.push_back(toggle("Suavizado de bordes", s_.fxaa, "FXAA. Suaviza también un poco los textos. Necesita reiniciar el juego."));
     items_.push_back(pick("Formato de imagen", s_.aspect, {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"fill", "Llenar la pantalla"}}, "La consola recibe el formato al arrancar. Si el juego conserva otro ajuste, revisa PANORÁMICO en AJUSTES DE PANTALLA."));

@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #ifdef _WIN32
@@ -78,6 +79,14 @@ struct Timed {
 }
 
 void IronGsObserver::gif(int path, const std::uint8_t *data, std::size_t bytes) {
+    // Lab: T5_DUMP_GIF=<vblank>:<count>:<file> writes the GIF data of those VBlanks: path, size, bytes.
+    static const char *dump = std::getenv("T5_DUMP_GIF");
+    if (dump) [[unlikely]] {
+        static const std::uint64_t first = std::strtoull(dump, nullptr, 10), count = std::strtoull(std::strchr(dump, ':') + 1, nullptr, 10);
+        static std::FILE *file = std::fopen(std::strchr(std::strchr(dump, ':') + 1, ':') + 1, "wb");
+        const std::uint32_t head[2] = {static_cast<std::uint32_t>(path), static_cast<std::uint32_t>(bytes)};
+        if (file && t_.vblanks >= first && t_.vblanks < first + count) std::fwrite(head, 1, sizeof head, file), std::fwrite(data, 1, bytes, file), std::fflush(file);
+    }
     const Timed timed(t_.host_us);
     r_.gif_transfer(path, data, bytes);
     ++t_.gif_calls;

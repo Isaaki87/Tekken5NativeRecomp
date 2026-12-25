@@ -84,7 +84,7 @@ namespace T5Launcher
             set
             {
                 SetSetting("language", value);
-                var g = new Ini(P.GameIni);
+                var g = GameSettings.Open(P);
                 g.Set("language", value);
                 g.Save();
             }
@@ -95,7 +95,7 @@ namespace T5Launcher
             get { return new Ini(P.GameIni).Get("iso", ""); }
             set
             {
-                var g = new Ini(P.GameIni);
+                var g = GameSettings.Open(P);
                 if (g.Get("iso", null) == value) return;  // the player's file is rewritten only for a change
                 g.Set("iso", value);
                 g.Save();
@@ -254,14 +254,15 @@ namespace T5Launcher
             }
         }
 
-        public Process StartGame(bool setup)
+        // setup: the game's own menu first, at one of its pages (host/play/menu.cpp; 0: the first one).
+        public Process StartGame(bool setup, int page = 0)
         {
             if (!GameReady()) throw new InvalidOperationException(Lang.T("not_verified", "tekken5.exe"));
             if (Prebuilt && !setup && !DiscReady) throw new InvalidOperationException(Lang.T(string.IsNullOrEmpty(Iso) ? "disc_none" : "disc_bad"));
-            var g = new Ini(P.GameIni);
+            var g = GameSettings.Open(P);
             g.Set("language", Lang.Code);
             g.Save();
-            var psi = new ProcessStartInfo(GameExe, "--user-dir \"" + P.User + "\"" + (setup ? " --setup" : ""))
+            var psi = new ProcessStartInfo(GameExe, "--user-dir \"" + P.User + "\"" + (setup ? " --setup" + (page > 0 ? " --menu-page " + page : "") : ""))
             {
                 UseShellExecute = false,
                 WorkingDirectory = P.Version(S.Current),

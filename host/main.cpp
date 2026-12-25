@@ -15,6 +15,7 @@
 #include "threads.hpp"
 #include "video_mode.hpp"
 #include "cheats_cli.hpp"
+#include "dw_bot.hpp"
 #include "watch.hpp"
 
 #include "ps2/system.hpp"
@@ -25,6 +26,7 @@
 #include <cstdlib>
 #include <memory>
 #include <fstream>
+#include <map>
 #include <string>
 
 namespace {
@@ -176,13 +178,26 @@ int main(int argc, char **argv) {
             return 1;
         }
     }
+    // Laboratory only (t5run): T5_POKE_AT=<frame>:<address>:<32-bit value>[,...], in hexadecimal but for the frame.
+    std::multimap<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> pokes;
+    if (const char *s = std::getenv("T5_POKE_AT"))
+        for (unsigned long long frame; *s;) {
+            unsigned address = 0, value = 0;
+            int used = 0;
+            if (std::sscanf(s, "%llu:%x:%x%n", &frame, &address, &value, &used) != 3) return usage();
+            pokes.emplace(frame, std::pair{address, value});
+            s += used;
+            if (*s == ',') ++s;
+        }
     o.on_vblank = [&] {
+        for (auto [p, end] = pokes.equal_range(ps2::frame_count()); p != end; ++p) std::memcpy(ps2::g_ram + (p->second.first & 0x01FFFFFFu), &p->second.second, 4);
         video.step(ps2::frame_count());
         if (auditing) audit.vblank();
 #ifdef T5_PROFILE
         if (!profile.empty() && ps2::frame_count() == std::max<std::uint64_t>(profile_from, 1)) t5::profile::start();
 #endif
         t5::cheats_cli::vblank();
+        t5::dw_bot::vblank();
         runner.vblank();
     };
     t5::watch::install_from_env();  // IronCheats research

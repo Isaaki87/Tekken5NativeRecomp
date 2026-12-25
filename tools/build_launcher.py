@@ -11,13 +11,14 @@ import argparse
 import hashlib
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSC = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe"
 REFS = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
-ASSEMBLIES = ["mscorlib", "System", "System.Core", "System.Drawing", "System.Windows.Forms", "System.IO.Compression", "System.IO.Compression.FileSystem", "System.Web.Extensions"]
+ASSEMBLIES = ["mscorlib", "System", "System.Core", "System.Drawing", "System.Windows.Forms", "System.IO.Compression", "System.IO.Compression.FileSystem", "System.Web.Extensions", "System.Xaml", "WindowsBase", "PresentationCore", "PresentationFramework"]
 API = "https://api.github.com/repos/Isaaki87/Tekken5NativeRecomp"
 CLANG = "23.1.4"
 
@@ -28,6 +29,20 @@ def csc(out, sources, target, extra=()):
            f"-target:{target}", "-platform:anycpu", "-pathmap:" + str(ROOT) + "=.", f"-out:{out}", *refs, *extra, *map(str, sources)]
     subprocess.run(cmd, check=True)
     print(f"{out}  {hashlib.sha256(pathlib.Path(out).read_bytes()).hexdigest()}")
+
+
+def menu_words(out):
+    """The game's menu texts (host/play), one a line: Spanish, English, French, German, Italian. Where the game says that a
+    setting needs a restart, the launcher, with the game closed, says nothing."""
+    text = r'"((?:[^"\\]|\\.)*)"'
+    entry = re.compile(r"\{" + text + r",\s*\{" + r",\s*".join([text] * 4) + r"\}\}")
+    restart = re.compile(r"\s*(Necesita reiniciar el juego|Needs a game restart|Redémarrage( du jeu)? requis|(Spiel-)?Neustart nötig|Serve riavviare( il gioco)?)\.$")
+    rows = {}
+    for name in ("menu_text.hpp", "cheats_text.hpp"):
+        for m in entry.finditer((ROOT / "host" / "play" / name).read_text(encoding="utf-8")):
+            words = [re.sub(r"\\(.)", r"\1", w) for w in m.groups()]
+            rows.setdefault(words[0], [words[0]] + [restart.sub("", w) for w in words[1:]] + [restart.sub("", words[0])])
+    out.write_text("".join("\t".join(r) + "\n" for r in rows.values()), encoding="utf-8", newline="\n")
 
 
 def main():
@@ -54,11 +69,13 @@ def main():
         f'        public const string DiscSha256 = "aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce";\n'
         f'        public const string PublicKey = "{key}";\n'
         "    }\n}\n", encoding="utf-8", newline="\n")
-    sources = sorted((ROOT / "launcher").glob("*.cs")) + [gen]
+    sources = sorted((ROOT / "launcher").rglob("*.cs")) + [gen]
     extra = ["-win32manifest:" + str(ROOT / "launcher" / "app.manifest")]
     icon = ROOT / "launcher" / "t5.ico"
     if icon.exists():
-        extra.append("-win32icon:" + str(icon))
+        extra += ["-win32icon:" + str(icon), f"-resource:{icon},t5.ico"]
+    menu_words(out / "menu.tsv")
+    extra.append(f"-resource:{out / 'menu.tsv'},menu.tsv")
     csc(out / "Tekken5Launcher.exe", sources, "winexe", extra)
     if o.signer:
         csc(out / "t5sign.exe", [ROOT / "tools" / "sign" / "t5sign.cs"], "exe")

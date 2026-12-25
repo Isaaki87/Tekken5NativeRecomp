@@ -18,13 +18,15 @@
 //                       generation downloads from Microsoft when this PC has no matching Visual Studio
 //   --tools             what the generation still has to download, and the space it needs
 //   --diagnostics <file>  write a diagnostic report without personal data
+//   --advise [--apply]  IronAdvisor: measures this PC (exit 6: the tests could not be completed); --apply keeps its choice
 //   --texts             every text in the five languages, tab separated (translation check)
 using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Threading;
 
 namespace T5Launcher
 {
@@ -43,7 +45,7 @@ namespace T5Launcher
             if (r >= 0 && r + 1 < args.Length) root = args[r + 1];
             var paths = root != null ? new Paths(root) : Paths.Locate(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'));
             var app = new App(paths);
-            bool cli = args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && a != "--root" && a != "--after-update" && a != "--shot");
+            bool cli = args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && a != "--root" && a != "--after-update" && a != "--shot" && a != "--shot-page" && a != "--shot-language");
             if (cli)
             {
                 Console = true;
@@ -58,36 +60,35 @@ namespace T5Launcher
                     return 1;
                 }
             }
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
             if (!app.Open())
             {
                 Lang.Set(Lang.FromWindows());
-                MessageBox.Show(app.LastError, "Tekken 5 Native Recomp", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(app.LastError, "Tekken 5 Native Recomp", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
-            Lang.Set(app.Language);
-            var form = new MainForm(app, args.Contains("--after-update"));
-            int shot = Array.IndexOf(args, "--shot");
-            if (shot >= 0 && shot + 1 < args.Length)
+            string words = Value(args, "--shot-language");
+            Lang.Set(words ?? app.Language);
+            var program = new Application();
+            var window = new MainWindow(app, args.Contains("--after-update"));
+            string png = Value(args, "--shot");
+            if (png != null)
             {
-                // Documentation and certification: draws the window once it has settled, saves it as PNG and closes.
-                string png = args[shot + 1];
-                var t = new System.Windows.Forms.Timer { Interval = 3000 };
+                // Documentation and certification: draws a page once the window has settled, saves it as PNG and closes.
+                var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
                 t.Tick += (s, e) =>
                 {
                     t.Stop();
-                    using (var bmp = new System.Drawing.Bitmap(form.Width, form.Height))
-                    {
-                        form.DrawToBitmap(bmp, new System.Drawing.Rectangle(0, 0, bmp.Width, bmp.Height));
-                        bmp.Save(png, System.Drawing.Imaging.ImageFormat.Png);
-                    }
-                    form.Close();
+                    window.Shell.Save(png);
+                    window.Shell.Window.Close();
                 };
-                form.Shown += (s, e) => t.Start();
+                window.Shell.Window.Loaded += (s, e) =>
+                {
+                    string page = Value(args, "--shot-page");
+                    if (page != null) window.Shell.Open(page);
+                    t.Start();
+                };
             }
-            Application.Run(form);
-            return 0;
+            return program.Run(window.Shell.Window);
         }
 
         static void Say(string s) { System.Console.WriteLine(s); }
@@ -240,6 +241,17 @@ namespace T5Launcher
                 }
                 if (progress) Say("progress 1 " + Lang.T("gen_ready", app.S.Current));
                 Say("generated: " + app.GameExe);
+            }
+            // IronAdvisor without the window: measures, records, and with --apply also writes the settings.
+            if (args.Contains("--advise"))
+            {
+                if (app.Prebuilt && !app.DiscReady) app.Prepare(CancellationToken.None);
+                var advice = AdvisorRecord.Measure(app, CancellationToken.None, (text, f) => Say(text));
+                foreach (var line in advice.MachineLines.Concat(advice.ResultLines)) Say(line);
+                Say(advice.Text());
+                Say(string.Format(System.Globalization.CultureInfo.InvariantCulture, "seconds: {0:0.0}", advice.Seconds));
+                if (args.Contains("--apply")) advice.Apply(app.P);
+                return advice.Choice.Measured ? 0 : 6;
             }
             if (args.Contains("--play") && !app.GameReady())
             {
