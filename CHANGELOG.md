@@ -2,6 +2,20 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] — in development
+
+### NTSC-U edition
+- The American edition (SLUS-21059) has its own native program, `tekken5us.exe`, beside PAL's. The launcher tells the edition by the disc image; the
+  player chooses nothing. Settings, memory card, cheats and captures of NTSC-U are in `user/ntsc-u`; PAL's stay where they were.
+
+### Launcher
+- New look and structure: a main menu, pages that open one from another, and a folder for its pictures (`docs/TEMAS_LAUNCHER.md`). No scroll bars at
+  1280 x 720 or more.
+- IronAdvisor and IronCheats are called Benchmark and Cheats in the menus. Their files and names inside are the same.
+- An edition used for the first time starts with the picture, sound and button settings of the other one.
+- A disc image of any other game or edition is named and refused, and the one in use stays.
+- While the game runs the launcher has no window, pictures or timers.
+
 ## [0.2.0] — Technical Preview — 2026-12-25
 
 ### Four more games of the disc

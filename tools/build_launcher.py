@@ -66,7 +66,6 @@ def main():
         f'        public const string Channel = "{o.channel}";\n'
         f'        public const string ReleasesApi = "{o.api}";\n'
         f'        public const string Clang = "{CLANG}";\n'
-        f'        public const string DiscSha256 = "aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce";\n'
         f'        public const string PublicKey = "{key}";\n'
         "    }\n}\n", encoding="utf-8", newline="\n")
     sources = sorted((ROOT / "launcher").rglob("*.cs")) + [gen]

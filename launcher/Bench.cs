@@ -105,7 +105,7 @@ namespace T5Launcher
         // The shaders the tests compiled for the chosen API serve the player's own game.
         public void KeepShaders(string folder, string api)
         {
-            string from = Path.Combine(folder, api, "user", "shaders"), to = Path.Combine(app.P.User, "shaders");
+            string from = Path.Combine(folder, api, "user", "shaders"), to = Path.Combine(app.P.Game, "shaders");
             if (!Directory.Exists(from)) return;
             foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
             {

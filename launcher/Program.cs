@@ -45,7 +45,7 @@ namespace T5Launcher
             if (r >= 0 && r + 1 < args.Length) root = args[r + 1];
             var paths = root != null ? new Paths(root) : Paths.Locate(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'));
             var app = new App(paths);
-            bool cli = args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && a != "--root" && a != "--after-update" && a != "--shot" && a != "--shot-page" && a != "--shot-language");
+            bool cli = args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && a != "--root" && a != "--after-update" && a != "--shot" && a != "--shot-page" && a != "--shot-language" && a != "--shot-size" && a != "--shot-all");
             if (cli)
             {
                 Console = true;
@@ -78,7 +78,8 @@ namespace T5Launcher
                 t.Tick += (s, e) =>
                 {
                     t.Stop();
-                    window.Shell.Save(png);
+                    var size = (Value(args, "--shot-size") ?? "0x0").Split('x');
+                    window.Shell.Save(png, int.Parse(size[0]), int.Parse(size[1]));
                     window.Shell.Window.Close();
                 };
                 window.Shell.Window.Loaded += (s, e) =>
@@ -88,6 +89,8 @@ namespace T5Launcher
                     t.Start();
                 };
             }
+            string all = Value(args, "--shot-all");
+            if (all != null) window.Shell.Window.Loaded += (s, e) => window.Shell.Window.Dispatcher.BeginInvoke(new Action(() => { window.Certify(all); window.Shell.Window.Close(); }), DispatcherPriority.ApplicationIdle);
             return program.Run(window.Shell.Window);
         }
 
@@ -213,7 +216,7 @@ namespace T5Launcher
                     Say(app.LastError);
                     return 1;
                 }
-                if (progress) Say("progress 1 " + Lang.T("disc_ok"));
+                if (progress) Say("progress 1 " + Lang.T("disc_ok", app.Edition.Label));
                 Say("ready: " + app.GameExe);
             }
             bool generate = !app.Prebuilt && (args.Contains("--generate") || args.Contains("--prepare"));
@@ -275,7 +278,7 @@ namespace T5Launcher
             {
                 Say("launcher " + BuildInfo.Version + "; current " + app.S.Current + "; previous " + (app.S.Previous == "" ? "-" : app.S.Previous)
                     + "; game " + (app.Prebuilt ? (app.GameReady() ? "prebuilt" : "prebuilt damaged") : app.GameReady() ? "generated" : "not generated")
-                    + (app.Prebuilt ? "; disc " + (app.DiscReady ? "verified" : "not verified") : "") + "; language " + Lang.Code + "; channel " + app.Channel + "; auto " + (app.AutoUpdate ? 1 : 0));
+                    + (app.Prebuilt ? "; disc " + (app.DiscReady ? "verified" : "not verified") : "") + "; edition " + app.Edition.Id + "; language " + Lang.Code + "; channel " + app.Channel + "; auto " + (app.AutoUpdate ? 1 : 0));
             }
             return code;
         }

@@ -23,7 +23,7 @@ namespace T5Launcher
         public bool Applied;
         public double Seconds;
 
-        static string FileOf(Paths p) { return Path.Combine(p.User, "ironadvisor.json"); }
+        static string FileOf(Paths p) { return Path.Combine(p.Game, "ironadvisor.json"); }
 
         public static AdvisorRecord Measure(App app, CancellationToken cancel, Action<string, double> report)
         {
@@ -109,7 +109,7 @@ namespace T5Launcher
         // The records are plain fields: the serializer writes and reads them as they are.
         public void Save(Paths p)
         {
-            Directory.CreateDirectory(p.User);
+            Directory.CreateDirectory(p.Game);
             foreach (var r in Results.Concat(Choice.Basis == null ? new BenchResult[0] : new[] { Choice.Basis })) r.Job.Folder = r.Job.StateFile = null;  // paths of this PC
             Files.WriteAtomic(FileOf(p), Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(this)));
         }

@@ -146,7 +146,7 @@ namespace T5Launcher
             return string.Join("\n", lines) + "\n";
         }
 
-        // The whole image, with the SHA-256 of Windows: the reference dump of Tekken 5 PAL, SCES-53202.
+        // The whole image, with the SHA-256 of Windows: the reference dump of its edition (Edition.cs).
         string DiscSha256(string iso, CancellationToken cancel)
         {
             using (var f = new FileStream(iso, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan))
@@ -171,13 +171,13 @@ namespace T5Launcher
         {
             var fi = new FileInfo(iso);
             if (!fi.Exists) return false;
-            var ini = new Ini(Path.Combine(p.Work, "disc.ini"));
+            var ini = new Ini(Path.Combine(p.Work, p.Edition.DiscRecord));
             return ini.Get("iso") == fi.FullName && ini.Get("size") == fi.Length.ToString(CultureInfo.InvariantCulture)
                 && ini.Get("time") == fi.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) && ini.Get("verified") == "1";
         }
 
-        // The player's image is the reference dump of Tekken 5 PAL (SCES-53202): t5disc reads its volume, then the
-        // SHA-256 of the whole image. Remembered for that file (path, size, time) in work/disc.ini.
+        // The player's image is the reference dump of the edition in use: t5disc reads its volume, then the SHA-256 of the
+        // whole image. Remembered for that file (path, size, time) in work/, one record for each edition.
         public void VerifyDisc(string iso, Dictionary<string, string> env, CancellationToken cancel)
         {
             string t5disc = Tool("t5disc.exe");
@@ -198,8 +198,8 @@ namespace T5Launcher
                 }
                 string whole = DiscSha256(fi.FullName, cancel);
                 Write("disc sha256 " + whole);
-                if (whole != BuildInfo.DiscSha256) throw new WrongDiscException(Lang.T("disc_bad"));
-                var ini = new Ini(Path.Combine(paths.Work, "disc.ini"));
+                if (whole != paths.Edition.Sha256) throw new WrongDiscException(Lang.T("disc_bad"));
+                var ini = new Ini(Path.Combine(paths.Work, paths.Edition.DiscRecord));
                 ini.Set("iso", fi.FullName);
                 ini.Set("size", fi.Length.ToString(CultureInfo.InvariantCulture));
                 ini.Set("time", fi.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture));

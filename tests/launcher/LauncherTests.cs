@@ -158,6 +158,90 @@ namespace T5Launcher
             Check(string.IsNullOrEmpty(c.PendingName), "and can be cancelled");
         }
 
+        // The first sectors of a disc image whose root directory has that program.
+        static string Image(string name, string boot, long size)
+        {
+            string file = Path.Combine(work, name);
+            using (var f = File.Create(file))
+            {
+                var s = new byte[2048];
+                s[0] = 1;
+                Encoding.ASCII.GetBytes("CD001").CopyTo(s, 1);
+                BitConverter.GetBytes(20u).CopyTo(s, 158);
+                BitConverter.GetBytes(2048u).CopyTo(s, 166);
+                f.Position = 16 * 2048;
+                f.Write(s, 0, 2048);
+                f.Position = 20 * 2048;
+                var d = Encoding.ASCII.GetBytes("....SYSTEM.CNF;1...." + boot + ";1..");
+                f.Write(d, 0, d.Length);
+                f.SetLength(size);
+            }
+            return file;
+        }
+
+        static void EditionCases()
+        {
+            string pal = Image("pal.iso", "SCES_532.02", 100000), us = Image("us.iso", "SLUS_210.59", 100000), jp = Image("jp.iso", "SLPS_255.10", 100000), none = Path.Combine(work, "text.iso");
+            File.WriteAllText(none, "not a disc");
+            Check(Edition.Of(pal) == Edition.Pal && Edition.Of(us) == Edition.Us, "the edition of an image");
+            Check(Edition.Of(jp) == null && Edition.SerialOf(jp) == "SLPS-25510", "another edition is named and refused");
+            Check(Edition.Of(none) == null && Edition.SerialOf(none) == null && Edition.Of(Path.Combine(work, "missing.iso")) == null, "not a disc");
+            Check(!Edition.Candidate(pal), "the search looks at the size too");
+
+            // A player of PAL with settings, a card, cheats; then the American disc; then back.
+            var p = Install("editions", "iso = " + pal + "\nscale = 1.5\nvideo = pal60\nkey.p1.cross = 27\nlanguage = es\n");
+            string card = Path.Combine(p.User, "memcard1.ps2"), cheats = Path.Combine(p.User, "ironcheats.ini");
+            File.WriteAllText(card, "pal card");
+            File.WriteAllText(cheats, "enabled = 1\n");
+            var app = new App(p);
+            string before = File.ReadAllText(p.GameIni);
+            app.Iso = pal;
+            Check(app.Edition == Edition.Pal && File.ReadAllText(p.GameIni) == before, "PAL stays as it was");
+            app.Iso = us;
+            var g = new GameSettings(p);
+            Check(app.Edition == Edition.Us && p.GameIni == Path.Combine(p.User, "ntsc-u", "tekken5.ini") && app.Iso == us, "the American disc brings its edition");
+            Check(g["scale"] == "1.5" && g["upscale"] == "fsr" && File.ReadAllText(p.GameIni).Contains("key.p1.cross = 27") && g["video"] == "ntsc", "first use: the player's own settings, the edition's video mode");
+            Check(!g.CheatsOn && new CardCopies(p).Card == Path.Combine(p.User, "ntsc-u", "memcard1.ps2"), "its own card and cheats");
+            g["scale"] = "2";
+            g.Reset();
+            Check(new GameSettings(p)["video"] == "ntsc", "factory settings of the edition");
+            app.Iso = none;
+            Check(app.Edition == Edition.Us, "a file that is no disc does not change the edition");
+            Check(app.IsoOf(Edition.Pal) == pal, "the other disc is remembered");
+            app.Iso = pal;
+            Check(app.Edition == Edition.Pal && File.ReadAllText(p.GameIni) == before && File.ReadAllText(card) == "pal card" && File.ReadAllText(cheats) == "enabled = 1\n", "back to PAL: nothing of it was touched");
+            app.Iso = us;
+            Check(new GameSettings(p)["scale"] == "2", "and the American settings are still there");
+        }
+
+        static void ThemeCases()
+        {
+            string a = Path.Combine(work, "mine"), b = Path.Combine(work, "theirs");
+            foreach (var x in new[] { a, b }) Directory.CreateDirectory(Path.Combine(x, "characters"));
+            File.WriteAllText(Path.Combine(b, "theme.ini"), "# a theme\naccent = #102030\nlogo_x = 12.5\nlogo = ..\\secret.png\ngold = nonsense\n");
+            foreach (var x in new[] { a + "\\characters\\lee.png", b + "\\characters\\lee.png", b + "\\characters\\nina.png", b + "\\characters\\jin.png" }) File.WriteAllText(x, "no picture");
+            var t = new Theme();
+            t.Load(new[] { a, b, Path.Combine(work, "nowhere") });
+            Check(t.Folder == b && t.Accent == "#FF102030" && t.Number("logo_x", 0) == 12.5 && t.Gold == "#FFFFD27A", "a theme's values, and the launcher's own for a bad one");
+            Check(t.Picture("logo", "logo.png", 100) == null && Theme.Read(a + "\\characters\\lee.png", 100) == null, "no picture from outside the folder, nor a broken one");
+            var all = t.Characters();
+            Check(all.Count == 3 && all.Any(x => x.StartsWith(a, StringComparison.OrdinalIgnoreCase)), "each character once, the player's own first");
+            var chance = new Random(3);
+            string last = "jin|lee";
+            bool good = true;
+            for (int i = 0; i < 200; ++i)
+            {
+                var two = Theme.Pair(all, last, chance).Select(Path.GetFileNameWithoutExtension).ToArray();
+                good &= two.Length == 2 && two[0] != two[1] && !(last.Split('|').Contains(two[0]) && last.Split('|').Contains(two[1]));
+                last = string.Join("|", two);
+            }
+            Check(good, "two different characters, never the two of the last time");
+            Check(Theme.Pair(new string[0], "", chance).Length == 0 && Theme.Pair(new[] { "a" }, "", chance).Length == 1 && Theme.Pair(new[] { "a", "b" }, "a|b", chance).Length == 2, "few characters");
+            var none = new Theme();
+            none.Load(new string[0]);
+            Check(none.Characters().Count == 0 && none.Picture("logo", "logo.png", 100) == null, "no theme");
+        }
+
         static void TextCases()
         {
             foreach (var k in Lang.Keys)
@@ -170,7 +254,7 @@ namespace T5Launcher
             // Every text the pages take from the game's menu is there.
             var source = File.ReadAllText(Environment.GetEnvironmentVariable("T5_UI"));
             Lang.Set("en");
-            var same = new[] { "Vulkan", "DirectX 12", "DirectX 11", "FSR 1", "Lanczos", "PAL 50 Hz (original)", "PAL 60 Hz", "4:3 (original)", "16:9", "1280 x 720", "1600 x 900", "1920 x 1080", "SSE2", "SSE4.1", "AVX2", "preview" };  // in any language
+            var same = new[] { "Vulkan", "DirectX 12", "DirectX 11", "FSR 1", "Lanczos", "PAL 50 Hz (original)", "PAL 60 Hz", "NTSC 60 Hz (original)", "4:3 (original)", "16:9", "1280 x 720", "1600 x 900", "1920 x 1080", "SSE2", "SSE4.1", "AVX2", "preview" };  // in any language
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(source, "Lang\\.M\\(\"([^\"]+)\"\\)|\\{ \"[^\"]+\", \"([^\"]+)\" \\}|(?:Choice|Flag|Cheat)\\(p, \"[^\"]+\", \"([^\"]+)\"(?:, [A-Z][a-z]+)?, \"([^\"]+)\""))
                 for (int i = 1; i <= 4; ++i)
                     if (m.Groups[i].Success) Check(same.Contains(m.Groups[i].Value) || Lang.HasMenu(m.Groups[i].Value), "menu text: " + m.Groups[i].Value);
@@ -190,6 +274,8 @@ namespace T5Launcher
             AdvisorCases();
             SettingsCases();
             CardCases();
+            EditionCases();
+            ThemeCases();
             TextCases();
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;

@@ -112,6 +112,7 @@ namespace T5Launcher
             L("install folder: " + app.P.Root);
             L("");
             L("[game]");
+            L("edition in use: " + app.Edition.Serial);
             L("disc image chosen: " + (string.IsNullOrEmpty(app.Iso) ? "no" : File.Exists(app.Iso) ? "yes, " + new FileInfo(app.Iso).Length + " bytes" : "yes, missing"));
             L("disc verified: " + (!string.IsNullOrEmpty(app.Iso) && Generator.DiscVerified(app.P, app.Iso)));
             L(app.Prebuilt ? "game: built in the package, file verified: " + app.GameReady() : "game generated: " + app.GameReady());
