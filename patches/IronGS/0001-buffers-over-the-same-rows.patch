@@ -1,0 +1,384 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t5 <t5@localhost>
+Date: Thu, 31 Dec 2026 22:40:17 +0100
+Subject: [PATCH] Two frame buffers over the same rows are one picture memory
+ (Tekken 5, Burning Temple's heat haze)
+
+---
+ src/config/irongs_switches.def |  1 +
+ src/core2/core2_gpu.cpp        |  8 +--
+ src/core2/core2_gpu.hpp        |  2 +-
+ src/core2/core2_gpu_dx11.cpp   | 12 ++---
+ src/core2/core2_gpu_dx11.hpp   |  2 +-
+ src/core2/core2_gpu_dx12.cpp   | 12 ++---
+ src/core2/core2_gpu_dx12.hpp   |  2 +-
+ src/core2/core2_renderer.cpp   | 94 +++++++++++++++++++++++++++++++++-
+ src/core2/core2_scale.hpp      |  3 ++
+ src/core2/gs_device.hpp        |  2 +-
+ 10 files changed, 116 insertions(+), 22 deletions(-)
+
+diff --git a/src/config/irongs_switches.def b/src/config/irongs_switches.def
+index 405c749..baae077 100644
+--- a/src/config/irongs_switches.def
++++ b/src/config/irongs_switches.def
+@@ -116,6 +116,7 @@ IRONGS_SWITCH(COREGS_CORE2_SPRITE_UVCLAMP_SPRITE, production, raw, 0)
+ IRONGS_SWITCH(COREGS_CORE2_STORE_BEFORE_WRITE, experiment, flag, 1)
+ IRONGS_SWITCH(COREGS_CORE2_STORE_LAZY, experiment, flag, 0)
+ IRONGS_SWITCH(COREGS_CORE2_SEAM_WELD, experiment, flag, 0)
++IRONGS_SWITCH(COREGS_CORE2_SHARED_ROWS, experiment, flag, 1)
+ IRONGS_SWITCH(COREGS_CORE2_STORE_CENSUS, diagnostic, raw, 0)
+ IRONGS_SWITCH(COREGS_CORE2_STORE_SKIP_WHOLE, experiment, flag, 1)
+ IRONGS_SWITCH(COREGS_CORE2_STORE_TRACE, diagnostic, raw, 0)
+diff --git a/src/core2/core2_gpu.cpp b/src/core2/core2_gpu.cpp
+index 0583408..607832a 100644
+--- a/src/core2/core2_gpu.cpp
++++ b/src/core2/core2_gpu.cpp
+@@ -3354,7 +3354,7 @@ void Gpu::ImageSize(ImageId id, std::uint32_t &nativeWidth, std::uint32_t &nativ
+ }
+ 
+ bool Gpu::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1,
+-                    std::string &error) {
++                    std::string &error, std::int32_t down) {
+   Impl &s = *impl_;
+   const Image *source = s.image_of(from);
+   const Image *destination = s.image_of(to);
+@@ -3366,8 +3366,8 @@ bool Gpu::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0,
+   const std::int32_t right = std::min<std::int32_t>({x1 + 1, static_cast<std::int32_t>(source->nativeWidth),
+                                                      static_cast<std::int32_t>(destination->nativeWidth)});
+   const std::int32_t bottom = std::min<std::int32_t>({y1 + 1, static_cast<std::int32_t>(source->nativeHeight),
+-                                                      static_cast<std::int32_t>(destination->nativeHeight)});
+-  const std::int32_t left = std::max(x0, 0), top = std::max(y0, 0);
++                                                      static_cast<std::int32_t>(destination->nativeHeight) - down});
++  const std::int32_t left = std::max(x0, 0), top = std::max({y0, 0, -down});
+   if (right <= left || bottom <= top || source->scale != destination->scale) return true;
+   if (!s.begin_recording(error)) return false;
+   s.outside_pass();
+@@ -3376,7 +3376,7 @@ bool Gpu::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0,
+   region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+   region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+   region.srcOffset = {sc.First(left), sc.First(top), 0};
+-  region.dstOffset = region.srcOffset;
++  region.dstOffset = {sc.First(left), sc.First(top) + ShiftRows(sc, down), 0};
+   region.extent = {static_cast<std::uint32_t>(sc.First(right) - sc.First(left)), static_cast<std::uint32_t>(sc.First(bottom) - sc.First(top)), 1};
+   coregs_hwd_vkCmdCopyImage(s.cmd, source->image, VK_IMAGE_LAYOUT_GENERAL, destination->image, VK_IMAGE_LAYOUT_GENERAL,
+                          1, &region);
+diff --git a/src/core2/core2_gpu.hpp b/src/core2/core2_gpu.hpp
+index 520e345..72599a9 100644
+--- a/src/core2/core2_gpu.hpp
++++ b/src/core2/core2_gpu.hpp
+@@ -65,7 +65,7 @@ public:
+     bool CopyShifted(ImageId from, ImageId to, std::int32_t dx, std::int32_t dy, std::string &error) override;
+     // Copies a native rectangle of one image into another at the same position, at scale (2.4a, same format class).
+     bool CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1,
+-                   std::string &error) override;
++                   std::string &error, std::int32_t down = 0) override;
+ 
+     // Texture atlas (1x, decoded RGBA8 texels from GS memory). Allocate returns false when the atlas is full; the
+     // caller then forgets every cached place and calls ResetAtlas.
+diff --git a/src/core2/core2_gpu_dx11.cpp b/src/core2/core2_gpu_dx11.cpp
+index 9978dfb..77ae0d3 100644
+--- a/src/core2/core2_gpu_dx11.cpp
++++ b/src/core2/core2_gpu_dx11.cpp
+@@ -719,9 +719,9 @@ struct GpuDx11::Impl {
+   void kernel_push(const std::uint32_t *push, std::uint32_t words) { constants(kernelConstants.Get(), push, words * 4u); }
+   void groups(std::uint32_t width, std::uint32_t height) { context->Dispatch((width + 7u) / 8u, (height + 7u) / 8u, 1); }
+ 
+-  void copy_rect(const Image &from, const Image &to, std::uint32_t x0, std::uint32_t y0, std::uint32_t x1, std::uint32_t y1) {
++  void copy_rect(const Image &from, const Image &to, std::uint32_t x0, std::uint32_t y0, std::uint32_t x1, std::uint32_t y1, std::int32_t down = 0) {
+     const D3D11_BOX box{x0, y0, 0, x1, y1, 1};
+-    context->CopySubresourceRegion(to.image.Get(), 0, x0, y0, 0, from.image.Get(), 0, &box);
++    context->CopySubresourceRegion(to.image.Get(), 0, x0, y0 + static_cast<std::uint32_t>(down), 0, from.image.Get(), 0, &box);
+   }
+   void upload(const Image &image, std::uint32_t x, std::uint32_t y, std::uint32_t width, std::uint32_t height, const std::uint32_t *texels) {
+     if (width == 0 || height == 0) return;
+@@ -1108,7 +1108,7 @@ void GpuDx11::ImageSize(ImageId id, std::uint32_t &nativeWidth, std::uint32_t &n
+   nativeHeight = image ? image->nativeHeight : 0;
+ }
+ 
+-bool GpuDx11::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error) {
++bool GpuDx11::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error, std::int32_t down) {
+   Impl &s = *impl_;
+   const Image *source = s.image_of(from), *destination = s.image_of(to);
+   if (!source || !destination) {
+@@ -1117,13 +1117,13 @@ bool GpuDx11::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t
+   }
+   const RasterScale sc = source->scale;
+   const std::int32_t right = std::min<std::int32_t>({x1 + 1, static_cast<std::int32_t>(source->nativeWidth), static_cast<std::int32_t>(destination->nativeWidth)});
+-  const std::int32_t bottom = std::min<std::int32_t>({y1 + 1, static_cast<std::int32_t>(source->nativeHeight), static_cast<std::int32_t>(destination->nativeHeight)});
+-  const std::int32_t left = std::max(x0, 0), top = std::max(y0, 0);
++  const std::int32_t bottom = std::min<std::int32_t>({y1 + 1, static_cast<std::int32_t>(source->nativeHeight), static_cast<std::int32_t>(destination->nativeHeight) - down});
++  const std::int32_t left = std::max(x0, 0), top = std::max({y0, 0, -down});
+   if (right <= left || bottom <= top || source->scale != destination->scale) return true;
+   if (!s.begin_recording(error)) return false;
+   s.touch({Use(source)}, {Use(destination)});
+   s.copy_rect(*source, *destination, static_cast<std::uint32_t>(sc.First(left)), static_cast<std::uint32_t>(sc.First(top)),
+-              static_cast<std::uint32_t>(sc.First(right)), static_cast<std::uint32_t>(sc.First(bottom)));
++              static_cast<std::uint32_t>(sc.First(right)), static_cast<std::uint32_t>(sc.First(bottom)), ShiftRows(sc, down));
+   return true;
+ }
+ 
+diff --git a/src/core2/core2_gpu_dx11.hpp b/src/core2/core2_gpu_dx11.hpp
+index 4e49d68..c48d531 100644
+--- a/src/core2/core2_gpu_dx11.hpp
++++ b/src/core2/core2_gpu_dx11.hpp
+@@ -37,7 +37,7 @@ public:
+   void DestroyImage(ImageId id) override;
+   void ImageSize(ImageId id, std::uint32_t &nativeWidth, std::uint32_t &nativeHeight) const override;
+   bool CopyShifted(ImageId from, ImageId to, std::int32_t dx, std::int32_t dy, std::string &error) override;
+-  bool CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error) override;
++  bool CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error, std::int32_t down = 0) override;
+   bool AllocateAtlas(std::uint32_t width, std::uint32_t height, std::uint32_t &x, std::uint32_t &y) override;
+   void ResetAtlas() override;
+   bool UploadAtlas(std::uint32_t x, std::uint32_t y, std::uint32_t width, std::uint32_t height, const std::uint32_t *texels, std::string &error) override;
+diff --git a/src/core2/core2_gpu_dx12.cpp b/src/core2/core2_gpu_dx12.cpp
+index 8bf01d3..531d5ed 100644
+--- a/src/core2/core2_gpu_dx12.cpp
++++ b/src/core2/core2_gpu_dx12.cpp
+@@ -1028,10 +1028,10 @@ struct GpuDx12::Impl {
+   static std::uint32_t pitch_of(std::uint32_t width) {
+     return (width * 4u + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1u) / D3D12_TEXTURE_DATA_PITCH_ALIGNMENT * D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
+   }
+-  void copy_rect(const Image &from, const Image &to, std::uint32_t x0, std::uint32_t y0, std::uint32_t x1, std::uint32_t y1) {
++  void copy_rect(const Image &from, const Image &to, std::uint32_t x0, std::uint32_t y0, std::uint32_t x1, std::uint32_t y1, std::int32_t down = 0) {
+     const D3D12_TEXTURE_COPY_LOCATION source = whole(from.image), destination = whole(to.image);
+     const D3D12_BOX box{x0, y0, 0, x1, y1, 1};
+-    cmd->CopyTextureRegion(&destination, x0, y0, 0, &source, &box);
++    cmd->CopyTextureRegion(&destination, x0, y0 + static_cast<std::uint32_t>(down), 0, &source, &box);
+   }
+   // Texels into an image, in pieces of at most half a recording's share of the ring.
+   bool upload(const char *label, const Image &image, std::uint32_t x, std::uint32_t y, std::uint32_t width, std::uint32_t height,
+@@ -1686,7 +1686,7 @@ void GpuDx12::ImageSize(ImageId id, std::uint32_t &nativeWidth, std::uint32_t &n
+   nativeHeight = image ? image->nativeHeight : 0;
+ }
+ 
+-bool GpuDx12::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error) {
++bool GpuDx12::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error, std::int32_t down) {
+   Impl &s = *impl_;
+   const Image *source = s.image_of(from), *destination = s.image_of(to);
+   if (!source || !destination) {
+@@ -1695,13 +1695,13 @@ bool GpuDx12::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t
+   }
+   const RasterScale sc = source->scale;
+   const std::int32_t right = std::min<std::int32_t>({x1 + 1, static_cast<std::int32_t>(source->nativeWidth), static_cast<std::int32_t>(destination->nativeWidth)});
+-  const std::int32_t bottom = std::min<std::int32_t>({y1 + 1, static_cast<std::int32_t>(source->nativeHeight), static_cast<std::int32_t>(destination->nativeHeight)});
+-  const std::int32_t left = std::max(x0, 0), top = std::max(y0, 0);
++  const std::int32_t bottom = std::min<std::int32_t>({y1 + 1, static_cast<std::int32_t>(source->nativeHeight), static_cast<std::int32_t>(destination->nativeHeight) - down});
++  const std::int32_t left = std::max(x0, 0), top = std::max({y0, 0, -down});
+   if (right <= left || bottom <= top || source->scale != destination->scale) return true;
+   if (!s.begin_recording(error)) return false;
+   s.touch("copy image", {Use(source)}, {Use(destination)});
+   s.copy_rect(*source, *destination, static_cast<std::uint32_t>(sc.First(left)), static_cast<std::uint32_t>(sc.First(top)),
+-              static_cast<std::uint32_t>(sc.First(right)), static_cast<std::uint32_t>(sc.First(bottom)));
++              static_cast<std::uint32_t>(sc.First(right)), static_cast<std::uint32_t>(sc.First(bottom)), ShiftRows(sc, down));
+   s.prof_end();
+   return true;
+ }
+diff --git a/src/core2/core2_gpu_dx12.hpp b/src/core2/core2_gpu_dx12.hpp
+index ca688e5..f5a0d47 100644
+--- a/src/core2/core2_gpu_dx12.hpp
++++ b/src/core2/core2_gpu_dx12.hpp
+@@ -39,7 +39,7 @@ public:
+   void DestroyImage(ImageId id) override;
+   void ImageSize(ImageId id, std::uint32_t &nativeWidth, std::uint32_t &nativeHeight) const override;
+   bool CopyShifted(ImageId from, ImageId to, std::int32_t dx, std::int32_t dy, std::string &error) override;
+-  bool CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error) override;
++  bool CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error, std::int32_t down = 0) override;
+   bool AllocateAtlas(std::uint32_t width, std::uint32_t height, std::uint32_t &x, std::uint32_t &y) override;
+   void ResetAtlas() override;
+   bool UploadAtlas(std::uint32_t x, std::uint32_t y, std::uint32_t width, std::uint32_t height, const std::uint32_t *texels, std::string &error) override;
+diff --git a/src/core2/core2_renderer.cpp b/src/core2/core2_renderer.cpp
+index 40581af..5a92c5a 100644
+--- a/src/core2/core2_renderer.cpp
++++ b/src/core2/core2_renderer.cpp
+@@ -268,6 +268,8 @@ std::uint64_t FieldOf(std::uint64_t value, unsigned shift, unsigned width) {
+ struct Dirty {
+     PixelRect rect;
+     Psm psm = Psm::Ct32;
++    ImageId from = kNoImage;  // not from GS memory: from the image of another target over the same rows (NoteSharedRows)
++    std::int32_t down = 0;    // its rows are `down` rows further up there
+ };
+ 
+ // 1.2: one target.
+@@ -2242,6 +2244,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+                 lost = std::max(lost, t.lastDraw);
+             }
+         }
++        HandOverSharedRows(t);
+         gpu_->DestroyImage(t.image);
+         t = Target{};
+     }
+@@ -2256,6 +2259,17 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+             const PixelRect r = Intersect(d.rect, PixelRect{0, 0, static_cast<std::int32_t>(t.width) - 1,
+                                                              static_cast<std::int32_t>(t.height) - 1});
+             if (r.Empty()) continue;
++            if (d.from != kNoImage) {
++                std::string error;
++                if (!gpu_->CopyImage(d.from, t.image, r.x0, r.y0 - d.down, r.x1, r.y1 - d.down, error, d.down)) {
++                    Fail(error);
++                    return false;
++                }
++                t.valid = Union(t.valid, r);
++                t.imageChanges++;
++                sharedRowCopies_++;
++                continue;
++            }
+             const std::uint32_t w = static_cast<std::uint32_t>(r.x1 - r.x0 + 1);
+             const std::uint32_t h = static_cast<std::uint32_t>(r.y1 - r.y0 + 1);
+             const BufferView source{t.view.basePointer, t.view.bufferWidth, d.psm};
+@@ -2277,6 +2291,78 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+         return true;
+     }
+ 
++    // Two frame buffers of one width whose bases are whole page rows apart are the same picture memory: FRAME base 2240 of width
++    // 10 is row 224 of the buffer at base 0. Each has an image of its own here, so what is drawn into one has to reach the
++    // other before it is used. Tekken 5's Burning Temple draws its heat haze in two halves, the lower one through such a base,
++    // and shows the buffer at base 0: without this the lower half never got its haze and the picture was cut at its middle row.
++    // The rows go from image to image at scale, in the order of the draws and the EE's writes (they are entries of the same
++    // list, applied at the next use), and only when the other buffer is used. COREGS_CORE2_SHARED_ROWS=0 turns it off (A/B).
++    const bool sharedRows_ = ::irongs::config::Flag(::irongs::config::Switch::COREGS_CORE2_SHARED_ROWS);
++    std::uint64_t sharedRowCopies_ = 0;
++    // The rows of `t` that lie `down` rows further down in `other`; false when the two do not share rows this way.
++    static bool SharesRows(const Target &t, const Target &other, std::int32_t &down) {
++        if (&t == &other || !t.alive || !other.alive || t.cls != other.cls || t.view.bufferWidth != other.view.bufferWidth || t.view.bufferWidth == 0 ||
++            t.view.basePointer == other.view.basePointer || (t.cls != FormatClass::Colour32 && t.cls != FormatClass::Colour16)) {
++            return false;
++        }
++        const std::int32_t blocks = static_cast<std::int32_t>(t.view.basePointer) - static_cast<std::int32_t>(other.view.basePointer);
++        const std::int32_t row = static_cast<std::int32_t>(t.view.bufferWidth * memory::kBlocksPerPage);
++        if (blocks % row != 0) return false;
++        down = blocks / row * static_cast<std::int32_t>(memory::psmInfo(t.view.psm).pageHeight);
++        return down < 0 ? -down < static_cast<std::int32_t>(t.height) : down < static_cast<std::int32_t>(other.height);
++    }
++    // `rect` of `t` was drawn: the other buffers over those rows take it at their next use.
++    void NoteSharedRows(const Target &t, const PixelRect &rect) {
++        if (!sharedRows_ || rect.Empty()) return;
++        std::int32_t down = 0;
++        for (Target &other : targets_) {
++            if (!SharesRows(t, other, down)) continue;
++            const PixelRect there = Intersect(PixelRect{rect.x0, rect.y0 + down, rect.x1, rect.y1 + down},
++                                              PixelRect{0, 0, static_cast<std::int32_t>(other.width) - 1, static_cast<std::int32_t>(other.height) - 1});
++            if (there.Empty()) continue;
++            if (!other.dirty.empty()) {  // drawn again before the other was used: one copy, of the newest pixels
++                Dirty &last = other.dirty.back();
++                if (last.from == t.image && last.down == down && (Contains(last.rect, there) || Contains(there, last.rect))) {
++                    last.rect = Union(last.rect, there);
++                    continue;
++                }
++            }
++            other.dirty.push_back(Dirty{there, other.view.psm, t.image, down});
++        }
++    }
++    // A new buffer over rows another one holds starts with them.
++    bool SeedSharedRows(Target &t) {
++        if (!sharedRows_) return true;
++        std::vector<std::pair<std::uint64_t, std::int32_t>> holders;
++        std::int32_t down = 0;
++        for (std::size_t i = 0; i < targets_.size(); ++i)
++            if (SharesRows(targets_[i], t, down) && !Union(targets_[i].valid, targets_[i].drawn).Empty()) holders.emplace_back(targets_[i].lastDraw, static_cast<std::int32_t>(i));
++        std::sort(holders.begin(), holders.end());
++        for (const auto &[draw, index] : holders) {
++            Target &from = targets_[static_cast<std::size_t>(index)];
++            if (!ApplyDirty(from)) return false;
++            (void)SharesRows(from, t, down);
++            const PixelRect held = Union(from.valid, from.drawn);
++            const PixelRect there = Intersect(PixelRect{held.x0, held.y0 + down, held.x1, held.y1 + down},
++                                              PixelRect{0, 0, static_cast<std::int32_t>(t.width) - 1, static_cast<std::int32_t>(t.height) - 1});
++            if (!there.Empty()) t.dirty.push_back(Dirty{there, t.view.psm, from.image, down});
++        }
++        return true;
++    }
++    // An image is about to go: the buffers that still wait for rows of it take them, and those rows are theirs to keep now.
++    void HandOverSharedRows(const Target &t) {
++        if (!sharedRows_ || t.image == kNoImage) return;
++        for (Target &other : targets_) {
++            if (&other == &t || !other.alive) continue;
++            PixelRect taken;
++            for (const Dirty &d : other.dirty) if (d.from == t.image) taken = Union(taken, d.rect);
++            if (taken.Empty()) continue;
++            if (!ApplyDirty(other)) return;
++            other.drawn = Union(other.drawn, taken);
++            other.lastDraw = std::max(other.lastDraw, t.lastDraw);
++        }
++    }
++
+     bool Grow(Target &t, std::uint32_t width, std::uint32_t height) {
+         const std::uint32_t maxSide = gpu_->MaxNativeSide();
+         width = std::min(width, maxSide);
+@@ -2353,6 +2439,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+         *slot = fresh;
+         stats.targetsCreated++;
+         SeedFromRecentUploads(*slot);
++        if (!SeedSharedRows(*slot)) return nullptr;
+         return slot;
+     }
+ 
+@@ -2515,7 +2602,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+     // COREGS_CORE2_DIRTY_MERGE=0 keeps every rectangle (A/B).
+     const bool dirtyMerge_ = ::irongs::config::Flag(::irongs::config::Switch::COREGS_CORE2_DIRTY_MERGE);
+     void PushDirty(Target &t, const Dirty &d) {
+-        if (dirtyMerge_ && !t.dirty.empty() && t.dirty.back().psm == d.psm) {
++        if (dirtyMerge_ && !t.dirty.empty() && t.dirty.back().psm == d.psm && t.dirty.back().from == kNoImage) {
+             Dirty &last = t.dirty.back();
+             if (Contains(last.rect, d.rect)) {
+                 stats.dirtyMerged++;
+@@ -3173,7 +3260,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+             // 4.1: a target the write covers entirely is deleted, drawn or not: memory now holds newer content for
+             // all of it (the game streams textures over the memory of its small effect targets; a kept target would later
+             // write its old pixels back over the new texture).
+-            if (!drawnKeptApart && !t.dirty.empty() && t.dirty.back().psm == t.view.psm &&
++            if (!drawnKeptApart && !t.dirty.empty() && t.dirty.back().psm == t.view.psm && t.dirty.back().from == kNoImage &&
+                 Contains(t.dirty.back().rect, t.valid) && !t.valid.Empty()) {
+                 DestroyTarget(t);
+                 stats.targetsReplaced++;
+@@ -4316,6 +4403,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+             target->drawn = Union(target->drawn, PixelRect{0, 0, extent.x1, extent.y1});
+             target->lastDraw = ++drawCounter_;
+             LogDraw(*target, drawCounter_, Union(target->valid, target->drawn));
++            NoteSharedRows(*target, target->drawn);
+             target->usedThisFrame = true;
+         }
+         static const bool trace = ::irongs::config::Raw(::irongs::config::Switch::COREGS_CORE2_TONE_TRACE) != nullptr;  // diagnostics only
+@@ -5900,6 +5988,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+         frameTarget->drawn = Union(frameTarget->drawn, t.rect);
+         frameTarget->lastDraw = number;
+         LogDraw(*frameTarget, number, t.rect);
++        NoteSharedRows(*frameTarget, t.rect);
+         frameTarget->lastDrawVblank = vblanks_;
+         frameTarget->usedThisFrame = true;
+         if (finalCopy_) {
+@@ -6396,6 +6485,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+                 c.valid = Union(c.valid, r);
+                 c.drawn = Union(c.drawn, r);
+                 stats.depthIntoColourPixels += static_cast<std::uint64_t>(r.x1 - r.x0 + 1) * static_cast<std::uint64_t>(r.y1 - r.y0 + 1);
++                NoteSharedRows(c, r);
+             }
+             if (trace) {
+                 std::fprintf(stderr, "[core2] depth-into-colour vblank=%llu draw=%llu z=%u/%u/%02x colour=%u/%u/%02x sprites=%zu rects=%zu value=%08x\n",
+diff --git a/src/core2/core2_scale.hpp b/src/core2/core2_scale.hpp
+index 3217df8..1a380d0 100644
+--- a/src/core2/core2_scale.hpp
++++ b/src/core2/core2_scale.hpp
+@@ -58,4 +58,7 @@ private:
+     std::uint32_t q_ = 4;
+ };
+ 
++// Output rows of a move by whole native rows of a page (a multiple of 4 rows, so exact at every scale).
++constexpr std::int32_t ShiftRows(RasterScale scale, std::int32_t rows) { return rows * static_cast<std::int32_t>(scale.Q()) / 4; }
++
+ }  // namespace coregs::core2
+diff --git a/src/core2/gs_device.hpp b/src/core2/gs_device.hpp
+index eb672d3..a9088fe 100644
+--- a/src/core2/gs_device.hpp
++++ b/src/core2/gs_device.hpp
+@@ -201,7 +201,7 @@ public:
+     // IronScaler: every output pixel p of `to` = pixel p + (dx, dy) of `from`, its edge pixel beyond the edge; both
+     // images at the same scale.
+     virtual bool CopyShifted(ImageId from, ImageId to, std::int32_t dx, std::int32_t dy, std::string &error) = 0;
+-    virtual bool CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error) = 0;
++    virtual bool CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::string &error, std::int32_t down = 0) = 0;
+     virtual bool AllocateAtlas(std::uint32_t width, std::uint32_t height, std::uint32_t &x, std::uint32_t &y) = 0;
+     virtual void ResetAtlas() = 0;
+     virtual bool UploadAtlas(std::uint32_t x, std::uint32_t y, std::uint32_t width, std::uint32_t height, const std::uint32_t *texels, std::string &error) = 0;
+-- 
+2.47.1.windows.1
+

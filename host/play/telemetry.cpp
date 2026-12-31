@@ -9,6 +9,7 @@
 #include <pdh.h>
 #include <pdhmsg.h>
 #include <powerbase.h>
+#include <psapi.h>
 #endif
 
 #include <algorithm>
@@ -144,6 +145,12 @@ void Telemetry::sample_system() {
         if (power && PdhGetFormattedCounterValue(power, PDH_FMT_DOUBLE, nullptr, &v) == ERROR_SUCCESS && v.doubleValue > 0) s.power_w = v.doubleValue / 1000;  // some machines have the counter and nothing behind it
         if (has_battery && CallNtPowerInformation(SystemBatteryState, nullptr, 0, &battery, sizeof battery) == 0 && battery.Discharging)
             s.battery_w = -static_cast<double>(static_cast<LONG>(battery.Rate)) / 1000;
+        PROCESS_MEMORY_COUNTERS_EX memory{};
+        if (K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&memory), sizeof memory))
+            s.memory_mb = static_cast<double>(memory.PrivateUsage) / 1048576, s.resident_mb = static_cast<double>(memory.WorkingSetSize) / 1048576;
+        MEMORYSTATUSEX machine{};
+        machine.dwLength = sizeof machine;
+        if (GlobalMemoryStatusEx(&machine)) s.free_mb = static_cast<double>(machine.ullAvailPhys) / 1048576;
 #endif
         last = now;
         seconds_.push_back(s);
@@ -175,14 +182,16 @@ bool Telemetry::write(const std::filesystem::path &dir, const std::string &info,
         d << x.frame << ',' << x.interval_ms << ',' << x.latency_ms << ',' << x.present_ms << '\n';
         interval.push_back(x.interval_ms), latency.push_back(x.latency_ms), present.push_back(x.present_ms);
     }
-    s << "second,process_cores,clock_percent,package_w,battery_w\n";
-    std::vector<float> cores, clock, power, battery;
+    s << "second,process_cores,clock_percent,package_w,battery_w,memory_mb,resident_mb,machine_free_mb\n";
+    std::vector<float> cores, clock, power, battery, memory, resident, left;
     for (const SystemSample &x : seconds_) {
-        s << x.second << ',' << x.process_cores << ',' << x.clock_percent << ',' << x.power_w << ',' << x.battery_w << '\n';
+        s << x.second << ',' << x.process_cores << ',' << x.clock_percent << ',' << x.power_w << ',' << x.battery_w << ',' << x.memory_mb << ',' << x.resident_mb << ',' << x.free_mb << '\n';
         cores.push_back(static_cast<float>(x.process_cores));
         if (x.clock_percent >= 0) clock.push_back(static_cast<float>(x.clock_percent));
         if (x.power_w >= 0) power.push_back(static_cast<float>(x.power_w));
         if (x.battery_w >= 0) battery.push_back(static_cast<float>(x.battery_w));
+        if (x.memory_mb >= 0) memory.push_back(static_cast<float>(x.memory_mb)), resident.push_back(static_cast<float>(x.resident_mb));
+        if (x.free_mb >= 0) left.push_back(static_cast<float>(x.free_mb));
     }
     std::ostringstream o;
     const auto line = [&o](const char *name, const std::vector<float> &v) {
@@ -212,6 +221,9 @@ bool Telemetry::write(const std::filesystem::path &dir, const std::string &info,
     line("clock_percent_of_base", clock);
     line("package_power_w", power);
     line("battery_discharge_w", battery);
+    line("memory_mb", memory);
+    line("resident_memory_mb", resident);
+    line("machine_free_memory_mb", left);
     line("audio_waiting_ms", audio);
     o << "  \"audio\": {\"produced\": " << sound.produced << ", \"played\": " << sound.played << ", \"underruns\": " << sound.underruns << ", \"overruns\": " << sound.overruns << ", \"silence_frames\": " << sound.silence
       << ", \"queue_min_ms\": " << sound.queue_min_ms << ", \"queue_max_ms\": " << sound.queue_max_ms << ", \"device_ms\": " << sound.device_ms << ", \"ratio_min\": " << sound.ratio_min << ", \"ratio_max\": " << sound.ratio_max << "},\n  "

@@ -39,7 +39,7 @@ struct DrawSample {
 };
 
 struct SystemSample {
-    double second = 0, process_cores = 0, clock_percent = -1, power_w = -1, battery_w = -1;
+    double second = 0, process_cores = 0, clock_percent = -1, power_w = -1, battery_w = -1, memory_mb = -1, resident_mb = -1, free_mb = -1;  // memory: asked for, in RAM, free in the machine
 };
 
 // The last whole second, for the monitor and for the journal of problems.

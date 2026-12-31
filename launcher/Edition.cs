@@ -22,12 +22,12 @@ namespace T5Launcher
         public static readonly Edition Pal = new Edition
         {
             Id = "pal", Serial = "SCES-53202", Boot = "SCES_532.02", Exe = "tekken5.exe", Folder = "", Size = 4100685824, DiscRecord = "disc.ini",
-            Sha256 = "aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce", Video = "pal50", Videos = new[] { "pal50", "pal60", "525p" },
+            Sha256 = "aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce", Video = "525p", Videos = new[] { "525p", "pal60", "pal50" },
         };
         public static readonly Edition Us = new Edition
         {
             Id = "us", Serial = "SLUS-21059", Boot = "SLUS_210.59", Exe = "tekken5us.exe", Folder = "ntsc-u", Size = 4483547136, DiscRecord = "disc-ntsc-u.ini",
-            Sha256 = "a4bf7db314137b8238578a544fe960221da3040f3f4fd4f493de4bb7ef24d7fc", Video = "ntsc", Videos = new[] { "ntsc", "525p" },
+            Sha256 = "a4bf7db314137b8238578a544fe960221da3040f3f4fd4f493de4bb7ef24d7fc", Video = "525p", Videos = new[] { "525p", "ntsc" },
         };
         public static readonly Edition[] All = { Pal, Us };
 

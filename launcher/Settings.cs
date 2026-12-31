@@ -14,7 +14,7 @@ namespace T5Launcher
     {
         static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>
         {
-            { "window", "fullscreen" }, { "output", "1080" }, { "scale", "2" }, { "api", "auto" }, { "profile", "0" }, { "aspect", "4:3" }, { "video", "pal50" }, { "upscale", "bilinear" },
+            { "window", "fullscreen" }, { "output", "1080" }, { "scale", "2" }, { "api", "auto" }, { "profile", "0" }, { "aspect", "4:3" }, { "video", "525p" }, { "upscale", "bilinear" },
             { "sharpness", "off" }, { "fxaa", "0" }, { "present", "mailbox" }, { "isa", "auto" }, { "fast_boot", "1" }, { "memory_card", "1" }, { "volume", "100" }, { "audio_ms", "45" },
             { "rumble", "1" }, { "deadzone", "8" }, { "diagnostics", "0" }, { "monitor", "off" },
         };
@@ -48,11 +48,17 @@ namespace T5Launcher
 
         public string this[string key]
         {
-            get { return game.Get(key, key == "upscale" ? "fsr" : Default(key)); }
+            get
+            {
+                // Until v0.2.0 the file named the disc's interlaced mode, chosen or not: the same rule as host/play/settings.cpp.
+                if (key == "video" && game.Get("video_chosen", "") == "") return p.Edition.Video;
+                return game.Get(key, key == "upscale" ? "fsr" : Default(key));
+            }
             set
             {
                 game = Open(p);  // the game may have written it meanwhile
                 game.Set(key, value);
+                if (key == "video") game.Set("video_chosen", "1");
                 game.Save();
             }
         }
@@ -70,7 +76,7 @@ namespace T5Launcher
         public void CopyTo(Paths to)
         {
             var g = GameSettings.Open(to);
-            foreach (var k in game.Keys.Where(k => k != "iso" && k != "video")) g.Set(k, game.Get(k, ""));
+            foreach (var k in game.Keys.Where(k => k != "iso" && k != "video" && k != "video_chosen")) g.Set(k, game.Get(k, ""));
             g.Set("upscale", this["upscale"]);
             g.Save();
         }

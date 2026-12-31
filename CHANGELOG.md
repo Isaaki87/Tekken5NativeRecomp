@@ -17,6 +17,12 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - While the game runs the launcher has no window, pictures or timers.
 - The notice says what this is, in the five languages: an independent project by fans, and the two editions it supports.
 
+### Picture
+- Progressive 525p, 60 Hz, is how both editions start, with the settings of earlier versions too. PAL therefore runs at 60 Hz instead of 50. The
+  interlaced modes are still in the settings for whoever asks for them.
+- Burning Temple: the heat haze covers the whole picture. It stopped at the middle row, and in the progressive mode that showed as a cut across the
+  screen. Both editions, the three graphics APIs; no other stage changes.
+
 ### Speed
 - PAL: five more graphics microprograms of Tekken 5 run as native code instead of being interpreted, with the same result bit for bit. Two rare ones
   stay in the interpreter.
