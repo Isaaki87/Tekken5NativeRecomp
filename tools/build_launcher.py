@@ -73,6 +73,8 @@ def main():
     icon = ROOT / "launcher" / "t5.ico"
     if icon.exists():
         extra += ["-win32icon:" + str(icon), f"-resource:{icon},t5.ico"]
+    logo = ROOT / "launcher" / "native_recomp.png"
+    extra.append(f"-resource:{logo},native_recomp.png")
     menu_words(out / "menu.tsv")
     extra.append(f"-resource:{out / 'menu.tsv'},menu.tsv")
     csc(out / "Tekken5Launcher.exe", sources, "winexe", extra)

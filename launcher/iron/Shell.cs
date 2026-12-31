@@ -401,7 +401,7 @@ namespace IronLauncher
                     steel.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(g.Split('|')[0]), double.Parse(g.Split('|')[1], System.Globalization.CultureInfo.InvariantCulture)));
                 logo.Children.Add(new TextBlock { Text = Theme.Brand, FontSize = 78, FontWeight = FontWeights.Bold, FontStyle = FontStyles.Italic, Foreground = steel, Margin = new Thickness(14, 24, 0, 0) });
             }
-            var second = Theme.Picture("sublogo", "sublogo.png", 200);
+            var second = Theme.Picture("sublogo", "sublogo.png", 200) ?? (picture == null ? Theme.SecondLogo : null);
             if (second != null) logo.Children.Add(new Image { Source = second, Width = Theme.Number("sublogo_width", 350), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(Theme.Number("sublogo_x", 40), Theme.Number("sublogo_y", 0), 0, 0) });
             else if (picture == null) logo.Children.Add(new TextBlock { Text = "NATIVE RECOMP", FontSize = 28, FontWeight = FontWeights.Bold, FontStyle = FontStyles.Italic, Foreground = Color(TextMain), Margin = new Thickness(18, 0, 0, 0) });
             root.Children.Add(logo);

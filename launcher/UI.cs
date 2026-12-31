@@ -41,6 +41,7 @@ namespace T5Launcher
             set = new GameSettings(app.P);
             card = new CardCopies(app.P);
             var theme = new Theme { Title = "Tekken 5 Native Recomp", Brand = "TEKKEN 5" };
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("native_recomp.png")) if (s != null) { theme.SecondLogo = BitmapFrame.Create(s, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad); theme.SecondLogo.Freeze(); }
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("t5.ico")) theme.Icon = BitmapFrame.Create(s, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             theme.Load(new[] { Path.Combine(app.P.User, "theme"), Path.Combine(app.P.Version(app.S.Current), "theme") });  // the player's own first
             Shell = new Shell(theme, k => Lang.T(k));

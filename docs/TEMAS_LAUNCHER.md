@@ -12,7 +12,7 @@ La primera carpeta con `theme.ini` da los valores. Todo es opcional; lo que falt
 |---|---|
 | `background.png` o `.jpg` | Fondo entero, en lugar del fuego |
 | `logo.png` | Logotipo, arriba a la izquierda |
-| `sublogo.png` | Segunda línea del logotipo |
+| `sublogo.png` | Segunda línea del logotipo. Sin tema, el launcher usa el logotipo plateado «Native Recomp» que lleva dentro |
 | `characters/*.png` | Un personaje por archivo, con transparencia y apoyado en el borde inferior |
 
 Cada vez que se abre el launcher elige dos personajes al azar, evitando repetir la pareja anterior si hay más de dos. Los

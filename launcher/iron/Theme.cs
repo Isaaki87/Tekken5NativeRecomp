@@ -60,6 +60,9 @@ namespace IronLauncher
         public string Gold { get { return Colour("gold", "#FFD27A").ToString(); } }
 
         // A picture the theme names, no taller than it is shown. Null: not there, or not a picture.
+        // The project's own logo, for whoever has no theme folder: the program carries it.
+        public BitmapSource SecondLogo;
+
         public BitmapSource Picture(string key, string fallback, int height)
         {
             string name = Get(key, fallback);
