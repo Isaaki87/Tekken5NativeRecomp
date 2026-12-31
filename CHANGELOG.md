@@ -15,6 +15,11 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - An edition used for the first time starts with the picture, sound and button settings of the other one.
 - A disc image of any other game or edition is named and refused, and the one in use stays.
 - While the game runs the launcher has no window, pictures or timers.
+- The notice says what this is, in the five languages: an independent project by fans, and the two editions it supports.
+
+### Speed
+- PAL: five more graphics microprograms of Tekken 5 run as native code instead of being interpreted, with the same result bit for bit. Two rare ones
+  stay in the interpreter.
 
 ## [0.2.0] — Technical Preview — 2026-12-25
 

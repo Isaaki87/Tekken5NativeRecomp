@@ -1,6 +1,9 @@
 # TEKKEN 5 — NATIVE RECOMP
 
-**Tekken 5 (PlayStation 2, PAL) statically recompiled to native x86-64 code for Windows.**
+**Tekken 5 (PlayStation 2, PAL and NTSC-U) statically recompiled to native x86-64 code for Windows.**
+
+*An independent project made by fans. Not an official product: not affiliated with, endorsed by or supported by Bandai
+Namco Entertainment or Sony Interactive Entertainment.*
 
 ![Version](https://img.shields.io/badge/version-0.2.0-blue)
 ![Status](https://img.shields.io/badge/status-Technical%20Preview-yellow)
@@ -15,13 +18,13 @@
 
 ## What this is
 
-Tekken 5 Native Recomp runs the original game program of Tekken 5 PAL as native x86-64 code, with a PlayStation 2
+Tekken 5 Native Recomp runs the original game program of Tekken 5 (PAL and NTSC-U) as native x86-64 code, with a PlayStation 2
 runtime and the IronGS Core renderer. It is not an emulator and it is not a remake: the game's own code runs,
 translated ahead of time.
 
 **You need your own disc.** The package contains the launcher, the engine and the game program already translated
-to native code (`tekken5.exe`), but no disc image, no game data (models, textures, sounds, movies, stages) and no
-BIOS: the game reads all of that from your own image of the Tekken 5 PAL disc while it runs. The translated program
+to native code (`tekken5.exe` for PAL, `tekken5us.exe` for NTSC-U), but no disc image, no game data (models, textures, sounds, movies, stages) and no
+BIOS: the game reads all of that from your own image of the Tekken 5 disc while it runs. The translated program
 is derived automatically from the original executable and has no free licence; see `NOTICE`.
 
 ## Features
@@ -46,7 +49,9 @@ is derived automatically from the original executable and has no free licence; s
 
 | | |
 |---|---|
-| Disc | Your own 1:1 ISO image of **Tekken 5, PAL, SCES-53202**. SHA-256 `aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce`. Other regions and versions are refused. |
+| Disc | Your own complete, unmodified ISO image of one of the two supported editions; the launcher recognises which. Other regions and versions are refused. |
+| – PAL | **SCES-53202**, SHA-256 `aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce` |
+| – NTSC-U | **SLUS-21059**, SHA-256 `a4bf7db314137b8238578a544fe960221da3040f3f4fd4f493de4bb7ef24d7fc` |
 | System | Windows 10 (1903 or later) or Windows 11, 64-bit. .NET Framework 4.8 (included in Windows 10 1903+ and 11). |
 | CPU | x86-64 with SSE2 (SSE4.1 and AVX2 used when present). 4 or more cores recommended. |
 | GPU | Vulkan 1.2 or later, DirectX 12, or DirectX 11 (feature level 11_0), with a current driver. |
