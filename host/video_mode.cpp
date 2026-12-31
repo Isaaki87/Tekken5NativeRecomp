@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 #include "video_mode.hpp"
 
+#include "region/edition.hpp"
+
 #include "ps2/memory.hpp"
 #include "ps2/system.hpp"
 
@@ -12,9 +14,7 @@ namespace t5 {
 
 namespace {
 
-// SCES_532.02. The screen object as 0x2F05A8 (change mode) and 0x2F0768 (apply it, from the main loop) use it.
-constexpr std::uint32_t kScreen = 0x3F7E2C;   // its address, then the number it must carry
-constexpr std::uint32_t kSystem = 0x403B78;   // address of the menu's value: 0 is 50 Hz, 1 is 60 Hz, 2 is progressive
+using region::kScreen, region::kSystem;
 constexpr std::uint32_t kNumber = 0x0C, kFlags = 0x50, kWidth = 0x54, kHeight = 0x58, kMode = 0x5C;
 constexpr std::uint32_t kPal50 = 0x16, kPal60 = 6;
 constexpr std::uint64_t kGiveUp = 6000;
@@ -29,10 +29,17 @@ void put(std::uint32_t a, std::uint32_t v) { std::memcpy(ps2::g_ram + a, &v, 4);
 
 }
 
+namespace {
+bool known(const std::string &name) {
+    if constexpr (region::kPal) return name == "pal50" || name == "pal60" || name == "525p";
+    return name == "ntsc" || name == "525p";
+}
+}
+
 bool VideoMode::choose(const std::string &name) {
-    if (name != "pal50" && name != "pal60" && name != "525p") return false;
+    if (!known(name)) return false;
     name_ = name;
-    pending_ = name == "pal60";
+    pending_ = region::kPal && name == "pal60";
     return true;
 }
 

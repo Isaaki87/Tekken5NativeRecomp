@@ -6,6 +6,8 @@
 // help texts under two lines of 76: the menu's font is 8 x 8.
 #pragma once
 
+#include "region/edition.hpp"
+
 #include <array>
 #include <string>
 #include <unordered_map>
@@ -50,7 +52,7 @@ inline const std::unordered_map<std::string, std::array<const char *, 4>> &menu_
         {"hay cambios pendientes", {"changes pending", "changements en attente", "Änderungen offen", "modifiche in sospeso"}},
         {"El disco elegido no es válido.", {"The chosen disc is not valid.", "Le disque choisi n'est pas valide.", "Die gewählte Disc ist ungültig.", "Il disco scelto non è valido."}},
         {"Disco (ISO)", {"Disc (ISO)", "Disque (ISO)", "Disc (ISO)", "Disco (ISO)"}},
-        {"Elegir la imagen de tu propio disco, Tekken 5 PAL. Nunca se modifica.", {"Choose the image of your own Tekken 5 PAL disc. It is never modified.", "Choisir l'image de votre propre disque Tekken 5 PAL. Jamais modifiée.", "Image deiner eigenen Tekken-5-PAL-Disc wählen. Sie wird nie verändert.", "Scegli l'immagine del tuo disco Tekken 5 PAL. Non viene mai modificata."}},
+        {"Elegir la imagen de tu propio disco, " T5_EDITION_NAME ". Nunca se modifica.", {"Choose the image of your own " T5_EDITION_NAME " disc. It is never modified.", "Choisir l'image de votre propre disque " T5_EDITION_NAME ". Jamais modifiée.", "Image deiner eigenen " T5_EDITION_DISC_DE " wählen. Sie wird nie verändert.", "Scegli l'immagine del tuo disco " T5_EDITION_NAME ". Non viene mai modificata."}},
         {"(elegir)", {"(choose)", "(choisir)", "(wählen)", "(scegli)"}},
         {"Perfil gráfico", {"Graphics profile", "Profil graphique", "Grafikprofil", "Profilo grafico"}},
         {"Ahorro: x1 a 720p. Equilibrado: x2 a 1080p. Calidad: x3 a 1080p con nitidez. Puntos de partida.", {"Saver: x1 at 720p. Balanced: x2 at 1080p. Quality: x3 at 1080p, sharpened. Starting points.", "Éco : x1 en 720p. Équilibré : x2 en 1080p. Qualité : x3 en 1080p, netteté. Points de départ.", "Sparen: x1 bei 720p. Ausgewogen: x2 bei 1080p. Qualität: x3 bei 1080p, scharf. Ausgangspunkte.", "Risparmio: x1 a 720p. Bilanciato: x2 a 1080p. Qualità: x3 a 1080p, nitido. Punti di partenza."}},
@@ -60,6 +62,9 @@ inline const std::unordered_map<std::string, std::array<const char *, 4>> &menu_
         {"Calidad", {"Quality", "Qualité", "Qualität", "Qualità"}},
         {"Modo de vídeo", {"Video mode", "Mode vidéo", "Videomodus", "Modalità video"}},
         {"Progresivo 525p, 60 Hz", {"Progressive 525p, 60 Hz", "Progressif 525p, 60 Hz", "Progressiv 525p, 60 Hz", "Progressivo 525p, 60 Hz"}},
+#ifdef T5_EDITION_US
+        {"Los dos son del propio Tekken 5. Necesita reiniciar el juego.", {"Both are Tekken 5's own. Needs a game restart.", "Les deux sont ceux de Tekken 5. Nécessite de relancer le jeu.", "Beide stammen von Tekken 5 selbst. Neustart des Spiels nötig.", "Entrambe sono di Tekken 5. Richiede il riavvio del gioco."}},
+#endif
         {"Los tres son del propio Tekken 5. No existe progresivo a 50 Hz. Necesita reiniciar el juego.", {"All three are Tekken 5's own. There is no 50 Hz progressive. Needs a game restart.", "Les trois sont ceux de Tekken 5. Pas de progressif 50 Hz. Redémarrage du jeu requis.", "Alle drei stammen aus Tekken 5. Kein 50-Hz-Progressiv. Spiel-Neustart nötig.", "Tutte e tre sono di Tekken 5. Niente progressivo a 50 Hz. Serve riavviare il gioco."}},
         {"Imagen y pantalla", {"Picture and display", "Image et écran", "Bild und Anzeige", "Immagine e schermo"}},
         {"Pantalla completa, resoluciones, escalado, nitidez y formato.", {"Full screen, resolutions, scaling, sharpness and aspect.", "Plein écran, résolutions, mise à l'échelle, netteté et format.", "Vollbild, Auflösungen, Skalierung, Schärfe und Format.", "Schermo intero, risoluzioni, scalatura, nitidezza e formato."}},
@@ -140,7 +145,7 @@ inline const std::unordered_map<std::string, std::array<const char *, 4>> &menu_
         {"Intro: cambiar. Pulsa luego la tecla o el botón del mando. Supr: quitar los dos.", {"Enter: change, then press the key or button. Delete: clear both.", "Entrée : changer, puis la touche ou le bouton. Suppr : effacer les deux.", "Enter: ändern, dann Taste oder Knopf drücken. Entf: beide löschen.", "Invio: cambia, poi premi tasto o pulsante. Canc: cancella entrambi."}},
         {"Restablecer", {"Reset", "Réinitialiser", "Zurücksetzen", "Ripristina"}},
         {"Vuelve a los controles de fábrica de este jugador.", {"Back to this player's default controls.", "Commandes d'origine de ce joueur.", "Standardsteuerung dieses Spielers.", "Comandi predefiniti di questo giocatore."}},
-        {"Elige la imagen de tu disco de Tekken 5 PAL.", {"Choose the image of your Tekken 5 PAL disc.", "Choisissez l'image de votre disque Tekken 5 PAL.", "Wähle das Image deiner Tekken-5-PAL-Disc.", "Scegli l'immagine del tuo disco Tekken 5 PAL."}},
+        {"Elige la imagen de tu disco de " T5_EDITION_NAME ".", {"Choose the image of your " T5_EDITION_NAME " disc.", "Choisissez l'image de votre disque " T5_EDITION_NAME ".", "Wähle das Image deiner " T5_EDITION_DISC_DE ".", "Scegli l'immagine del tuo disco " T5_EDITION_NAME "."}},
         {"IMAGEN Y PANTALLA", {"PICTURE AND DISPLAY", "IMAGE ET ECRAN", "BILD UND ANZEIGE", "IMMAGINE E SCHERMO"}},
         {"SONIDO Y MANDO", {"SOUND AND CONTROLLER", "SON ET MANETTE", "TON UND CONTROLLER", "AUDIO E CONTROLLER"}},
         {"SISTEMA Y DIAGNÓSTICO", {"SYSTEM AND DIAGNOSTICS", "SYSTEME ET DIAGNOSTIC", "SYSTEM UND DIAGNOSE", "SISTEMA E DIAGNOSTICA"}},
@@ -154,8 +159,8 @@ inline const std::unordered_map<std::string, std::array<const char *, 4>> &menu_
         {"Mando: cruceta, A aceptar, B volver, LB/RB saltar", {"Controller: d-pad, A accept, B back, LB/RB jump", "Manette : croix, A valider, B retour, LB/RB sauter", "Controller: Steuerkreuz, A OK, B zurück, LB/RB springen", "Controller: croce, A conferma, B indietro, LB/RB salta"}},
         {"Tekken 5 Native Recomp - configuración", {"Tekken 5 Native Recomp - settings", "Tekken 5 Native Recomp - paramètres", "Tekken 5 Native Recomp - Einstellungen", "Tekken 5 Native Recomp - impostazioni"}},
         {"No se encuentra el fichero.", {"The file cannot be found.", "Fichier introuvable.", "Datei nicht gefunden.", "File non trovato."}},
-        {"No es un disco de PS2 reconocible. Se necesita Tekken 5 PAL, SCES-53202.", {"Not a recognisable PS2 disc. Tekken 5 PAL, SCES-53202 is needed.", "Disque PS2 non reconnu. Tekken 5 PAL, SCES-53202 requis.", "Keine erkennbare PS2-Disc. Tekken 5 PAL, SCES-53202 nötig.", "Disco PS2 non riconosciuto. Serve Tekken 5 PAL, SCES-53202."}},
-        {"Tekken 5 PAL (SCES-53202): compatible.", {"Tekken 5 PAL (SCES-53202): supported.", "Tekken 5 PAL (SCES-53202) : compatible.", "Tekken 5 PAL (SCES-53202): unterstützt.", "Tekken 5 PAL (SCES-53202): compatibile."}},
+        {"No es un disco de PS2 reconocible. Se necesita " T5_EDITION_NAME ", " T5_EDITION_ID ".", {"Not a recognisable PS2 disc. " T5_EDITION_NAME ", " T5_EDITION_ID " is needed.", "Disque PS2 non reconnu. " T5_EDITION_NAME ", " T5_EDITION_ID " requis.", "Keine erkennbare PS2-Disc. " T5_EDITION_NAME ", " T5_EDITION_ID " nötig.", "Disco PS2 non riconosciuto. Serve " T5_EDITION_NAME ", " T5_EDITION_ID "."}},
+        {T5_EDITION_NAME " (" T5_EDITION_ID "): compatible.", {T5_EDITION_NAME " (" T5_EDITION_ID "): supported.", T5_EDITION_NAME " (" T5_EDITION_ID ") : compatible.", T5_EDITION_NAME " (" T5_EDITION_ID "): unterstützt.", T5_EDITION_NAME " (" T5_EDITION_ID "): compatibile."}},
         {"Imagen completa verificada: idéntica al volcado de referencia.", {"Whole image verified: identical to the reference dump.", "Image complète vérifiée : identique au dump de référence.", "Ganzes Image geprüft: identisch mit dem Referenz-Dump.", "Immagine completa verificata: identica al dump di riferimento."}},
         {"La imagen completa no coincide con el volcado de referencia.", {"The whole image does not match the reference dump.", "L'image complète ne correspond pas au dump de référence.", "Das ganze Image entspricht nicht dem Referenz-Dump.", "L'immagine completa non corrisponde al dump di riferimento."}},
         {"StarBlade no está en esta versión. Tekken 5 vuelve a empezar; lo guardado en la tarjeta de memoria se conserva.", {"StarBlade is not in this version. Tekken 5 starts again; what is saved on the memory card is kept.", "StarBlade n'est pas dans cette version. Tekken 5 redémarre ; la carte mémoire est conservée.", "StarBlade ist in dieser Version nicht enthalten. Tekken 5 startet neu; die Memory Card bleibt erhalten.", "StarBlade non è in questa versione. Tekken 5 ricomincia; la memory card resta com'è."}},
@@ -174,7 +179,7 @@ inline std::string menu_prefixed(const std::string &es, int lang) {
         {"Imagen no válida: ", "Image not valid: ", "Image non valide : ", "Ungültiges Image: ", "Immagine non valida: "},
         {"No se pudo leer: ", "Could not be read: ", "Lecture impossible : ", "Nicht lesbar: ", "Lettura non riuscita: "},
         {"No se puede guardar ", "Cannot save ", "Impossible d'enregistrer ", "Speichern nicht möglich: ", "Impossibile salvare "},
-        {"). Se necesita Tekken 5 PAL, SCES-53202.", "). Tekken 5 PAL, SCES-53202 is needed.", "). Tekken 5 PAL, SCES-53202 requis.", "). Tekken 5 PAL, SCES-53202 nötig.", "). Serve Tekken 5 PAL, SCES-53202."},
+        {"). Se necesita " T5_EDITION_NAME ", " T5_EDITION_ID ".", "). " T5_EDITION_NAME ", " T5_EDITION_ID " is needed.", "). " T5_EDITION_NAME ", " T5_EDITION_ID " requis.", "). " T5_EDITION_NAME ", " T5_EDITION_ID " nötig.", "). Serve " T5_EDITION_NAME ", " T5_EDITION_ID "."},
     }};
     std::string out = es;
     for (const auto &s : starts) {

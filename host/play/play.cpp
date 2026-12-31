@@ -599,7 +599,12 @@ LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
 #endif
 
 int play(const Arguments &a, const fs::path &base, bool &restart) {
+    // Each edition has its own card, settings and records: a PAL save is no use to NTSC-U, nor the other way.
+#ifdef T5_EDITION_US
+    const fs::path user = a.user.empty() ? base / "user" / "ntsc-u" : a.user;
+#else
     const fs::path user = a.user.empty() ? base / "user" : a.user;
+#endif
     std::error_code ec;
     fs::create_directories(user, ec);
     keep_messages(user / "registros");

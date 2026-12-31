@@ -3,6 +3,7 @@
 #include "game.hpp"
 #include "menu_text.hpp"
 #include "runtime_video.hpp"
+#include "region/edition.hpp"
 
 #include "game_disc.hpp"
 
@@ -99,7 +100,7 @@ void set_env(const char *name, const char *value) {
 }
 
 std::uint16_t FastBoot::step(std::uint64_t frame) {
-    constexpr std::uint32_t kState = 0x756C8C;  // StarBlade's main state, read by its loop at 0x4A83F4
+    constexpr std::uint32_t kState = region::kLoadingState;  // StarBlade's main state
     constexpr std::uint16_t kDemo = 3;
     constexpr std::uint64_t kGiveUp = 1500;
     const std::uint16_t state = guest_u16(kState);
@@ -161,6 +162,7 @@ static void seed_package_shaders(const std::filesystem::path &user, const std::s
 
 bool Game::prepare(std::string &error) {
     auto &o = ps2::g_options;
+    if constexpr (!region::kPal) o.pal = false;  // until the game sets its mode
     if (!extract_boot(s_.iso, user_ / "cache", boot_, error)) return false;
     if (!configure_video(o, video_, s_.aspect, s_.video)) {
         error = "Unsupported aspect ratio or video mode";
@@ -500,7 +502,7 @@ bool Game::boot_step(std::uint64_t frame) {
     return true;
 }
 
-// PAL SCES_532.02. IPU_CTRL and IPU_BP reads do not consume the bitstream.
+// IPU_CTRL and IPU_BP reads do not consume the bitstream.
 // After setup, require a populated input FIFO and consumed bits in a picture.
 // Publish one common lower bound for PCM and the asynchronous GS queue.
 void Game::observe_movie(std::uint64_t frame) {

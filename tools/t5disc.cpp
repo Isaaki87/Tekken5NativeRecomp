@@ -23,6 +23,16 @@ void save(const std::filesystem::path &p, const Bytes &b) {
 }
 
 // The files extract writes, kept in memory: the pieces the recipe names.
+// The edition of the disc given: this tool knows both.
+const t5::region::Disc &edition(const Iso &iso) {
+    const t5::region::Disc *d = edition_of(iso);
+    if (!d) throw std::runtime_error("neither SCES_532.02 nor SLUS_210.59 is on this disc");
+    return *d;
+}
+GameImage compose(Iso &iso) {
+    return &edition(iso) == &t5::region::kUsDisc ? compose_main_image<t5::region::kUsDisc>(iso) : compose_main_image<t5::region::kPalDisc>(iso);
+}
+
 std::map<std::string, Bytes> sources(Iso &iso) {
     std::map<std::string, Bytes> out;
     const File &archive = iso.file("TK5DATA3.BIN");
@@ -34,14 +44,14 @@ std::map<std::string, Bytes> sources(Iso &iso) {
         out["module" + std::to_string(i) + ".bin"] = lzss_decode(packed, 16u << 20, used);
         if (used != packed.size()) throw std::runtime_error("module " + std::to_string(i) + ": trailing compressed bytes");
     }
-    out["main_image.elf"] = to_elf(compose_main_image(iso));
+    out["main_image.elf"] = to_elf(compose(iso));
     return out;
 }
 
 // The loader deciphers its unpacker (46 words) to another address, runs it once and wipes it. For eerecomp it goes as
 // one more segment of the ELF, in the second program header, which the file leaves unused.
-Bytes loader_with_unpacker(Bytes elf) {
-    constexpr std::uint32_t kFrom = 0x01E1D2C0u, kTo = 0x01E93480u, kSize = 46 * 4, kKey = 0xFF0FFF0Fu;
+Bytes loader_with_unpacker(Bytes elf, const std::uint32_t kFrom, const std::uint32_t kTo) {
+    constexpr std::uint32_t kSize = 46 * 4, kKey = 0xFF0FFF0Fu;
     const auto get = [&](std::size_t at) {
         if (at + 4 > elf.size()) throw std::runtime_error("TK5DATA4.BIN: too short");
         std::uint32_t v;
@@ -116,15 +126,16 @@ int run(int argc, char **argv) {
         for (const File &f : iso.files()) std::printf("lba %8u  %10u  %s\n", f.lba, f.size, f.name.c_str());
         if (argc == 4 && !std::strcmp(argv[3], "--full")) {
             const std::string h = iso.sha256_whole();
-            std::printf("disc sha256 %s %s\n", h.c_str(), h == kIsoSha256 ? "OK" : "DIFFERENT");
-            if (h != kIsoSha256) return 1;
+            std::printf("disc sha256 %s %s\n", h.c_str(), h == edition(iso).iso_sha ? "OK" : "DIFFERENT");
+            if (h != edition(iso).iso_sha) return 1;
         }
     }
-    const GameImage image = compose_main_image(iso);
+    const GameImage image = compose(iso);
+    const t5::region::Disc &disc = edition(iso);
     for (const Segment &s : image.segments)
         std::printf("%-12s 0x%08X-0x%08zX %s\n", s.name.c_str(), s.address, s.address + s.bytes.size(), s.executable ? "x" : "-");
     if (verify) {
-        std::printf("Tekken 5 PAL (SCES_532.02): supported\n");
+        std::printf("%s (%s): supported\n", disc.name, disc.boot);
         return 0;
     }
     const std::filesystem::path dir = argv[3];
@@ -144,8 +155,8 @@ int run(int argc, char **argv) {
     std::filesystem::create_directories(programs);
     constexpr std::pair<int, const char *> kModes[] = {{0, "T1.BIN"}, {1, "T2.BIN"}, {2, "T3.BIN"}, {4, "DW.BIN"}};
     for (const auto &[i, name] : kModes) std::filesystem::copy_file(dir / ("module" + std::to_string(i) + ".bin"), programs / name, std::filesystem::copy_options::overwrite_existing);
-    save(programs / "TK5DATA4.BIN", loader_with_unpacker(iso.read(iso.file("TK5DATA4.BIN"))));
-    save(dir / "SCES_532.02.elf", iso.read(iso.file("SCES_532.02")));
+    save(programs / "TK5DATA4.BIN", loader_with_unpacker(iso.read(iso.file("TK5DATA4.BIN")), disc.unpacker_from, disc.unpacker_to));
+    save(dir / (std::string(disc.boot) + ".elf"), iso.read(iso.file(disc.boot)));
     save(dir / "main_image.elf", to_elf(image));
     return 0;
 }

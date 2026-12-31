@@ -51,7 +51,11 @@ bool set(Settings &s, const std::string &key, const std::string &v) {
     if (key == "aspect") return choice(s.aspect, v, {"4:3", "16:9", "fill"});
     if (key == "filter") return true;  // of the first playable build: it had no effect
     if (key == "output") return choice(s.output, v, {"720", "900", "1080", "native"});
+#ifdef T5_EDITION_US
+    if (key == "video") return choice(s.video, v, {"ntsc", "525p"});
+#else
     if (key == "video") return choice(s.video, v, {"pal50", "pal60", "525p"});
+#endif
     if (key == "upscale") return choice(s.upscale, v, {"fsr", "lanczos", "bilinear"});
     if (key == "sharpness") return choice(s.sharpness, v, {"off", "soft", "medium", "strong"});
     if (key == "fxaa") return flag(s.fxaa, v);

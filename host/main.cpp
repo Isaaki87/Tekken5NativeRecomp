@@ -55,6 +55,7 @@ int main(int argc, char **argv) {
     t5::RunOptions run_options;
     bool final_state = false;
     std::string load;
+    if constexpr (!t5::region::kPal) ps2::g_options.pal = false;  // until the game sets its mode
     t5::VideoMode video;
     std::string isa_request = "auto";
     [[maybe_unused]] std::string profile;

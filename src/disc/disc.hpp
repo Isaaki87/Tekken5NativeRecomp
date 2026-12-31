@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 // The user's own disc: SHA-256, read-only ISO9660 access, module archive and its LZSS, and the program image.
 #pragma once
+#include "region/edition.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -60,15 +62,6 @@ struct ArchiveEntry {
 };
 std::vector<ArchiveEntry> read_archive_index(std::span<const std::uint8_t> header, std::uint64_t archive_size);
 
-// What this project was built for: Tekken 5, PAL, SCES_532.02.
-inline constexpr const char *kIsoSha256 = "aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce";
-inline constexpr const char *kBootSha256 = "bcbd96495f5cfe677ca9b17b75b959912755d54a03c3aed9ecb5d0290c4fc236";
-inline constexpr const char *kMainSha256 = "6bbf1ddd3c38b3f27493bb16862c1fbbc57edda84986247ffd57216966d8b0d2";
-inline constexpr const char *kSecondSha256 = "534afab7e1930017d0708a76020ad47b355c67b9281bd39c781a927c17427291";
-inline constexpr std::uint32_t kMainAddress = 0x1F9F80, kSecondAddress = 0x4A8200;
-// End of the EE code of each module: the last "jr ra" and its delay slot (tools/inventory.py), padding included.
-inline constexpr std::uint32_t kMainCodeEnd = 0x38A890, kSecondCodeEnd = 0x536CB0;
-
 struct Segment {
     std::string name;
     std::uint32_t address;
@@ -82,7 +75,10 @@ struct GameImage {
 };
 
 // Boot ELF plus modules 5 and 6 at their load addresses. Throws when a hash, a range or an overlap is not the expected.
+template <const region::Disc &D = region::kDisc>
 GameImage compose_main_image(Iso &iso);
+// Which supported edition the disc says it is, by its boot file; nullptr: neither. Its content is not looked at.
+const region::Disc *edition_of(const Iso &iso);
 // The image as one ELF32 little-endian MIPS file, the input of the recompiler's analysis. Protected content:
 // it only ever goes to an ignored directory.
 Bytes to_elf(const GameImage &image);

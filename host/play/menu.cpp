@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
+#include "region/edition.hpp"
 #include "menu.hpp"
 
 #include "game_disc.hpp"
@@ -194,7 +195,7 @@ void Menu::build_main() {
         else finish(MenuResult::restart);
     }});
     const int files_from = static_cast<int>(items_.size());
-    items_.push_back({"Disco (ISO)", "Elegir la imagen de tu propio disco, Tekken 5 PAL. Nunca se modifica.", [this] {
+    items_.push_back({"Disco (ISO)", "Elegir la imagen de tu propio disco, " T5_EDITION_NAME ". Nunca se modifica.", [this] {
         const std::string name = std::filesystem::path(s_.iso).filename().string();
         return name.empty() ? std::string("(elegir)") : name.size() > 44 ? name.substr(0, 41) + "..." : name;
     }, nullptr, [this, files_from] {
@@ -212,7 +213,11 @@ void Menu::build_main() {
         const int p = profile_of(s_);
         return std::string(p < 0 ? "Personalizado" : kProfiles[static_cast<std::size_t>(p)].text);
     }, turn, [turn] { turn(1); }});
+#ifdef T5_EDITION_US
+    items_.push_back(pick("Modo de vídeo", s_.video, {{"ntsc", "NTSC 60 Hz (original)"}, {"525p", "Progresivo 525p, 60 Hz"}}, "Los dos son del propio Tekken 5. Necesita reiniciar el juego."));
+#else
     items_.push_back(pick("Modo de vídeo", s_.video, {{"pal50", "PAL 50 Hz (original)"}, {"pal60", "PAL 60 Hz"}, {"525p", "Progresivo 525p, 60 Hz"}}, "Los tres son del propio Tekken 5. No existe progresivo a 50 Hz. Necesita reiniciar el juego."));
+#endif
     add_page("Imagen y pantalla", "Pantalla completa, resoluciones, escalado, nitidez y formato.", Page::image);
     add_page("Sonido y mando", "Volumen, vibración y zona muerta.", Page::sound);
     for (int p = 0; p < 2; ++p) {
@@ -485,7 +490,7 @@ void Menu::check_disc_again() {
     if (worker_.joinable()) worker_.join();
     working_ = true;
     worker_ = std::thread([this, iso = s_.iso] {
-        DiscCheck check = iso.empty() ? DiscCheck{false, "Elige la imagen de tu disco de Tekken 5 PAL."} : check_disc(iso);
+        DiscCheck check = iso.empty() ? DiscCheck{false, "Elige la imagen de tu disco de " T5_EDITION_NAME "."} : check_disc(iso);
         const std::lock_guard lock(shared_.m);
         shared_.disc = std::move(check);
         working_ = false;

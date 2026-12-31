@@ -117,6 +117,9 @@ void install_from_env() {
     }
 }
 
+// Health of P1 and of P2, and the round time.
+constexpr std::uint32_t kLogged[] = {region::kPal ? 0x003BD2CCu : 0x003A916Cu, region::kPal ? 0x003BDB9Cu : 0x003A9A3Cu, region::kPal ? 0x003BCA14u : 0x00151F98u};
+
 void vblank() {
     if (!g_on && !g_log) return;
     const std::uint64_t frame = ps2::frame_count();
@@ -139,7 +142,7 @@ void vblank() {
                      g_permanent ? "permanent" : "temporary", ok ? "" : " REFUSED", copy.empty() ? "" : (", copy " + copy).c_str());
     }
     if (g_log)  // health of P1 and P2 (16.16), P1's maximum, round time, money, unlock count
-        std::fprintf(g_log, "%" PRIu64 " %08X %08X %08X %08X %u %u\n", frame, word(0x003BD2CCu), word(0x003BDB9Cu), word(0x003BD2D0u), word(0x003BCA14u), word(ironcheats::t5::kMoneyAt),
+        std::fprintf(g_log, "%" PRIu64 " %08X %08X %08X %08X %u %u\n", frame, word(kLogged[0]), word(kLogged[1]), word(kLogged[0] + 4), word(kLogged[2]), word(ironcheats::t5::kMoneyAt),
                      word(ironcheats::t5::kUnlockCountAt));
 }
 
