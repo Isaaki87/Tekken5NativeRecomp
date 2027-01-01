@@ -13,7 +13,7 @@
 namespace t5::net {
 namespace {
 constexpr std::uint8_t kMark[3] = {'T', '5', 'N'};
-constexpr std::uint8_t kKnock = 1, kAnswer = 2, kSession = 3;
+constexpr std::uint8_t kKnock = 1, kAnswer = 2, kSession = 3, kDoor = 6;  // 4 and 5 are of nearby.hpp
 const std::string kPrologue = "T5N IronNet 2";
 }
 
@@ -27,6 +27,8 @@ Link::~Link() { stop(); }
 void Link::stop() {
     { const std::lock_guard l(m_); end_ = true; }
     if (thread_.joinable()) thread_.join();
+    if (dir_) dir_->leave();
+    dir_.reset();
 }
 
 bool Link::host(const Invite &room, const Settings &s, std::uint32_t bind, std::uint16_t port, std::string &error) {
@@ -37,22 +39,162 @@ bool Link::join(const Invite &room, const Settings &s, std::uint32_t bind, std::
 
 bool Link::start(const Invite &room, const Settings &s, std::uint32_t bind, std::uint16_t port, std::string &error) {
     room_ = room;
-    psk_ = room.psk();
+    set_ = s;
     if (!udp_.open(bind, port, error)) return false;
-    session_ = std::make_unique<Session>(s, [this](const Bytes &d) {
-        if (open_) send(kSession, channel_.close(d), peer_);
-    });
-    if (!host_) {
-        knocking_.emplace(true, psk_, view(kPrologue));
-        knock_ = knocking_->write({});
-        if (knock_.empty()) { error = "crypto"; return false; }
-    }
+    fresh(host_, room.secret);
+    entering_ = !host_ && room.way != Way::direct;  // the addresses come from the meeting server
+    if (!host_ && !entering_ && !ring(&error)) return false;
     thread_ = std::thread([this] { run(); });
     return true;
 }
 
+bool Link::seek(const Settings &s, const Card &mine, const std::vector<Address> &everyone, std::uint32_t bind, const std::vector<std::uint16_t> &ports, std::string &error) {
+    set_ = s;
+    set_.neutral = true;
+    seek_ = true;
+    bool open = false;
+    for (const std::uint16_t p : ports) if (udp_.open(bind, p, error)) { open = true; break; }
+    if (!open && !udp_.open(bind, 0, error)) return false;
+    mine_ = mine.secret;
+    std::array<std::uint8_t, 8> r{};
+    std::uint64_t who = 0;
+    if (!random_bytes(r)) { error = "crypto"; return false; }
+    std::memcpy(&who, r.data(), 8);
+    near_ = std::make_unique<Nearby>(who ? who : 1, mine, everyone, [this](const Address &to, const Bytes &b) { udp_.send(to, b); });
+    fresh(true, mine_);
+    thread_ = std::thread([this] { run(); });
+    return true;
+}
+
+void Link::reach(const ServerLine &server, const KeyPair &me, const Report &wish) {
+    dir_ = std::make_unique<DirectoryClient>(Lookup(server.host, server.port), server.key, me, [this](const Address &to, const Bytes &b) { udp_.send(to, b); });
+    dir_->wish = wish;
+}
+
+// A session from nothing, with nobody on the other side yet.
+void Link::fresh(bool host, const Secret &secret) {
+    host_ = set_.host = host;
+    room_.secret = secret;
+    psk_ = room_.psk();
+    open_ = false, connected_ = false, started_ = false;
+    peer_ = {};
+    connected_at_ = -1;
+    knocking_.reset();
+    knock_.clear(), heard_.clear(), answer_.clear();
+    session_ = std::make_unique<Session>(set_, [this](const Bytes &d) {
+        if (open_) send(kSession, channel_.close(d), peer_);
+    });
+    if (keep_) session_->start();
+}
+
+bool Link::ring(std::string *error) {
+    knocking_.emplace(true, psk_, view(kPrologue));
+    knock_ = knocking_->write({});
+    if (knock_.empty() && error) *error = "crypto";
+    return !knock_.empty();
+}
+
+// ---- meetings
+
+void Link::attempt(double now, bool host, const Secret &secret, const std::vector<Address> &at, std::uint32_t token, std::uint64_t who) {
+    fresh(host, secret);
+    room_.at = at;
+    trying_ = true;
+    since_ = now, token_ = token, tried_ = who;
+    knocked_ = -1e9;
+    if (!host) ring();
+    else for (const Address &a : at) doors_.push_back({a, now + 8000});
+}
+
+void Link::directory(double now) {
+    if (!dir_) return;
+    if (host_ && !seek_ && card_) {  // the room is full while somebody is in it
+        const Place p = connected_ ? Place::full : wished_;
+        if (p != dir_->wish.place) dir_->wish.place = p, dir_->hurry();
+    }
+    dir_->tick(now);
+    while (const auto m = dir_->meet()) {
+        if (seek_) {
+            if (trying_) dir_->ended(m->token, How::busy);
+            else attempt(now, m->host, m->secret, m->at, m->token, 0);
+        } else if (host_) {
+            token_ = m->token;
+            if (!connected_ && doors_.size() < 16) for (const Address &a : m->at) doors_.push_back({a, now + 10000});
+        } else if (entering_) {
+            entering_ = false;
+            token_ = m->token;
+            if (room_.way == Way::listed) room_.secret = m->secret, psk_ = room_.psk();
+            room_.at = m->at;
+            ring();
+        }
+    }
+    if (!host_ && !seek_ && connected_) {  // in the room: the server has nothing more to do here
+        dir_->ended(token_, How::playing);
+        dir_->leave();
+        dir_.reset();
+    }
+}
+
+void Link::chance(double now) {
+    if (!seek_ && !keep_) return;
+    const Phase p = session_->phase();
+    if (p == Phase::playing) {  // from here on it is a match like any other
+        if (dir_) dir_->ended(token_, How::playing), dir_->leave(), dir_.reset();
+        near_.reset();
+        seek_ = keep_ = trying_ = false;
+        return;
+    }
+    if (connected_ && connected_at_ < 0) connected_at_ = now;
+    if (keep_) {
+        if (!connected_ && p != Phase::closed) return;
+        if (p != Phase::closed && now - connected_at_ < 15000) return;
+        session_->leave(now);
+        if (dir_ && token_) dir_->ended(token_, How::poor);
+        token_ = 0;
+        fresh(true, room_.secret);
+        ++turn_;
+        return;
+    }
+    if (seeking_since_ < 0) seeking_since_ = now;
+    std::erase_if(avoid_, [&](const Avoid &a) { return a.until <= now; });
+    if (!trying_) {
+        if (open_) {  // somebody of this network has chosen this one
+            trying_ = true;
+            since_ = now, token_ = 0, tried_ = 0;
+            return;
+        }
+        near_->tick(now);
+        for (const Found &f : near_->found()) {
+            const bool room = f.card.place == Place::open;
+            // Of two who seek, the one with the larger number knocks at the other's door.
+            if (!room && !(f.card.place == Place::seeking && f.who < near_->who())) continue;
+            if (compare(set_.id, f.card.id) != Refusal::none || std::any_of(avoid_.begin(), avoid_.end(), [&](const Avoid &a) { return a.who == f.who; })) continue;
+            return attempt(now, false, f.card.secret, {f.at}, 0, f.who);
+        }
+        return;
+    }
+    bool failed = p == Phase::closed || now - since_ > (connected_ ? 16000 : 6000);
+    if (!failed && host_ && connected_ && !started_ && session_->measured()) {
+        // At the beginning only a good line; the longer it takes, the less it asks for. More than that is for who chooses it, in a room.
+        const double waited = now - seeking_since_;
+        const int most = waited < 10000 ? 3 : waited < 20000 ? 4 : waited < 35000 ? 5 : waited < 60000 ? 6 : kMaxDelay;
+        const auto plan = session_->plan();
+        if (plan && plan->delay <= most) session_->start(), started_ = true;
+        else failed = true;
+    }
+    if (!failed) return;
+    session_->leave(now);
+    if (dir_ && token_) dir_->ended(token_, connected_ ? How::poor : How::no_connection);
+    if (tried_) avoid_.push_back({tried_, now + (connected_ ? 60000 : 8000)});
+    trying_ = false;
+    doors_.clear();
+    fresh(true, mine_);
+    ++turn_;
+}
+
 void Link::announce(const Card &c) {
     card_ = c;
+    if (dir_) wished_ = dir_->wish.place;
     std::array<std::uint8_t, 8> r{};
     if (random_bytes(r)) std::memcpy(&who_, r.data(), 8);
 }
@@ -86,15 +228,23 @@ void Link::send(std::uint8_t kind, View body, const Address &to) {
 
 // The guest does not know which of the host's addresses is good for it: it knocks at all of them until one answers.
 void Link::knock(double now) {
-    if (host_ || open_ || now - knocked_ < 250) return;
+    if (!doors_.empty() && now - punched_ >= 250) {
+        punched_ = now;
+        std::erase_if(doors_, [&](const Door &d) { return d.until <= now || connected_; });
+        for (const Door &d : doors_) send(kDoor, View(kMark, 1), d.at);
+    }
+    if (host_ || open_ || knock_.empty() || now - knocked_ < 250) return;
     knocked_ = now;
     for (const Address &a : room_.at) send(kKnock, knock_, a);
 }
 
 void Link::packet(const Bytes &d, const Address &from) {
     ++count_.received;
+    if (dir_ && dir_->receive(now_ms(), d, from)) return;
     if (d.size() < 5 || std::memcmp(d.data(), kMark, 3)) { ++count_.rejected; return; }
+    if (near_ && (d[3] == kHere || (d[3] == kAsk && !trying_))) return near_->receive(now_ms(), d, from);
     if (d[3] == kAsk) return answer(d, from);
+    if (d[3] == kDoor) return;
     const View body = View(d).subspan(4);
     Bytes plain;
     switch (d[3]) {
@@ -115,7 +265,7 @@ void Link::packet(const Bytes &d, const Address &from) {
     }
     case kAnswer: {
         if (host_) ++count_.rejected;
-        if (host_ || open_) return;
+        if (host_ || open_ || !knocking_) return;
         Handshake h = *knocking_;  // a copy: a false answer must not spoil it for the true one
         if (!h.read(body, plain)) { ++count_.rejected; return; }
         channel_ = Channel(h.send_key(), h.receive_key());
@@ -148,6 +298,8 @@ void Link::run() {
         const double now = now_ms();
         knock(now);
         if (open_) session_->tick(now);
+        directory(now);
+        chance(now);
         if (any || before != session_->phase()) news_.notify_all();
     }
 }

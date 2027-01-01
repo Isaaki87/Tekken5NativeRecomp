@@ -166,10 +166,15 @@ if(T5_PLAY)
     endforeach()
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     add_subdirectory("${T5_EXTERNAL}/SDL3" sdl3 EXCLUDE_FROM_ALL)
-    set(T5_NET net/crypto.cpp net/noise.cpp net/invite.cpp net/protocol.cpp net/session.cpp net/nearby.cpp net/udp.cpp net/link.cpp net/upnp.cpp)
+    set(T5_NET net/crypto.cpp net/noise.cpp net/invite.cpp net/protocol.cpp net/session.cpp net/nearby.cpp net/directory.cpp net/udp.cpp net/link.cpp net/upnp.cpp)
     # Linked after everything else; play/layout.cpp, the last of the host's own, keeps the game's data in its place.
     add_library(ironnet STATIC ${T5_NET})
     target_compile_options(ironnet PRIVATE -Wall -Wextra)
+    # The meeting server: a program of its own, without the game. Nothing of it is linked in tekken5.
+    add_executable(ironnet-directory EXCLUDE_FROM_ALL ../server/main.cpp ../server/server.cpp)
+    target_include_directories(ironnet-directory PRIVATE net)
+    target_compile_options(ironnet-directory PRIVATE -Wall -Wextra)
+    target_link_libraries(ironnet-directory PRIVATE ironnet ws2_32 iphlpapi bcrypt ole32 oleaut32)
     add_executable(tekken5 play/play.cpp play/game.cpp play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/memory_log.cpp play/monitor.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp play/online.cpp
         irongs_observer.cpp audit.cpp threads.cpp isa.cpp modes.cpp video_mode.cpp "${T5_SRC}/simd/cpu_features.cpp" "${T5_SRC}/disc/disc.cpp" play/layout.cpp ${T5_VU1_UNITS})
     target_include_directories(tekken5 PRIVATE "${T5_EXTERNAL}/ps2-web-recomp/runtime/src" "${T5_SRC}")

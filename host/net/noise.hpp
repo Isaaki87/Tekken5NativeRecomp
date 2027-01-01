@@ -11,7 +11,19 @@
 
 namespace t5::net {
 
-class Handshake {
+// What every handshake of Noise carries from one message to the next.
+class Transcript {
+protected:
+    Transcript(const char (&name)[33], View prologue);
+    void hash(View v);
+    void key(View material);
+    Bytes closed(View plain);                  // empty: it could not be done
+    bool opened(View sealed, Bytes &plain);
+    Block chain_, hash_, key_{};
+    std::uint64_t nonce_ = 0;
+};
+
+class Handshake : Transcript {
 public:
     Handshake(bool initiator, const Block &psk, View prologue, const KeyPair *fixed = nullptr);  // fixed: tests
     Bytes write(View payload);                 // the initiator's first message, or the answer
@@ -21,14 +33,33 @@ public:
     Block receive_key() const { return initiator_ ? b_ : a_; }
 
 private:
-    void hash(View v);
-    void key(View material);
     bool initiator_;
     int turn_ = 0;
-    Block chain_, hash_, key_{}, psk_, a_{}, b_{}, other_{};
-    std::uint64_t nonce_ = 0;
+    Block psk_, a_{}, b_{}, other_{};
     std::optional<KeyPair> fixed_;
     KeyPair mine_;
+};
+
+// Noise_IK_25519_AESGCM_SHA256: who calls knows beforehand the key of who answers, and proves its own. The line with a meeting server: nobody
+// can pass for the server, and nobody can pass for a player it has already seen.
+class KnownHandshake : Transcript {
+public:
+    KnownHandshake(const KeyPair &me, const Block &server, View prologue, const KeyPair *fixed = nullptr);  // the one who calls
+    KnownHandshake(const KeyPair &me, View prologue, const KeyPair *fixed = nullptr);                       // the server
+    Bytes write(View payload);
+    bool read(View message, Bytes &payload);
+    const Block &other() const { return theirs_; }  // the key the other has proved to have
+    Block send_key() const { return initiator_ ? a_ : b_; }
+    Block receive_key() const { return initiator_ ? b_ : a_; }
+    static constexpr std::size_t kFirst = 96, kSecond = 48;  // bytes of each message with an empty payload
+
+private:
+    bool mix(const KeyPair &mine, const Block &theirs);
+    bool initiator_;
+    int turn_ = 0;
+    KeyPair me_, e_;
+    Block theirs_{}, their_e_{}, a_{}, b_{};
+    std::optional<KeyPair> fixed_;
 };
 
 // After it: numbered packets that may be lost, repeated or arrive in any order. Each number is accepted once.

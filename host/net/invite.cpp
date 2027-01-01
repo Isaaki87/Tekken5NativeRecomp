@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 
 namespace t5::net {
 namespace {
@@ -17,29 +18,27 @@ Block Invite::psk() const {
     return sha256(b);
 }
 
-std::string write(const Invite &v) {
-    Bytes b{static_cast<std::uint8_t>(0x20 | static_cast<std::uint8_t>(v.way)), static_cast<std::uint8_t>(v.edition << 4 | v.at.size())};
-    for (const Address &a : v.at) {
-        for (int s = 24; s >= 0; s -= 8) b.push_back(static_cast<std::uint8_t>(a.ip >> s));
-        b.push_back(static_cast<std::uint8_t>(a.port >> 8)), b.push_back(static_cast<std::uint8_t>(a.port));
-    }
-    b.insert(b.end(), v.secret.begin(), v.secret.end());
+std::uint64_t room_of(const Secret &secret) {
+    Bytes b;
+    for (const char c : std::string("Tekken 5 Native Recomp IronNet room name")) b.push_back(static_cast<std::uint8_t>(c));
+    b.insert(b.end(), secret.begin(), secret.end());
     const Block h = sha256(b);
-    b.insert(b.end(), {h[0], h[1]});
+    std::uint64_t v;
+    std::memcpy(&v, h.data(), 8);
+    return v ? v : 1;
+}
+
+std::string letters(View b) {
     std::string s;
     std::uint32_t bits = 0;
-    int n = 0, letters = 0;
-    const auto put = [&](std::uint32_t x) {
-        if (letters && letters % 5 == 0) s += '-';
-        s += kLetters[x & 31], ++letters;
-    };
-    for (const std::uint8_t x : b) for (bits = bits << 8 | x, n += 8; n >= 5; n -= 5) put(bits >> (n - 5));
-    if (n) put(bits << (5 - n));
+    int n = 0;
+    for (const std::uint8_t x : b) for (bits = bits << 8 | x, n += 8; n >= 5; n -= 5) s += kLetters[bits >> (n - 5) & 31];
+    if (n) s += kLetters[bits << (5 - n) & 31];
     return s;
 }
 
-bool read(const std::string &text, Invite &out, std::string &problem) {
-    Bytes b;
+bool from_letters(const std::string &text, std::size_t most, Bytes &b) {
+    b.clear();
     std::uint32_t bits = 0;
     int n = 0;
     for (char c : text) {
@@ -48,17 +47,51 @@ bool read(const std::string &text, Invite &out, std::string &problem) {
         if (c == 'O') c = '0';
         if (c == 'I' || c == 'L') c = '1';
         const char *at = std::find(kLetters, kLetters + 32, c);
-        if (at == kLetters + 32 || b.size() > 64) return problem = "code", false;
+        if (at == kLetters + 32 || b.size() > most) return false;
         bits = bits << 5 | static_cast<std::uint32_t>(at - kLetters), n += 5;
         if (n >= 8) b.push_back(static_cast<std::uint8_t>(bits >> (n - 8))), n -= 8;
     }
-    if (b.size() < 26 || (bits & ((1u << n) - 1))) return problem = "code", false;
+    return b.size() <= most && !(bits & ((1u << n) - 1));
+}
+
+std::string write(const Invite &v) {
+    Bytes b{static_cast<std::uint8_t>(0x20 | static_cast<std::uint8_t>(v.way)), static_cast<std::uint8_t>(v.edition << 4 | v.at.size())};
+    if (v.way != Way::direct) for (int s = 24; s >= 0; s -= 8) b.push_back(static_cast<std::uint8_t>(v.server >> s));
+    if (v.way == Way::listed) for (int s = 56; s >= 0; s -= 8) b.push_back(static_cast<std::uint8_t>(v.room >> s));
+    for (const Address &a : v.at) {
+        for (int s = 24; s >= 0; s -= 8) b.push_back(static_cast<std::uint8_t>(a.ip >> s));
+        b.push_back(static_cast<std::uint8_t>(a.port >> 8)), b.push_back(static_cast<std::uint8_t>(a.port));
+    }
+    if (v.way != Way::listed) b.insert(b.end(), v.secret.begin(), v.secret.end());
+    const Block h = sha256(b);
+    b.insert(b.end(), {h[0], h[1]});
+    std::string s;
+    for (const char c : letters(b)) {
+        if (s.size() % 6 == 5) s += '-';
+        s += c;
+    }
+    return s;
+}
+
+bool read(const std::string &text, Invite &out, std::string &problem) {
+    Bytes b;
+    if (!from_letters(text, 64, b) || b.size() < 16) return problem = "code", false;
     const Block h = sha256(View(b).first(b.size() - 2));
     if (h[0] != b[b.size() - 2] || h[1] != b.back()) return problem = "code", false;
-    if (b[0] != (0x20 | static_cast<std::uint8_t>(Way::direct))) return problem = "version", false;  // written by another version: the check is right
+    if (b[0] < 0x21 || b[0] > 0x23) return problem = "version", false;  // written by another version: the check is right
     Invite v;
+    v.way = static_cast<Way>(b[0] & 15);
     v.edition = b[1] >> 4;
     const std::size_t count = b[1] & 15;
+    if (v.way != Way::direct) {
+        if (v.edition < 1 || v.edition > 2 || count || b.size() != (v.way == Way::meeting ? 24u : 16u)) return problem = "code", false;
+        for (int i = 2; i < 6; ++i) v.server = v.server << 8 | b[static_cast<std::size_t>(i)];
+        if (v.way == Way::meeting) std::copy_n(b.begin() + 6, 16, v.secret.begin()), v.room = room_of(v.secret);
+        else for (std::size_t i = 6; i < 14; ++i) v.room = v.room << 8 | b[i];
+        if (!v.room) return problem = "code", false;
+        out = v;
+        return true;
+    }
     if (v.edition < 1 || v.edition > 2 || count < 1 || count > kMaxAddresses || b.size() != 2 + 6 * count + 18) return problem = "code", false;
     for (std::size_t i = 0; i < count; ++i) {
         const std::uint8_t *p = b.data() + 2 + 6 * i;

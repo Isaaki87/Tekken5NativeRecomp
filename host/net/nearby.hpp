@@ -19,13 +19,13 @@ namespace t5::net {
 inline constexpr std::uint8_t kAsk = 4, kHere = 5;  // kinds of packet, after those of link.cpp
 inline constexpr int kLookers = 3;                  // how many can look from one computer: the ports after the rooms' one
 
-enum class Place : std::uint8_t { open, closed, full, playing, player };  // closed: with an invitation. player: no room, looking for one
+enum class Place : std::uint8_t { open, closed, full, playing, player, seeking };  // closed: with an invitation. player: no room, looking for one. seeking: wants a quick match now
 
 struct Card {
     Place place = Place::player;
     Identity id;
     std::uint8_t wide = 0;
-    std::array<std::uint8_t, 16> secret{};  // only of an open room
+    std::array<std::uint8_t, 16> secret{};  // only of who lets anybody in: an open room, or one that seeks
     std::string version, name;
 };
 
@@ -72,6 +72,7 @@ public:
     Nearby(std::uint64_t who, Card mine, std::vector<Address> everyone, Send send) : who_(who), mine_(std::move(mine)), everyone_(std::move(everyone)), send_(std::move(send)) {}
     void tick(double now);
     void receive(double now, View d, const Address &from);
+    std::uint64_t who() const { return who_; }
     const std::vector<Found> &found() const { return found_; }  // in the order they appeared
     std::uint64_t dropped() const { return dropped_; }
 

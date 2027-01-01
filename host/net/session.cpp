@@ -148,7 +148,7 @@ void Session::tick(double now) {
     if (last_heard_ >= 0 && now - last_heard_ > s_.lost_after_ms) { leave(now, Bye::lost); return; }
     switch (phase_) {
     case Phase::greeting:
-        if (now - last_sent_ >= 200) hello(now);
+        if (now - last_sent_ >= 200 && (known_ || !s_.host || !s_.neutral)) hello(now);  // the neutral host has to hear first what the other would like
         break;
     case Phase::lobby:
         if (now - last_sent_ >= 200) hello(now);
@@ -273,6 +273,10 @@ void Session::receive(double now, std::span<const std::uint8_t> data) {
             peer_cap_ = p.cap;
             peer_name_ = clean_name(std::string(p.name.data(), strnlen(p.name.data(), p.name.size())));
             if (!s_.host) s_.terms = p.terms;
+            else if (s_.neutral) {
+                if (p.terms.language != s_.terms.language) s_.terms.language = 1;
+                if (p.terms.wide != 1) s_.terms.wide = 0;
+            }
             hello(now);
         }
         peer_least_ = std::clamp<int>(p.least, 1, kMaxDelay);

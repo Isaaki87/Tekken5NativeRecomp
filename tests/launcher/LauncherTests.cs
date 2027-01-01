@@ -191,8 +191,8 @@ namespace T5Launcher
             Check(r.Hear("@begin 4") && r.Playing && r.Hear("@loading") && r.Playing && r.Hear("@ready") && r.Playing, "playing");
             Check(r.Hear("@play 48.5 1 0 30 4 12") && r.Late == 12 && r.Quality == 2, "late frames count");
             Check(r.Hear("@end refused edition") && r.End == "refused_edition" && Lang.Has("on_e_" + r.End), "the end");
-            foreach (var x in "other_left no_answer lost desync mode code version port address disc script network refused_protocol refused_engine refused_game refused_edition refused_cheats refused_connection".Split(' ')) Check(Lang.Has("on_e_" + x), "a text for " + x);
-            foreach (var x in "opening router router_ok router_no waiting calling begin loading ready".Split(' ')) Check(Lang.Has("on_s_" + x), "a text for the state " + x);
+            foreach (var x in "other_left no_answer lost desync mode code version port address disc script network server server_down refused_protocol refused_engine refused_game refused_edition refused_cheats refused_connection".Split(' ')) Check(Lang.Has("on_e_" + x), "a text for " + x);
+            foreach (var x in "opening router router_ok router_no waiting calling seeking found joined begin loading ready".Split(' ')) Check(Lang.Has("on_s_" + x), "a text for the state " + x);
             var real = new OnlineRoom(false);
             var over = new ManualResetEvent(false);
             real.Ended += () => over.Set();
@@ -202,26 +202,58 @@ namespace T5Launcher
             Check(OnlineRoom.Orders("role=guest\n", want) == "role=guest\ncode=A role=host x\ngo\n", "a pasted code cannot add orders");
         }
 
+        static string CopyOf(string file)  // it is still open to be written
+        {
+            string to = file + ".copy";
+            using (var a = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var b = File.Create(to)) a.CopyTo(b);
+            return to;
+        }
+
         static void NearCases()
         {
             const string code = "4804G-R0052-9A500-AAAAA-BBBBB-CCCCC-DDDDD-E";
             var n = new Neighbours();
-            Check(!n.Hear("@looking 2") && !n.Hear("@found 00a1 open pal none 3.4 near " + code + " 1.0.0-dev.5 Ana de Río") && !n.Hear("@found 00a2 player us edition -1.0 here - - ") && n.All.Count == 0, "the list is not there until it is whole");
+            Check(!n.Hear("@looking 2") && !n.Hear("@found 00a1 open pal none 3.4 near " + code + " 1.0.0-dev.5 - Ana de Río") && !n.Hear("@found 00a2 player us edition -1.0 here - - - ") && n.All.Count == 0, "the list is not there until it is whole");
             Check(n.Hear("@list 2") && n.All.Count == 2, "the list");
             var a = n.All[0];
             Check(a.Room && a.Fits && a.CanEnter && a.Name == "Ana de Río" && a.Ping == 3.4 && a.Version == "1.0.0-dev.5" && a.Code == code && a.Edition == "pal", "a room");
             Check(!n.All[1].Room && !n.All[1].Fits && !n.All[1].CanEnter && n.All[1].Ping < 0 && n.All[1].Name == "" && n.All[1].Version == "" && n.All[1].Where == "here", "a player");
             string shape = n.Shape;
-            n.Hear("@found 00a1 open pal none 9.9 near " + code + " 1.0.0-dev.5 Ana de Río"); n.Hear("@found 00a2 player us edition 1.0 here - - "); n.Hear("@list 2");
+            n.Hear("@found 00a1 open pal none 9.9 near " + code + " 1.0.0-dev.5 - Ana de Río"); n.Hear("@found 00a2 player us edition 1.0 here - - - "); n.Hear("@list 2");
             Check(n.Shape == shape && n.All[0].Ping == 9.9, "another ping does not draw the page again");
-            n.Hear("@found 00a1 full pal none 9.9 near - 1 Ana"); n.Hear("@list 1");
+            n.Hear("@found 00a1 full pal none 9.9 near - 1 - Ana"); n.Hear("@list 1");
             Check(n.Shape != shape && !n.All[0].CanEnter, "a full room cannot be entered");
-            for (int i = 0; i < 500; ++i) n.Hear("@found " + i + " open pal none 1 near - 1 x");
+            for (int i = 0; i < 500; ++i) n.Hear("@found " + i + " open pal none 1 near - 1 - x");
             n.Hear("@list 500");
-            Check(n.All.Count == 64, "a long list has an end");
+            Check(n.All.Count == 96, "a long list has an end");
             Check(!n.Hear("@found 1 2") && n.Hear("@end network") && n.Failed, "what it does not understand, and a failure");
+            n.Hear("@found 9 open us none 84.0 far " + code + " 1.0.0-dev.5 4KQ-2MF Río Bravo"); n.Hear("@found 8 seeking us none 3.0 near - 1 - Ana"); n.Hear("@server in 12 3"); n.Hear("@list 2");
+            Check(n.All[0].Mark == "4KQ-2MF" && n.All[0].Name == "Río Bravo" && n.All[0].Quality == 1 && n.All[0].CanEnter && !n.All[1].Room && n.All[1].Mark == "", "a public room, and somebody who looks for a match");
+            Check(n.Server == "in" && n.Players == 12 && n.Seeking == 3 && !n.Hear("@server") && n.Server == "" && !n.Hear("@server in x") && n.Players == 0, "the meeting server");
+            n.Hear("@server in 12 3");
             n.Stop();
-            Check(n.All.Count == 0 && !n.Failed && !n.Looking, "stopped");
+            Check(n.Server == "" && n.Players == 0 && n.All.Count == 0 && !n.Failed && !n.Looking, "stopped");
+
+            var q = new OnlineRoom(false) { Quick = true };
+            Check(q.Hear("@seeking") && q.State == "seeking" && q.Hear("@server in 7 2") && q.Players == 7 && q.Hear("@found") && q.Hear("@name Eva") && q.Hear("@line 20 1 0 30 3") && q.Known && q.Rival == "Eva", "a quick match finds somebody");
+            Check(q.Hear("@seeking") && q.Rival == "" && !q.Known && !q.Playing, "and goes on looking when it is not good");
+            Check(Meeting.Quality(-1) == -1 && Meeting.Quality(10) == 0 && Meeting.Quality(100) == 1 && Meeting.Quality(200) == 2, "in words");
+            string key = new string('A', 11) + string.Concat(Enumerable.Repeat("-BBBBBBBBB", 5));
+            foreach (var x in new[] { "meet.example.org/" + key, "1.2.3.4:5310/" + key }) Check(Meeting.Valid(x), "a server's line: " + x);
+            Check(Meeting.Host("meet.example.org:99/" + key) == "meet.example.org", "its name");
+            foreach (var x in new[] { "", "meet.example.org", "meet.example.org:5310", "a b/" + key, "http://x/" + key, "x/" + key + "\nrole=host", "x/" + new string('A', 300), "x:123456/" + key }) Check(!Meeting.Valid(x), "not a server's line: " + x);
+            string id = Path.Combine(work, "online.id"), me = Meeting.Me(id);
+            Check(me.Length == 64 && me.All(Uri.IsHexDigit) && Meeting.Me(id) == me, "the same player the next time");
+            Check(!Encoding.ASCII.GetString(File.ReadAllBytes(id)).Contains(me.Substring(0, 8)) && File.ReadAllBytes(id).Length > 64, "and closed on the disk");
+            File.WriteAllBytes(id, new byte[50]);
+            Check(Meeting.Me(id).Length == 64 && Meeting.Me(id) != me, "a broken one is made again");
+            string logs = Path.Combine(work, "online-logs");
+            var rec = new OnlineLog(logs, "quick", s => s);
+            rec.Said("@name Eva"); rec.Said("@code AAAAA"); rec.Said("@seeking");
+            string said = File.ReadAllText(CopyOf(rec.File));
+            Check(said.Contains("@seeking") && !said.Contains("Eva") && !said.Contains("AAAAA"), "the record has nobody's name");
+            rec.Discard();
+            Check(!File.Exists(rec.File), "nobody met, nothing kept");
 
             string link = Invitation.Link(code);
             Check(link == "t5ironnet://join/" + code && Invitation.Code(link) == code && Invitation.Code(link.ToUpperInvariant() + "/") == code, "the link");
@@ -230,7 +262,7 @@ namespace T5Launcher
             foreach (var x in new[] { "", null, "hola", "https://example.com/", "t5ironnet://join/", "t5ironnet://join/../../x", "t5ironnet://run/" + "calc", new string('A', 5000) }) Check(Invitation.Code(x) == "", "not an invitation: " + x);
             Check(Invitation.Code(link + "\" --root \"C:\\x") == code, "nothing comes in behind the code");
             Check(Invitation.EditionOf("448GA") == Edition.Pal && Invitation.EditionOf("44GGA") == Edition.Us && Invitation.EditionOf("440GA") == null && Invitation.EditionOf("") == null && Invitation.EditionOf("UU") == null, "the edition in a code");
-            foreach (var x in "open closed full playing player other".Split(' ')) Check(Lang.Has("on_p_" + x) && Lang.Has("on_near_" + x), "a text for a room that is " + x);
+            foreach (var x in "open closed full playing player seeking other".Split(' ')) Check(Lang.Has("on_p_" + x) && Lang.Has("on_near_" + x), "a text for a room that is " + x);
 
             string exe = Path.Combine(work, "a launcher.exe");
             bool before;

@@ -9,8 +9,15 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
   player chooses nothing. Settings, memory card, cheats and captures of NTSC-U are in `user/ntsc-u`; PAL's stay where they were.
 
 ### Online: IronNet Delay
-- VS battle between two players of the same edition, straight from one PC to the other: no account, no server. A room is opened in the launcher and
+- VS battle between two players of the same edition, straight from one PC to the other: no account. A room is opened in the launcher and
   joined from the list of the local network, with an invitation link or with its code. The game's own character and stage selection, handicap and rematch are used.
+- **Quick match**: one button. It looks on the local network and, when there is one, in a meeting server, with every disc the player has checked; near
+  opponents first, farther ones if it takes long. The line is measured before the fight, which begins by itself; if it is bad, it goes on looking.
+- **IronNet Directory** (`server/`, `ironnet-directory.exe`): a small meeting server that any community can host; none is needed on a local network. It
+  introduces the players and steps aside: the match goes straight from one PC to the other, and goes on if the server stops. It keeps everything in
+  memory and writes no names or addresses. Public rooms, private ones by invitation (the server never has their key) and quick matches. See
+  `docs/IRONNET_DIRECTORY.md`.
+- Invitations that go by a meeting server do not carry the PC's address. Open and public rooms begin by themselves and stay open for the next player.
 - On the local network, rooms and players show by themselves (nickname, edition, version, ping, free or not) while the Online page is open. An open
   room is entered with one click; a private one only says that it is there. Nothing is sent before the player accepts it the first time.
 - Invitation links (`t5ironnet://join/...`) open the launcher, which always asks before entering. The code is still there as a backup.

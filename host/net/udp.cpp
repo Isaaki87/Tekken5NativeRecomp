@@ -3,6 +3,7 @@
 #include "udp.hpp"
 
 #include <algorithm>
+#include <thread>
 
 #define NOMINMAX
 #include <winsock2.h>
@@ -50,6 +51,8 @@ Udp::~Udp() {
     if (started_) WSACleanup();
 }
 
+void Udp::room(int bytes) { setsockopt(static_cast<SOCKET>(socket_), SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char *>(&bytes), sizeof bytes); }
+
 void Udp::send(const Address &to, std::span<const std::uint8_t> d) {
     const sockaddr_in a = system(to);
     sendto(static_cast<SOCKET>(socket_), reinterpret_cast<const char *>(d.data()), static_cast<int>(d.size()), 0, reinterpret_cast<const sockaddr *>(&a), sizeof a);
@@ -72,6 +75,23 @@ void Udp::wait(double ms) {
     FD_SET(static_cast<SOCKET>(socket_), &r);
     timeval t{0, static_cast<long>(std::max(0.0, ms) * 1000)};
     select(0, &r, nullptr, nullptr, &t);
+}
+
+Lookup::Lookup(const std::string &host, std::uint16_t port) : port_(port) {
+    std::uint32_t ip = 0;
+    if (parse_ip(host, ip)) { *ip_ = ip; return; }
+    std::thread([host, to = ip_] {
+        WSADATA w;
+        std::uint64_t got = ~0ull;
+        if (!WSAStartup(MAKEWORD(2, 2), &w)) {
+            addrinfo like{}, *all = nullptr;
+            like.ai_family = AF_INET;
+            if (!getaddrinfo(host.c_str(), nullptr, &like, &all) && all) got = ntohl(reinterpret_cast<const sockaddr_in *>(all->ai_addr)->sin_addr.s_addr);
+            if (all) freeaddrinfo(all);
+            WSACleanup();
+        }
+        *to = got ? got : ~0ull;
+    }).detach();
 }
 
 namespace {

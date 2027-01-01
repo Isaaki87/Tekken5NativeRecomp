@@ -32,6 +32,7 @@ namespace T5Launcher
         readonly Neighbours near = new Neighbours();
         string invited;  // not null: the code of a link that has been opened and is still to be asked about
         OnlineRoom room;  // not null: the game is in a room, or playing in it
+        OnlineRoom second;  // a quick match that looks with the other edition's disc at the same time
         string updates = "";
         AdvisorRecord advice;
         Edition adviceOf;
@@ -50,21 +51,21 @@ namespace T5Launcher
             theme.Load(new[] { Path.Combine(app.P.User, "theme"), Path.Combine(app.P.Version(app.S.Current), "theme") });  // the player's own first
             Shell = new Shell(theme, k => Lang.T(k));
             Shell.Failed = e => { Log.Write("window: " + e); Problem(e.Message); };
-            Shell.MayClose = () => { if (work != null) work.Cancel(); if (room != null && !room.Playing) room.Cancel(); near.Stop(); return true; };
+            Shell.MayClose = () => { if (work != null) work.Cancel(); if (second != null) second.Drop(); if (room != null && !room.Playing) room.Cancel(); near.Stop(); return true; };
             Shell.Opened += Look;
             Shell.Animated = app.Setting("animation", "1") != "0";
             Shell.Characters = Cast;
             Shell.Status = Status;
             Shell.Extra = ChangeDisc;
             Entry("play", StartGame);
-            Entry("online", () => { Go("online"); if (room == null) Welcome(null); }, () => room == null ? "" : Lang.T("on_open"));
+            Entry("online", () => { Go("online"); if (room == null) Welcome(null); }, () => room == null ? "" : Lang.T(room.Quick ? "on_s_seeking" : "on_open"));
             Entry("config", () => Go("config"));
             Entry("advisor", () => Go("advisor"));
             Entry("cheats", () => Go("cheats"));
             Entry("updates", () => Go("updates"), () => app.Offer == null ? "" : "v" + app.Offer.Version);
             Entry("about", () => Go("about"));
             Entry("exit", () => Shell.Window.Close());
-            foreach (var x in new[] { "online", "config", "video|config", "controls|config", "system|config", "saves|config", "advisor", "cheats", "updates", "about" })
+            foreach (var x in new[] { "online", "online_more|online", "config", "video|config", "controls|config", "system|config", "saves|config", "advisor", "cheats", "updates", "about" })
             {
                 string id = x.Split('|')[0];
                 Shell.Pages.Add(new IronLauncher.Page { Id = id, Title = () => Lang.T("page_" + id), Build = p => BuildPage(id, p), Parent = x.Contains("|") ? x.Split('|')[1] : "" });
@@ -127,16 +128,16 @@ namespace T5Launcher
             {
                 Lang.Set(code);
                 Shell.Theme.Footer = Lang.T("unofficial");
-                foreach (var name in new[] { Shell.Home }.Concat(Shell.Pages.Select(x => x.Id)).Concat(new[] { "online+net", "online+near", "online+host", "online+guest" }))
+                foreach (var name in new[] { Shell.Home }.Concat(Shell.Pages.Select(x => x.Id)).Concat(new[] { "online_more+net", "online+near", "online+host", "online+guest", "online+quick" }))
                 {
                     string page = name, kind = name.Contains("+") ? name.Split('+')[1] : "", way = Net("way", "lan");
                     if (kind == "net") app.SetSetting("online_way", "internet");
                     else if (kind == "near")
-                        foreach (var l in new[] { "@found 1 open us none 4.0 near A-B 1.0.0-dev.5 Alejandra", "@found 2 full pal edition 12.0 near - 1.0.0-dev.5 WWWWWWWWWWWWWWWWWWWW", "@found 3 closed us none 104.0 near - 1.0.0-dev.5 Río", "@found 4 playing us engine 4.0 near - 1.0.0-dev.4 Müller", "@found 5 player us none 0.4 here - 1.0.0-dev.5 Ana", "@list 5" }) near.Hear(l);
+                        foreach (var l in new[] { "@found 1 open us none 4.0 near A-B 1.0.0-dev.5 - Alejandra", "@found 2 full pal edition 12.0 near - 1.0.0-dev.5 - WWWWWWWWWWWWWWWWWWWW", "@found 3 open us none 104.0 far A-B 1.0.0-dev.5 4KQ-2MF Río", "@found 4 playing us engine 4.0 near - 1.0.0-dev.4 - Müller", "@found 5 player us none 0.4 here - 1.0.0-dev.5 - Ana", "@server in 1234 56", "@list 5" }) near.Hear(l);
                     else if (kind != "")
                     {
-                        room = new OnlineRoom(kind == "host");
-                        foreach (var l in new[] { "@code 41083-8R00R-A4R1P-5X3KT-9V2MQ-7WJ6D-HN0CF-GZ4YE", "@joined near", "@line 34.0 5.0 0.4 64 3" }) room.Hear(l);
+                        room = new OnlineRoom(kind == "host") { Quick = kind == "quick", Auto = kind == "host", Listed = kind == "host" };
+                        foreach (var l in new[] { "@code 41083-8R00R-A4R1P-5X3KT-9V2MQ-7WJ6D-HN0CF-GZ4YE", "@line 34.0 5.0 0.4 64 3", kind == "host" ? "@server down" : "@server in 1234 56", kind == "quick" ? "@found" : "@joined near" }) room.Hear(l);
                         room.Hear("@name Alejandra");
                         room.Seen = room.Open_ = true;
                     }
@@ -183,6 +184,7 @@ namespace T5Launcher
             switch (id)
             {
                 case "online": Online(p); break;
+                case "online_more": OnlineMore(p); break;
                 case "config": Config(p); break;
                 case "video": Video(p); break;
                 case "controls": Controls(p); break;
@@ -309,7 +311,10 @@ namespace T5Launcher
 
         static readonly string[] Ways = { "lan", "internet", "local" };
         static readonly string[] Delays = { "0", "1", "2", "3", "4", "5", "6", "7", "8" };
-        static readonly string[] Seen = "1 0".Split(' ');
+        static readonly string[] Seen = "1 0".Split(' '), SeenByAll = "2 1 0".Split(' ');
+        string Server { get { return Net("server", Meeting.Default); } }
+        bool Agreed { get { return Net("seen", "") == "2" || Net("seen", "") == "1" && Server == ""; } }  // to what is seen of this player, and by whom
+        string Who { get { string w = Net("open", Server == "" ? "1" : "2"); return w == "2" && Server == "" ? "1" : w; } }
         string Net(string key, string otherwise) { return app.Setting("online_" + key, otherwise); }
         static string DelayName(string v) { return v == "0" ? Lang.T("on_auto") : v == "1" ? Lang.T("on_frame") : Lang.T("on_frames", v); }
 
@@ -328,21 +333,42 @@ namespace T5Launcher
         {
             if (room != null) { Room(p); return; }
             Func<bool> can = () => !Busy && !gameRunning;
-            Shell.Heading(p, Lang.T("on_network"));
-            foreach (var x in near.All.Take(12))
+            Shell.Act(p, "on_quick", Lang.T("on_quick"), Quick, null, () => Lang.T(Server == "" ? "on_quick_near" : "on_quick_help"), can);
+            if (near.Server != "" && near.Server != "calling") Shell.Paragraph(p, People(near.Server, near.Players, near.Seeking));
+            Shell.Heading(p, Lang.T("on_settings"));
+            foreach (var x in near.All.Take(24))
             {
                 string id = x.Id;
                 Func<Neighbour> now = () => near.All.FirstOrDefault(y => y.Id == id) ?? x;
                 Shell.Act(p, "near:" + id, x.Name == "" ? Lang.T("on_player") : x.Name, () => EnterNear(now()), () => NearText(now()), () => NearHelp(now()), () => can() && Enterable(now()));
             }
-            if (near.All.Count == 0) Shell.Paragraph(p, Lang.T(near.Failed ? "on_search_failed" : Net("seen", "") == "" && !certifying ? "on_search_off" : "on_nobody"));
-            if (Net("seen", "") == "" && !certifying) Shell.Act(p, "on_search", Lang.T("on_search"), () => Welcome(null), null, null, can);
+            if (near.All.Count == 0) Shell.Paragraph(p, Lang.T(near.Failed ? "on_search_failed" : !Agreed && !certifying ? "on_search_off" : "on_nobody"));
+            if (!Agreed && !certifying) Shell.Act(p, "on_search", Lang.T("on_search"), () => Welcome(null), null, null, can);
             Shell.Act(p, "on_create", Lang.T("on_create"), Create, null, () => Lang.T("on_create_help"), can);
             Shell.Act(p, "on_join", Lang.T("on_join"), Join, null, () => Lang.T("on_join_help"), can);
-            Shell.Heading(p, Lang.T("on_settings"));
+            Shell.Heading(p, Lang.T("on_you"));
             Shell.Act(p, "on_name", Lang.T("on_name"), () => Shell.Ask(Lang.T("on_name"), Lang.T("on_name_help"), Nick, Lang.T("on_save"), null, v => { v = CleanNick(v); if (v != "") app.SetSetting("online_name", v); near.Stop(); Shell.Reopen(); }, false), () => Nick, () => Lang.T("on_name_help"));
-            if (Net("way", "lan") != "internet") Shell.Choice(p, "on_who", Lang.T("on_who"), Seen, () => Net("open", "1"), v => app.SetSetting("online_open", v), v => Lang.T("on_who_" + v), () => Lang.T("on_who_" + Net("open", "1") + "_help"));
-            Shell.Choice(p, "on_way", Lang.T("on_way"), Ways, () => Net("way", "lan"), v => { app.SetSetting("online_way", v); near.Stop(); Ui(() => { Shell.Reopen(); Shell.Rows.First(r => r.Id == "on_way").Focus(); }); }, v => Lang.T("on_way_" + v), () => Lang.T("on_way_" + Net("way", "lan") + "_help"));
+            if (Net("way", "lan") != "internet") Shell.Choice(p, "on_who", Lang.T("on_who"), Server == "" ? Seen : SeenByAll, () => Who, v => app.SetSetting("online_open", v), v => Lang.T("on_who_" + v), () => Lang.T("on_who_" + Who + "_help"));
+            Shell.Act(p, "online_more", Lang.T("page_online_more"), () => Go("online_more"), () => "›", () => Lang.T("on_more_help"));
+            Shell.Paragraph(p, Lang.T("on_about"));
+        }
+
+        string People(string state, int players, int seeking)
+        {
+            return state == "in" || state == "wait" ? Lang.T("on_people", players, seeking) : Lang.T(state == "version" ? "on_srv_version" : state == "full" ? "on_srv_full" : "on_srv_down");
+        }
+
+        // What nobody needs in order to play.
+        void OnlineMore(StackPanel p)
+        {
+            Shell.Act(p, "on_server", Lang.T("on_server"), () => Shell.Ask(Lang.T("on_server"), Lang.T("on_server_help"), Server, Lang.T("on_save"), Lang.T("on_server_paste"), v =>
+            {
+                v = (v ?? "").Trim();
+                if (v != "" && !Meeting.Valid(v)) { Shell.Message(Lang.T("on_server"), Lang.T("on_server_bad")); return; }
+                app.SetSetting("online_server", v);
+                Shell.Reopen();
+            }, false), () => Server == "" ? "—" : Meeting.Host(Server), () => Lang.T("on_server_help"), () => room == null);
+            Shell.Choice(p, "on_way", Lang.T("on_way"), Ways, () => Net("way", "lan"), v => { app.SetSetting("online_way", v); Ui(() => { Shell.Reopen(); Shell.Rows.First(r => r.Id == "on_way").Focus(); }); }, v => Lang.T("on_way_" + v), () => Lang.T("on_way_" + Net("way", "lan") + "_help"));
             if (Net("way", "lan") == "internet")
             {
                 Shell.Act(p, "on_public", Lang.T("on_public"), () => Shell.Ask(Lang.T("on_public"), Lang.T("on_public_help"), Net("public", ""), Lang.T("on_save"), null, v => { app.SetSetting("online_public", v); Shell.Update(); }),
@@ -352,7 +378,6 @@ namespace T5Launcher
             Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => app.SetSetting("online_delay", v), DelayName, () => Lang.T("on_delay_help"));
             Shell.Toggle(p, "on_links", Lang.T("on_links"), () => Invitation.Registered(App.Self), Links, () => Lang.T("on_links_help"));
             Shell.Act(p, "on_logs", Lang.T("on_logs"), () => { Directory.CreateDirectory(app.OnlineLogs); Shell.OpenPath(app.OnlineLogs); }, () => Lang.T("on_open_folder"), () => Lang.T("on_logs_help"));
-            Shell.Paragraph(p, Lang.T("on_about"));
         }
 
         static string CleanNick(string s)
@@ -372,11 +397,11 @@ namespace T5Launcher
 
         void Look()
         {
-            bool want = Shell.PageId == "online" && room == null && !gameRunning && !Busy && Net("seen", "") != "" && app.Setting("legal", "") == "1";
+            bool want = Shell.PageId == "online" && room == null && !gameRunning && !Busy && Agreed && app.Setting("legal", "") == "1";
             if (certifying) return;
             if (!want) { near.Stop(); return; }
             if (near.Looking || near.Failed || !File.Exists(app.GameExe) || !app.GameReady()) return;
-            try { near.Start(app.LookAround(), new Dictionary<string, string> { { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "port", Net("port", "5305") }, { "name", Nick }, { "version", app.S.Current } }); }
+            try { near.Start(app.LookAround(), new Dictionary<string, string> { { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "port", Net("port", "5305") }, { "name", Nick }, { "version", app.S.Current }, { "server", Server }, { "me", Server == "" ? "" : Me } }); }
             catch (Exception e) { Log.Write("local network: " + e.Message); near.Failed = true; }
         }
 
@@ -391,8 +416,8 @@ namespace T5Launcher
         static Edition EditionOf(Neighbour n) { return n.Edition == "us" ? Edition.Us : Edition.Pal; }
         static string NearText(Neighbour n)
         {
-            string ping = n.Ping < 0 ? "—" : n.Ping < 1 ? "< 1 ms" : n.Ping.ToString("0", CultureInfo.InvariantCulture) + " ms";
-            return string.Join("  ·  ", EditionOf(n).Name, n.Version == "" ? "?" : "v" + n.Version, ping, Lang.T("on_p_" + (n.Room && n.Match != "none" && n.Match != "edition" ? "other" : n.Place)));
+            bool other = n.Room && n.Match != "none" && n.Match != "edition";
+            return string.Join("  ·  ", new[] { EditionOf(n).Name, n.Quality < 0 ? "—" : Lang.T("on_c" + n.Quality), Lang.T("on_p_" + (other ? "other" : n.Place)) });
         }
         // The other edition's rooms can be entered too when its disc has been used here.
         bool Enterable(Neighbour n)
@@ -404,11 +429,13 @@ namespace T5Launcher
         {
             if (n.Match == "edition") return Lang.T(n.Room && app.IsoOf(EditionOf(n)) != "" ? "on_near_switch" : "on_near_edition", EditionOf(n).Name);
             if (!n.Fits) return Lang.T("on_near_other", app.S.Current);
+            if (n.Where == "far") return Lang.T("on_near_far", Lang.T("on_c" + Math.Max(0, n.Quality)), n.Mark);
             return Lang.T("on_near_" + n.Place) + (n.Where == "here" ? " " + Lang.T("on_near_here") : "");
         }
         void EnterNear(Neighbour n)
         {
-            if (!n.Room) Create();
+            if (n.Place == "seeking") Quick();
+            else if (!n.Room) Create();
             else if (n.Place == "closed") Join();
             else Enter(n.Code);
         }
@@ -424,15 +451,15 @@ namespace T5Launcher
                 app.Iso = iso;
                 near.Stop();
             }
-            WhenReady(() => Enter(code), () => Open(false, new Dictionary<string, string> { { "code", code }, { "delay", Net("delay", "0") }, { "name", Nick } }));
+            WhenReady(() => Enter(code), () => Open(new OnlineRoom(false) { Of = app.Edition }, app.OnlineGame, new Dictionary<string, string> { { "code", code }, { "delay", Net("delay", "0") }, { "name", Nick }, { "version", app.S.Current }, { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "server", Server }, { "me", Server == "" ? "" : Me } }));
         }
 
         // The first time: what is going to be seen on the network, and whether the links open here. Nothing is sent before.
         bool Welcome(Action then)
         {
-            if (Net("seen", "") != "" || certifying) return false;
-            Action<bool> go = links => { app.SetSetting("online_seen", "1"); if (links) Links(true); Shell.Reopen(); if (then != null) then(); };
-            Shell.Choose(Lang.T("on_hello"), Lang.T("on_hello_text", Nick), new Pick(Lang.T("on_hello_links"), () => go(true)), new Pick(Lang.T("on_hello_plain"), () => go(false)), new Pick(Lang.T("cancel"), null));
+            if (Agreed || certifying) return false;
+            Action<bool> go = links => { app.SetSetting("online_seen", Server == "" ? "1" : "2"); if (links) Links(true); Shell.Reopen(); if (then != null) then(); };
+            Shell.Choose(Lang.T(Server == "" ? "on_hello" : "page_online"), Lang.T(Server == "" ? "on_hello_text" : "on_hello_far", Nick), new Pick(Lang.T("on_hello_links"), () => go(true)), new Pick(Lang.T("on_hello_plain"), () => go(false)), new Pick(Lang.T("cancel"), null));
             return true;
         }
 
@@ -450,22 +477,69 @@ namespace T5Launcher
         void Room(StackPanel p)
         {
             var r = room;
+            if (r.Quick) { Looking(p); return; }
             if (r.Host)
             {
-                Shell.Act(p, "on_link", Lang.T("on_link"), () => Copy("on_link", Invitation.Link(r.Code)), () => r.Code == "" ? "…" : Lang.T("on_copy"), () => Lang.T("on_link_help"), () => r.Code != "");
+                Shell.Act(p, "on_link", Lang.T("on_link"), () => Copy("on_link", Invitation.Link(r.Code)), () => r.Code == "" ? "…" : Lang.T("on_copy"), () => Lang.T(r.Server == "in" ? "on_link_far_help" : "on_link_help"), () => r.Code != "");
                 Shell.Act(p, "on_code", Lang.T("on_code"), () => Copy("on_code", r.Code), () => r.Code == "" ? "…" : Lang.T("on_copy"), () => Lang.T("on_code_help"), () => r.Code != "");
                 if (r.Code != "") Shell.Paragraph(p, r.Code, "#FFFFFF");
-                if (r.Seen) Shell.Paragraph(p, Lang.T("on_seen_" + (r.Open_ ? "1" : "0")));
+                if (r.Seen) Shell.Paragraph(p, Lang.T("on_seen_" + (r.Listed ? "2" : r.Open_ ? "1" : "0")));
+                if (r.Server != "" && r.Server != "in" && r.Server != "calling") Shell.Paragraph(p, People(r.Server, 0, 0));
             }
             if (r.Rival != "") Shell.Act(p, "on_rival", Lang.T("on_rival"), null, () => r.Rival);
             Shell.Act(p, "on_state", Lang.T("on_state"), null, () => Lang.T(r.Joined ? "on_" + r.Where : "on_s_" + r.State));
-            Shell.Act(p, "on_ping", Lang.T("on_ping"), null, () => !r.Known ? "—" : r.Ping < 1 ? "< 1 ms" : r.Ping.ToString("0", CultureInfo.InvariantCulture) + " ms");
-            Shell.Act(p, "on_quality", Lang.T("on_quality"), null, () => !r.Known ? "—" : Lang.T("on_q" + r.Quality), () => !r.Known ? "" : Lang.T("on_quality_help", r.Jitter.ToString("0", CultureInfo.InvariantCulture), r.Loss.ToString("0.0", CultureInfo.InvariantCulture)));
-            Shell.Act(p, "on_agreed", Lang.T("on_agreed"), null, () => r.Delay == 0 ? "—" : DelayName(r.Delay.ToString(CultureInfo.InvariantCulture)), () => Lang.T("on_agreed_help"));
-            if (!r.Playing) Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => { app.SetSetting("online_delay", v); r.SetDelay(int.Parse(v, CultureInfo.InvariantCulture)); }, DelayName, () => Lang.T("on_delay_help"));
-            if (r.Host) Shell.Act(p, "on_start", Lang.T("on_start"), r.Start, null, () => Lang.T(r.Joined ? "on_start_help" : "on_start_wait"), () => r.Joined && r.Answers > 20);
+            if (r.Auto) Shell.Act(p, "on_line", Lang.T("on_line"), null, () => LineText(r));
+            else
+            {
+                Shell.Act(p, "on_ping", Lang.T("on_ping"), null, () => !r.Known ? "—" : r.Ping < 1 ? "< 1 ms" : r.Ping.ToString("0", CultureInfo.InvariantCulture) + " ms");
+                Shell.Act(p, "on_quality", Lang.T("on_quality"), null, () => !r.Known ? "—" : Lang.T("on_q" + r.Quality), () => !r.Known ? "" : Lang.T("on_quality_help", r.Jitter.ToString("0", CultureInfo.InvariantCulture), r.Loss.ToString("0.0", CultureInfo.InvariantCulture)));
+                Shell.Act(p, "on_agreed", Lang.T("on_agreed"), null, () => r.Delay == 0 ? "—" : DelayName(r.Delay.ToString(CultureInfo.InvariantCulture)), () => Lang.T("on_agreed_help"));
+                if (!r.Playing) Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => { app.SetSetting("online_delay", v); r.SetDelay(int.Parse(v, CultureInfo.InvariantCulture)); }, DelayName, () => Lang.T("on_delay_help"));
+            }
+            if (r.Auto) Shell.Paragraph(p, Lang.T("on_start_alone"));
+            else if (r.Host) Shell.Act(p, "on_start", Lang.T("on_start"), r.Start, null, () => Lang.T(r.Joined ? "on_start_help" : "on_start_wait"), () => r.Joined && r.Answers > 20);
             else Shell.Paragraph(p, Lang.T("on_guest_wait"));
             Shell.Act(p, "on_close", Lang.T("on_close"), r.Cancel, null, null, () => !r.Playing);
+        }
+
+        static string LineText(OnlineRoom r)
+        {
+            return !r.Known ? "—" : Lang.T("on_c" + Math.Max(r.Quality, Meeting.Quality(r.Ping))) + "  ·  " + (r.Ping < 1 ? "< 1" : r.Ping.ToString("0", CultureInfo.InvariantCulture)) + " ms";
+        }
+
+        // A quick match: who, how the line is, and nothing to decide.
+        void Looking(StackPanel p)
+        {
+            Func<OnlineRoom> r = () => second != null && room.State == "seeking" ? second : room;  // the one that is farther on
+            Shell.Act(p, "on_state", Lang.T("on_state"), null, () => Lang.T("on_s_" + r().State), () => Lang.T(Server == "" ? "on_quick_near" : "on_seeking_help"));
+            Shell.Act(p, "on_rival", Lang.T("on_rival"), null, () => r().Rival == "" ? "—" : r().Rival);
+            Shell.Act(p, "on_line", Lang.T("on_line"), null, () => LineText(r()));
+            if (Server != "") Shell.Act(p, "on_people", Lang.T("on_people_title"), null, () => room.Server == "" || room.Server == "calling" ? "…" : room.Server == "in" || room.Server == "wait" ? room.Players.ToString(CultureInfo.InvariantCulture) : "—", () => room.Server == "" || room.Server == "calling" ? "" : People(room.Server, room.Players, room.Seeking));
+            Shell.Act(p, "on_stop", Lang.T("on_stop"), () => { if (second != null) second.Cancel(); room.Cancel(); }, null, null, () => !room.Playing);
+        }
+
+        string Me { get { return Meeting.Me(Path.Combine(app.P.User, "online.id")); } }
+
+        void Quick() { if (!Welcome(Quick)) WhenReady(Quick, OpenQuick); }
+
+        // With the discs this player has: the one in use and, when it has been checked before, the other one too. Whoever finds first, plays.
+        void OpenQuick()
+        {
+            Func<Edition, Dictionary<string, string>> want = e => new Dictionary<string, string>
+            {
+                { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "port", Net("port", "5305") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
+                { "name", Nick }, { "version", app.S.Current }, { "server", Server }, { "me", Server == "" ? "" : Me },
+            };
+            var mine = app.Edition;
+            Open(new OnlineRoom(false) { Quick = true, Of = mine }, app.OnlineGame, want(mine));
+            if (room == null) return;
+            foreach (var e in Edition.All.Where(x => x != mine && app.IsoOf(x) != ""))
+                try
+                {
+                    var psi = app.OnlineGame(e);
+                    if (psi != null) Open(new OnlineRoom(false) { Quick = true, Of = e }, () => psi, want(e));
+                }
+                catch (Exception x) { Log.Write("quick match, " + e.Name + ": " + x.Message); }  // it looks with one
         }
 
         void Copy(string what, string text)
@@ -481,11 +555,13 @@ namespace T5Launcher
         {
             string way = Net("way", "lan");
             if (way == "internet" && Net("public", "") == "" && Net("upnp", "0") != "1") { Shell.Message(Lang.T("on_create"), Lang.T("on_e_address")); return; }
-            Open(true, new Dictionary<string, string>
+            string who = way == "internet" ? "0" : Who;
+            Open(new OnlineRoom(true) { Auto = who != "0", Of = app.Edition }, app.OnlineGame, new Dictionary<string, string>
             {
                 { "scope", way }, { "public", way == "internet" ? Net("public", "") : "" }, { "upnp", way == "internet" ? Net("upnp", "0") : "0" }, { "port", Net("port", "5305") },
                 { "delay", Net("delay", "0") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
-                { "open", way == "internet" ? "0" : Net("open", "1") }, { "name", Nick }, { "version", app.S.Current },
+                { "open", who == "0" ? "0" : "1" }, { "listed", who == "2" ? "1" : "0" }, { "auto", who == "0" ? "0" : "1" }, { "name", Nick }, { "version", app.S.Current },
+                { "server", Server }, { "me", Server == "" ? "" : Me },
             });
         }
 
@@ -499,22 +575,30 @@ namespace T5Launcher
             });
         }
 
-        void Open(bool host, Dictionary<string, string> want)
+        void Open(OnlineRoom r, Func<ProcessStartInfo> game, Dictionary<string, string> want)
         {
-            if (Busy || gameRunning || room != null) return;
+            if (Busy || gameRunning || (room != null && (!r.Quick || second != null))) return;
             near.Stop();  // one thing at a time on the network
-            var r = new OnlineRoom(host);
-            if (host) { r.Seen = want["scope"] != "internet"; r.Open_ = want["open"] == "1"; }
+            if (r.Host) { r.Seen = want["scope"] != "internet"; r.Open_ = want["open"] == "1"; r.Listed = want["listed"] == "1"; }
             try
             {
-                r.Record = new OnlineLog(app.OnlineLogs, host ? "host" : "guest", Diagnostics.Cleaner(app));
-                foreach (var l in OnlineLog.About(app, app.Edition, Recorded(want))) r.Record.Line(l);
+                r.Record = new OnlineLog(app.OnlineLogs, r.Quick ? "quick" : r.Host ? "host" : "guest", Diagnostics.Cleaner(app));
+                foreach (var l in OnlineLog.About(app, r.Of, Recorded(want))) r.Record.Line(l);
             }
             catch (Exception e) { Log.Write("online log: " + e.Message); }  // a room does not depend on its record
             string drawn = "";
             r.Changed += () => Ui(() =>
             {
-                if (room != r || Shell.Asleep) return;
+                if (room != r && second != r || Shell.Asleep) return;
+                if (r.Playing && second != null)  // the first of the two to find somebody is the one that is played
+                {
+                    var other = r == room ? second : room;
+                    room = r;
+                    second = null;
+                    other.Drop();
+                    app.Use(r.Of);
+                }
+                if (r == second) { Shell.Update(); return; }
                 if (r.Playing && !gameRunning) { gameRunning = true; Shell.StopPads(); Shell.CloseDialog(); }
                 if (r.State == "ready") { Shell.Sleep(); return; }  // the match is on the screen
                 string now = r.State + r.Code + r.Rival;  // what changes the lines of the page, not only their values
@@ -523,7 +607,10 @@ namespace T5Launcher
             });
             r.Ended += () => Ui(() =>
             {
+                if (second == r) { second = null; Shell.Update(); return; }
                 if (room != r) return;
+                if (second != null && !r.Playing && r.End != "cancelled") { room = second; second = null; Shell.Reopen(); return; }
+                if (second != null) { second.Drop(); second = null; }
                 room = null;
                 bool was = gameRunning;
                 gameRunning = false;
@@ -534,8 +621,9 @@ namespace T5Launcher
                 if (why != "left" && why != "cancelled") Shell.Message(Lang.T("page_online"), why == "crash" ? Lang.T("game_exited", r.Exit) : Lang.Has("on_e_" + why) ? Lang.T("on_e_" + why) : Lang.T("on_e_network"));
                 Offer();
             });
-            try { r.Open(app.OnlineGame(), want); }
-            catch (Exception e) { if (r.Record != null) r.Record.Dispose(); Problem(e.Message); return; }
+            try { r.Open(game(), want); }
+            catch (Exception e) { if (r.Record != null) r.Record.Dispose(); if (room == null) Problem(e.Message); else Log.Write("quick match: " + e.Message); return; }
+            if (room != null) { second = r; return; }
             room = r;
             Go("online");
         }
@@ -545,7 +633,7 @@ namespace T5Launcher
         {
             var d = new Dictionary<string, string>();
             foreach (var k in new[] { "api", "scale", "output", "window", "aspect", "isa", "present", "profile" }) d[k] = set[k];
-            foreach (var k in new[] { "scope", "open", "delay", "language" }) if (want.ContainsKey(k)) d["room_" + k] = want[k];
+            foreach (var k in new[] { "scope", "open", "listed", "delay", "language" }) if (want.ContainsKey(k)) d["room_" + k] = want[k];
             return d;
         }
 

@@ -5,7 +5,7 @@
 // take the place of Udp here, and nothing above would change: whoever carries the packets can neither read them nor change them.
 #pragma once
 
-#include "nearby.hpp"
+#include "directory.hpp"
 #include "noise.hpp"
 #include "session.hpp"
 #include "udp.hpp"
@@ -28,6 +28,13 @@ public:
     // Before host(): the room answers whoever looks for one on this local network. Its secret only goes out if the card says it is open.
     void announce(const Card &c);
     bool join(const Invite &room, const Settings &s, std::uint32_t bind, std::string &error);
+    // A quick match: looks on the local network and, with reach(), in a meeting server; tries whoever fits, and when the line is good the match
+    // begins by itself. If it is not, it goes on with another. The first free of the ports is taken, or any.
+    bool seek(const Settings &s, const Card &mine, const std::vector<Address> &everyone, std::uint32_t bind, const std::vector<std::uint16_t> &ports, std::string &error);
+    // Before host(), join() or seek(): also through a meeting server.
+    void reach(const ServerLine &server, const KeyPair &me, const Report &wish);
+    // Before host(): who enters plays as soon as the line is known, and if it does not come to that the room goes on open.
+    void keep() { keep_ = true; }
 
     // The session, held while the object lives.
     class Hold {
@@ -48,6 +55,11 @@ public:
     bool same_computer(const Hold &) const;  // loopback, or one of this PC's own addresses
     bool connected() const { return connected_; }  // the other has proved it has the invitation
     Address peer() const;
+    // Of the meetings, with the session held.
+    int turn(const Hold &) const { return turn_; }        // grows when somebody has gone and the looking or the waiting begins again
+    bool trying(const Hold &) const { return trying_; }
+    const DirectoryClient *directory(const Hold &) const { return dir_.get(); }
+    const Secret &secret(const Hold &) const { return room_.secret; }
     struct Counters { std::uint64_t sent = 0, received = 0, bytes = 0, rejected = 0; };
     Counters counters() const;
     void stop();  // after the last word of the session has been sent
@@ -59,6 +71,11 @@ private:
     void knock(double now);
     void answer(const Bytes &d, const Address &from);
     void send(std::uint8_t kind, View body, const Address &to);
+    bool ring(std::string *error = nullptr);
+    void fresh(bool host, const Secret &secret);
+    void directory(double now);
+    void chance(double now);
+    void attempt(double now, bool host, const Secret &secret, const std::vector<Address> &at, std::uint32_t token, std::uint64_t who);
 
     mutable std::mutex m_;
     std::condition_variable news_;
@@ -79,6 +96,21 @@ private:
     std::optional<Card> card_;
     std::uint64_t who_ = 0;
     Quota quota_;
+    // meetings
+    Settings set_;
+    bool keep_ = false, seek_ = false, trying_ = false, started_ = false, entering_ = false;
+    int turn_ = 0;
+    Secret mine_{};                 // of who seeks: for those of this network
+    std::unique_ptr<Nearby> near_;
+    std::unique_ptr<DirectoryClient> dir_;
+    Place wished_ = Place::closed;  // what the meeting server says of the room while there is nobody in it
+    std::uint32_t token_ = 0;
+    std::uint64_t tried_ = 0;
+    double seeking_since_ = -1, since_ = 0, punched_ = -1e9, connected_at_ = -1;
+    struct Door { Address at; double until; };
+    std::vector<Door> doors_;       // where somebody is going to knock from: writing there first opens the way in this router
+    struct Avoid { std::uint64_t who; double until; };
+    std::vector<Avoid> avoid_;
 };
 
 // What a router understands of this (UPnP): asks it to send a port here, and for its public address. Only when the player wants it.

@@ -7,23 +7,34 @@
 
 namespace t5::net {
 
-Handshake::Handshake(bool initiator, const Block &psk, View prologue, const KeyPair *fixed) : initiator_(initiator), psk_(psk) {
-    static constexpr char kName[] = "Noise_NNpsk0_25519_AESGCM_SHA256";
-    static_assert(sizeof kName == 33);  // 32 letters: the first hash is the name itself
-    std::memcpy(hash_.data(), kName, 32);
+Transcript::Transcript(const char (&name)[33], View prologue) {  // up to 32 letters: the first hash is the name itself, with zeros after it
+    std::memcpy(hash_.data(), name, 32);
     chain_ = hash_;
     hash(prologue);
-    if (fixed) fixed_ = *fixed;
 }
 
-void Handshake::hash(View v) {
+void Transcript::hash(View v) {
     Bytes b(hash_.begin(), hash_.end());
     b.insert(b.end(), v.begin(), v.end());
     hash_ = sha256(b);
 }
-void Handshake::key(View material) {
+void Transcript::key(View material) {
     std::tie(chain_, key_) = hkdf2(chain_, material);
     nonce_ = 0;
+}
+Bytes Transcript::closed(View plain) {
+    Bytes c = seal(key_, nonce_++, hash_, plain);
+    if (!c.empty()) hash(c);
+    return c;
+}
+bool Transcript::opened(View sealed, Bytes &plain) {
+    if (!unseal(key_, nonce_++, hash_, sealed, plain)) return false;
+    hash(sealed);
+    return true;
+}
+
+Handshake::Handshake(bool initiator, const Block &psk, View prologue, const KeyPair *fixed) : Transcript("Noise_NNpsk0_25519_AESGCM_SHA256", prologue), initiator_(initiator), psk_(psk) {
+    if (fixed) fixed_ = *fixed;
 }
 
 // Both messages are [psk,] e [, ee] and a closed payload; only who reads and who writes changes.
@@ -40,9 +51,8 @@ Bytes Handshake::write(View payload) {
         if (!agree(mine_, other_, s)) return {};
         key(s);
     }
-    const Bytes c = seal(key_, nonce_++, hash_, payload);
+    const Bytes c = closed(payload);
     if (c.empty()) return {};
-    hash(c);
     out.insert(out.end(), c.begin(), c.end());
     if (++turn_ == 2) std::tie(a_, b_) = hkdf2(chain_, {});
     return out;
@@ -59,9 +69,62 @@ bool Handshake::read(View m, Bytes &payload) {
         if (!agree(mine_, other_, s)) return false;
         key(s);
     }
-    const View c = m.subspan(32);
-    if (!unseal(key_, nonce_++, hash_, c, payload)) return false;
-    hash(c);
+    if (!opened(m.subspan(32), payload)) return false;
+    if (++turn_ == 2) std::tie(a_, b_) = hkdf2(chain_, {});
+    return true;
+}
+
+// The name has 28 letters; the rest are zeros, as Noise says.
+static constexpr char kKnown[33] = "Noise_IK_25519_AESGCM_SHA256";
+KnownHandshake::KnownHandshake(const KeyPair &me, const Block &server, View prologue, const KeyPair *fixed) : Transcript(kKnown, prologue), initiator_(true), me_(me), theirs_(server) {
+    if (fixed) fixed_ = *fixed;
+    hash(server);
+}
+KnownHandshake::KnownHandshake(const KeyPair &me, View prologue, const KeyPair *fixed) : Transcript(kKnown, prologue), initiator_(false), me_(me) {
+    if (fixed) fixed_ = *fixed;
+    hash(me.open);
+}
+
+bool KnownHandshake::mix(const KeyPair &mine, const Block &theirs) {
+    Block s;
+    if (!agree(mine, theirs, s)) return false;
+    key(s);
+    return true;
+}
+
+// First e, es, s, ss and a payload; then e, ee, se and a payload.
+Bytes KnownHandshake::write(View payload) {
+    if ((turn_ == 0) != initiator_ || turn_ > 1) return {};
+    if (fixed_) e_ = *fixed_;
+    else if (!make_pair(e_)) return {};
+    Bytes out(e_.open.begin(), e_.open.end());
+    hash(e_.open);
+    if (turn_ == 0) {
+        if (!mix(e_, theirs_)) return {};
+        const Bytes s = closed(me_.open);
+        if (s.empty() || !mix(me_, theirs_)) return {};
+        out.insert(out.end(), s.begin(), s.end());
+    } else if (!mix(e_, their_e_) || !mix(e_, theirs_)) return {};
+    const Bytes c = closed(payload);
+    if (c.empty()) return {};
+    out.insert(out.end(), c.begin(), c.end());
+    if (++turn_ == 2) std::tie(a_, b_) = hkdf2(chain_, {});
+    return out;
+}
+
+bool KnownHandshake::read(View m, Bytes &payload) {
+    if ((turn_ == 0) == initiator_ || turn_ > 1 || m.size() < (turn_ ? kSecond : kFirst)) return false;
+    std::memcpy(their_e_.data(), m.data(), 32);
+    hash(their_e_);
+    m = m.subspan(32);
+    if (turn_ == 0) {
+        Bytes s;
+        if (!mix(me_, their_e_) || !opened(m.first(48), s)) return false;
+        std::memcpy(theirs_.data(), s.data(), 32);
+        if (!mix(me_, theirs_)) return false;
+        m = m.subspan(48);
+    } else if (!mix(e_, their_e_) || !mix(me_, their_e_)) return false;
+    if (!opened(m, payload)) return false;
     if (++turn_ == 2) std::tie(a_, b_) = hkdf2(chain_, {});
     return true;
 }

@@ -7,7 +7,7 @@
 
 namespace t5::net {
 namespace {
-constexpr std::uint8_t kHead[3] = {'T', '5', 'N'}, kFormat = 1;
+constexpr std::uint8_t kHead[3] = {'T', '5', 'N'}, kFormat = 2;
 constexpr std::size_t kName = 60, kVersion = 24;  // bytes
 
 template <typename T> void put(std::uint8_t *&p, const T &v) { std::memcpy(p, &v, sizeof v), p += sizeof v; }
@@ -61,7 +61,7 @@ Bytes encode(const Notice &n) {
     const Card &c = n.card;
     put(p, kHead), put(p, n.kind), put(p, kFormat), put(p, n.who), put(p, n.stamp);
     put(p, c.place), put(p, c.id.protocol), put(p, c.id.edition), put(p, c.id.engine), put(p, c.id.game), put(p, c.wide);
-    put(p, c.place == Place::open ? c.secret : std::array<std::uint8_t, 16>{});
+    put(p, c.place == Place::open || c.place == Place::seeking ? c.secret : std::array<std::uint8_t, 16>{});
     put_text(p, c.version, kVersion), put_text(p, c.name, kName);
     return b;
 }
@@ -76,7 +76,7 @@ bool decode(View d, Notice &n) {
     get(p, c.id.protocol), get(p, c.id.edition), get(p, c.id.engine), get(p, c.id.game), get(p, c.wide), get(p, c.secret);
     c.version = clean_version(get_text(p, kVersion));
     c.name = clean_name(get_text(p, kName));
-    if (place > static_cast<std::uint8_t>(Place::player) || c.id.edition < 1 || c.id.edition > 2 || c.wide > 1 || !n.who) return false;
+    if (place > static_cast<std::uint8_t>(Place::seeking) || c.id.edition < 1 || c.id.edition > 2 || c.wide > 1 || !n.who) return false;
     c.place = static_cast<Place>(place);
     return true;
 }

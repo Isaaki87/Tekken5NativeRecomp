@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 // What the window and the command line both do: the installed versions, the player's settings, the game, updates.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -213,22 +214,16 @@ namespace T5Launcher
         // The version in use carries the game built (model A): no build tools, only the player's disc is checked.
         public bool Prebuilt { get { return Files != null && Files.PrebuiltGame != null; } }
 
-        string hashedPath, hashedSha;
-        long hashedSize, hashedTime;
+        readonly Dictionary<string, string> hashed = new Dictionary<string, string>();  // path, size and time; of each edition's program
 
         // SHA-256 of the game, computed again only when the file changed (the window asks often).
         string GameSha256()
         {
             var fi = new FileInfo(GameExe);
             if (!fi.Exists) return null;
-            if (hashedPath != fi.FullName || hashedSize != fi.Length || hashedTime != fi.LastWriteTimeUtc.Ticks)
-            {
-                hashedSha = T5Launcher.Files.Sha256(fi.FullName);
-                hashedPath = fi.FullName;
-                hashedSize = fi.Length;
-                hashedTime = fi.LastWriteTimeUtc.Ticks;
-            }
-            return hashedSha;
+            string key = fi.FullName + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks, sha;
+            if (!hashed.TryGetValue(key, out sha)) hashed[key] = sha = T5Launcher.Files.Sha256(fi.FullName);
+            return sha;
         }
 
         // The game of this version is the file its signed list names (built package), or the one generated here.
@@ -309,6 +304,14 @@ namespace T5Launcher
             GameSettings.Open(P);  // the disc chosen here, in the game's settings
             Log.Write("start " + GameExe + " --online");
             return new ProcessStartInfo(GameExe, "--online --user-dir \"" + P.Game + "\"") { WorkingDirectory = P.Version(S.Current) };
+        }
+
+        // The same with the other edition, for a quick match that looks with both. null: its disc has not been chosen, or not been checked yet.
+        public ProcessStartInfo OnlineGame(Edition e)
+        {
+            var was = P.Edition;
+            try { P.Edition = e; return Prebuilt && GameReady() && DiscReady ? OnlineGame() : null; }
+            finally { P.Edition = was; }
         }
 
         // Only looks at who is on the local network: no disc is needed for that.

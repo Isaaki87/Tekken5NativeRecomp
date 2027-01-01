@@ -14,8 +14,12 @@ namespace T5Launcher
     sealed class OnlineRoom
     {
         public readonly bool Host;
-        public bool Seen, Open_;  // on the local network; and whoever sees it may enter
-        public string Code = "", State = "opening", End = "";  // State: opening, router, waiting, calling, joined, begin, loading, ready
+        public bool Quick, Auto;  // Quick: looks for anybody. Auto: a room that begins by itself when somebody enters
+        public Edition Of;
+        public string Server = "";  // as in Neighbours
+        public int Players, Seeking;
+        public bool Seen, Open_, Listed;  // on the local network; whoever sees it may enter; and it is in the list of the meeting server
+        public string Code = "", State = "opening", End = "";  // State: opening, router, waiting, calling, seeking, found, joined, begin, loading, ready
         public string Rival = "", Session = "";  // what the other is called; the number both records have
         public OnlineLog Record;
         public string Where = "";  // here (the same PC), near (a local or virtual network), far
@@ -53,13 +57,13 @@ namespace T5Launcher
                 if (e.Data == null)  // nothing more will come
                 {
                     Exit = game.WaitForExit(20000) ? game.ExitCode : -1;  // with a limit: without one it would wait for this very call
-                    if (Record != null) { Record.Line("the game ended with " + Exit); Record.Dispose(); }
+                    if (Record != null) { Record.Line("the game ended with " + Exit); if (Session == "" && (End == "cancelled" || End == "left")) Record.Discard(); else Record.Dispose(); }
                     if (Ended != null) Ended();
                 }
                 else if (Hear(e.Data) && Changed != null) Changed();
             };
             game.Start();
-            Write(game, "role=" + (Host ? "host" : "guest") + "\n", want);
+            Write(game, "role=" + (Quick ? "quick" : Host ? "host" : "guest") + "\n", want);
             game.BeginOutputReadLine();
             game.BeginErrorReadLine();
         }
@@ -76,6 +80,12 @@ namespace T5Launcher
         public void Start() { Say("start\n"); }
         public void SetDelay(int frames) { Say("delay=" + frames + "\n"); }
         public void Cancel() { Say("cancel\n"); }
+        // For the one of two that is not going to be played, also if its game had just begun.
+        public void Drop()
+        {
+            if (!Playing) { Cancel(); return; }
+            try { game.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+        }
 
         static double Number(string s) { double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0; }
 
@@ -91,7 +101,8 @@ namespace T5Launcher
                 case "name": Rival = string.Join(" ", w, 1, w.Length - 1); return true;
                 case "joined": State = "joined"; Where = w.Length > 1 ? w[1] : "far"; return true;
                 case "begin": State = "begin"; if (w.Length > 1) Delay = (int)Number(w[1]); return true;
-                case "router": case "router_ok": case "router_no": case "waiting": case "calling": case "loading": case "ready": State = w[0]; return true;
+                case "router": case "router_ok": case "router_no": case "waiting": case "calling": case "seeking": case "found": case "loading": case "ready": State = w[0]; if (w[0] == "seeking" || w[0] == "waiting") { Rival = ""; Ping = -1; Delay = Answers = 0; } return true;
+                case "server": Meeting.Hear(w, out Server, out Players, out Seeking); return true;
                 case "end": End = string.Join("_", w, 1, w.Length - 1); return true;
                 case "line": case "play":
                     if (w.Length < 6) return false;

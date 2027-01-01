@@ -57,6 +57,13 @@ namespace T5Launcher
             lock (gate) { if (to != null) try { to.Dispose(); } catch (IOException) { } to = null; }
         }
 
+        // Nobody was met: there is nothing to tell.
+        public void Discard()
+        {
+            Dispose();
+            try { System.IO.File.Delete(File); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+
         // The number of the session is known after the file is open.
         public void Name(string session)
         {

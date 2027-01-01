@@ -39,6 +39,7 @@ struct Settings {
     int pings = 40;               // answers wanted before the line is known
     double lost_after_ms = 8000;
     std::string name;             // what this player wants to be called
+    bool neutral = false;         // the host of two who have found each other by chance: their language if it is the same, English if not
 };
 
 class Session {
@@ -54,6 +55,7 @@ public:
     void put(double now, std::uint32_t frame, const Input &mine);
     // The lobby.
     bool measured() const { return line_.samples >= s_.pings; }
+    bool hosting() const { return s_.host; }
     void set_delay(int fixed, int least) { s_.fixed_delay = fixed, s_.least_delay = least; }  // before the match
     void start() { start_ = true; }                 // the host: begin as soon as the line is known
     std::optional<Decision> plan() const;           // how it would be played now

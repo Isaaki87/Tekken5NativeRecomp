@@ -154,6 +154,42 @@ net::Identity identity() {
 constexpr std::uint32_t kThisComputer = 0x7F000001;
 std::uint16_t room_port(Wishes &want) { return static_cast<std::uint16_t>(number(want["port"], 1024, 65500, 5305)); }
 
+// Who this player is for a meeting server: 32 bytes the launcher keeps. Without them, somebody new each time.
+net::KeyPair myself(Wishes &want) {
+    net::KeyPair k;
+    const std::string &h = want["me"];
+    net::Block b{};
+    bool good = h.size() == 64;
+    for (std::size_t i = 0; good && i < 64; ++i) {
+        const char c = h[i];
+        const int v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+        if (v < 0) good = false;
+        else b[i / 2] = static_cast<std::uint8_t>(b[i / 2] << 4 | v);
+    }
+    if (!good || !net::pair_from(b, k)) net::make_pair(k);
+    return k;
+}
+
+const char *state_name(const net::DirectoryClient &d) {
+    using S = net::DirectoryClient::State;
+    switch (d.state()) {
+    case S::in: return d.standing() == net::Standing::wait ? "wait" : "in";
+    case S::refused: return d.refusal() == 2 ? "version" : "full";
+    case S::unreachable: return "down";
+    default: return "calling";
+    }
+}
+std::string server_text(const net::DirectoryClient &d) { return "server " + std::string(state_name(d)) + " " + std::to_string(d.online()) + " " + std::to_string(d.seeking()); }
+
+// Where the local network is asked who is there.
+std::vector<net::Address> everybody(bool local, std::uint16_t room) {
+    std::vector<std::uint32_t> where = local ? std::vector<std::uint32_t>{kThisComputer} : net::local_broadcasts();
+    if (!local) where.push_back(kThisComputer);  // another copy on this same computer
+    std::vector<net::Address> all;
+    for (const std::uint32_t ip : where) for (int i = 0; i <= net::kLookers; ++i) all.push_back({ip, static_cast<std::uint16_t>(room + i)});
+    return all;
+}
+
 std::string line_text(const net::Session &s) {
     const net::LinkStats &l = s.line();
     const auto plan = s.phase() == net::Phase::playing ? std::optional(s.decision()) : s.plan();
@@ -202,23 +238,46 @@ std::unique_ptr<Online> Online::lobby() {
     Wishes want;
     if (!listen(orders, want)) return o->over("cancelled"), nullptr;
     o->host_ = want["role"] == "host";
+    const bool quick = want["role"] == "quick";
+    net::ServerLine server;
+    const bool served = net::read(want["server"], server);
+    net::KeyPair me;
+    if (served) me = myself(want);
     const std::string scope = want["scope"];  // host: local (this computer alone), lan, internet
     net::Settings set;
     set.host = o->host_;
     set.id = identity();
     set.name = net::clean_name(want["name"]);
-    set.fixed_delay = number(want["delay"], 0, net::kMaxDelay, 0);
+    set.fixed_delay = quick ? 0 : number(want["delay"], 0, net::kMaxDelay, 0);
     set.least_delay = o->host_ ? 1 : std::max(1, set.fixed_delay);  // the guest's own number is the least it wants
     if (!set.id.engine) return o->over("program"), nullptr;
     net::Invite room;
     std::string error;
-    if (o->host_) {
+    net::Report wish;  // for the meeting server
+    wish.id = set.id, wish.name = set.name, wish.version = net::clean_version(want["version"]);
+    {
         static const std::map<std::string, std::uint8_t> kLanguages = {{"en", 1}, {"fr", 2}, {"es", 3}, {"de", 4}, {"it", 5}};
         const auto l = kLanguages.find(want["language"]);
         set.terms.language = l == kLanguages.end() ? 1 : l->second;
         set.terms.wide = want["aspect"] == "16:9";
         set.terms.roster = 1;  // always, whatever each player has opened offline
         set.terms.clock = std::time(nullptr);
+    }
+    const auto mine_at = [&](std::uint16_t port) { if (scope != "local") for (const std::uint32_t ip : net::local_addresses()) if (wish.local.size() < 3) wish.local.push_back({ip, port}); };
+    std::string later;  // the invitation that goes straight here, for when the meeting server does not answer
+    net::Invite through;
+    if (quick) {
+        net::Card c;
+        c.place = net::Place::seeking, c.id = set.id, c.wide = set.terms.wide, c.version = wish.version, c.name = set.name;
+        if (!net::random_bytes(c.secret)) return o->over("crypto"), nullptr;
+        const std::uint16_t first = room_port(want);
+        std::vector<std::uint16_t> ports;
+        for (int i = 1; i <= net::kLookers; ++i) ports.push_back(static_cast<std::uint16_t>(first + i));
+        ports.push_back(first);
+        wish.want = net::Want::quick;
+        if (served) o->link_.reach(server, me, wish);
+        if (!o->link_.seek(set, c, everybody(scope == "local", first), scope == "local" ? kThisComputer : 0u, ports, error)) return o->over(error), nullptr;
+    } else if (o->host_) {
         const std::uint16_t port = room_port(want);
         const std::uint32_t bind = scope == "local" ? kThisComputer : 0u;
         room.edition = set.id.edition;
@@ -242,28 +301,47 @@ std::unique_ptr<Online> Online::lobby() {
             }
             for (const std::uint32_t ip : mine) if (room.at.size() < (scope == "internet" ? 2 : 3)) room.at.push_back({ip, port});
         }
+        if (want["auto"] == "1") o->link_.keep();
+        if (scope != "internet" && served) {
+            wish.want = net::Want::room, wish.room = net::room_of(room.secret), wish.secret = room.secret;
+            wish.place = want["listed"] == "1" ? net::Place::open : net::Place::closed;
+            mine_at(port);
+            o->link_.reach(server, me, wish);
+            through.way = net::Way::meeting, through.edition = set.id.edition, through.server = net::server_mark(server.key), through.secret = room.secret;
+        }
         if (scope != "internet") {  // seen on this network; a room for Internet is only for who has the invitation
             net::Card c;
             c.place = want["open"] == "1" ? net::Place::open : net::Place::closed;
-            c.id = set.id, c.wide = set.terms.wide, c.secret = room.secret, c.version = net::clean_version(want["version"]), c.name = set.name;
+            c.id = set.id, c.wide = set.terms.wide, c.secret = room.secret, c.version = wish.version, c.name = set.name;
             o->link_.announce(c);
         }
         if (!o->link_.host(room, set, bind, port, error)) return o->over(error), nullptr;
-        say("code " + net::write(room));
+        if (through.edition) later = net::write(room);
+        else say("code " + net::write(room));
     } else {
         if (!net::read(want["code"], room, error)) return o->over(error), nullptr;
         if (room.edition != set.id.edition) return o->over("refused edition"), nullptr;
-        const bool here = std::all_of(room.at.begin(), room.at.end(), [](const net::Address &a) { return a.ip >> 24 == 127; });
+        if (room.way != net::Way::direct) {
+            if (!served || net::server_mark(server.key) != room.server) return o->over("server"), nullptr;
+            wish.want = net::Want::enter, wish.room = room.room;
+            o->link_.reach(server, me, wish);
+        }
+        const bool here = scope == "local" || (room.way == net::Way::direct && std::all_of(room.at.begin(), room.at.end(), [](const net::Address &a) { return a.ip >> 24 == 127; }));
         if (!o->link_.join(room, set, here ? kThisComputer : 0u, error)) return o->over(error), nullptr;
     }
-    {   // the same in both computers, to put their records side by side; nothing of the secret can be had from it
-        net::Bytes b(room.secret.begin(), room.secret.end());
+    const auto session = [&](const net::Secret &secret) {  // the same in both computers, to put their records side by side; nothing of the secret can be had from it
+        net::Bytes b(secret.begin(), secret.end());
         b.push_back('r');
         say("session " + net::hex(net::View(net::sha256(b)).first(4)));
-    }
-    say(o->host_ ? "waiting" : "calling");
-    bool known = false;
+    };
+    const bool open_room = o->host_ && want["auto"] == "1";
+    const std::string idle = quick ? "seeking" : o->host_ ? "waiting" : "calling";
+    say(idle);
+    bool known = false, tried = false;
+    int turn = 0;
     const double called = net::now_ms();
+    double served_at = -1e9;
+    std::string served_text;
     for (double told = -1e9;;) {
         for (std::string l; orders.next(l);) {
             if (l == "cancel") { o->leave(); return o->over("cancelled"), nullptr; }
@@ -276,22 +354,36 @@ std::unique_ptr<Online> Online::lobby() {
         if (orders.gone()) { o->leave(); return o->over("cancelled"), nullptr; }  // the launcher is not there any more
         auto s = o->link_.hold();
         const net::Phase p = s->phase();
-        if (p == net::Phase::closed || p == net::Phase::playing) break;
+        if (p == net::Phase::playing || (p == net::Phase::closed && !quick && !open_room)) break;
         const double now = net::now_ms();
+        if (o->link_.turn(s) != turn) turn = o->link_.turn(s), known = tried = false, say(idle);  // that one has gone; who comes next
+        if (quick && !tried && o->link_.trying(s)) tried = true, say("found");
+        if (const net::DirectoryClient *d = o->link_.directory(s)) {
+            using S = net::DirectoryClient::State;
+            if (std::string t = server_text(*d); now - served_at > 1000 && t != served_text) served_at = now, served_text = t, say(t);
+            if (!later.empty() && (d->state() == S::in || d->state() == S::refused || d->state() == S::unreachable || now - called > 4500))
+                say("code " + (d->state() == S::in ? net::write(through) : later)), later.clear();
+            if (!o->host_ && !quick && p == net::Phase::greeting) {
+                if (d->state() == S::unreachable || d->state() == S::refused) return s->leave(now), o->over("server_down"), nullptr;
+                if (d->state() == S::in && d->standing() == net::Standing::no_room) return s->leave(now), o->over("no_answer"), nullptr;
+            }
+        }
         if (!known && p != net::Phase::greeting) {
             known = true;
             if (!s->peer_name().empty()) say("name " + s->peer_name());
             say(std::string("joined ") + (o->link_.same_computer(s) ? "here" : o->link_.local_peer(s) ? "near" : "far"));
         }
         if (known && now - told > 300 && s->line().samples >= 5) told = now, say(line_text(*s));
-        if (!o->host_ && p == net::Phase::greeting && now - called > 12000) break;  // the room is not there any more, or somebody is in it
+        if (!o->host_ && !quick && p == net::Phase::greeting && now - called > 12000) break;  // the room is not there any more, or somebody is in it
         s.wait(20);
     }
     if (o->link_.hold()->phase() == net::Phase::greeting) return o->over("no_answer"), nullptr;
     {
         auto s = o->link_.hold();
         if (s->phase() == net::Phase::playing) {
+            o->host_ = s->hosting();
             o->terms_ = s->terms();
+            session(o->link_.secret(s));
             say("begin " + std::to_string(s->decision().delay));
             return o;
         }
@@ -320,40 +412,59 @@ int Online::look_around() {
         open = udp->open(local ? kThisComputer : 0u, i <= net::kLookers ? static_cast<std::uint16_t>(room + i) : std::uint16_t{0}, error);
     }
     if (!who || !open) { say("end network"); return 1; }
-    std::vector<std::uint32_t> where = local ? std::vector<std::uint32_t>{kThisComputer} : net::local_broadcasts();
-    if (!local) where.push_back(kThisComputer);  // another copy on this same computer
-    std::vector<net::Address> everyone;
-    for (const std::uint32_t ip : where) for (int i = 0; i <= net::kLookers; ++i) everyone.push_back({ip, static_cast<std::uint16_t>(room + i)});
+    const std::vector<net::Address> everyone = everybody(local, room);
     const auto own = net::local_addresses();
-    net::Nearby near_by(who, me, everyone, [&](const net::Address &to, const net::Bytes &b) { udp->send(to, b); });
-    say("looking " + std::to_string(where.size()));
+    const auto out_to = [&](const net::Address &to, const net::Bytes &b) { udp->send(to, b); };
+    net::Nearby near_by(who, me, everyone, out_to);
+    std::unique_ptr<net::DirectoryClient> far_;
+    if (net::ServerLine server; net::read(want["server"], server)) {
+        far_ = std::make_unique<net::DirectoryClient>(net::Lookup(server.host, server.port), server.key, myself(want), out_to);
+        far_->wish.want = net::Want::look, far_->wish.id = me.id, far_->wish.name = me.name, far_->wish.version = me.version;
+    }
+    say("looking " + std::to_string(everyone.size() / (net::kLookers + 1)));
     net::Bytes d;
     net::Address from;
-    static constexpr const char *kPlaces[] = {"open", "closed", "full", "playing", "player"};
+    static constexpr const char *kPlaces[] = {"open", "closed", "full", "playing", "player", "seeking"};
     for (double told = 0; !orders.gone();) {
         for (std::string l; orders.next(l);) if (l == "cancel") return 0;
         udp->wait(20);
         const double now = net::now_ms();
-        for (int n = 0; n < 128 && udp->receive(d, from); ++n) near_by.receive(net::now_ms(), d, from);
+        for (int n = 0; n < 128 && udp->receive(d, from); ++n) if (!far_ || !far_->receive(net::now_ms(), d, from)) near_by.receive(net::now_ms(), d, from);
         near_by.tick(now);
+        if (far_) far_->tick(now);
         if (now - told < 700) continue;
         told = now;
         // The whole list each time, closed with its count. The code of an open room is for the launcher only and is not written in any record.
         std::string out;
+        std::size_t count = 0;
+        const auto line = [&](std::uint64_t id, const char *place, int edition, net::Refusal match, double ping, const char *where, const std::string &code, const std::string &version, const std::string &name, std::uint32_t mark) {
+            char b[220];
+            std::snprintf(b, sizeof b, "@found %016llx %s %s %s %.1f %s %s %s %s ", static_cast<unsigned long long>(id), place, edition == 1 ? "pal" : "us", net::name(match), ping, where, code.c_str(), version.empty() ? "-" : version.c_str(), mark ? net::mark_text(mark).c_str() : "-");
+            out += b + name + "\n";
+            ++count;
+        };
+        std::vector<std::uint64_t> here_too;
         for (const net::Found &f : near_by.found()) {
             const net::Card &c = f.card;
             const bool here = f.at.ip >> 24 == 127 || std::find(own.begin(), own.end(), f.at.ip) != own.end();
             std::string code = "-";
-            if (c.place == net::Place::open) code = net::write({net::Way::direct, c.id.edition, {f.at}, c.secret});
-            char b[200];
-            std::snprintf(b, sizeof b, "@found %016llx %s %s %s %.1f %s %s %s ", static_cast<unsigned long long>(f.who), kPlaces[static_cast<int>(c.place)], c.id.edition == 1 ? "pal" : "us",
-                          net::name(net::compare(me.id, c.id)), f.ping, here ? "here" : "near", code.c_str(), c.version.empty() ? "-" : c.version.c_str());
-            out += b + c.name + "\n";
+            if (c.place == net::Place::open) code = net::write({net::Way::direct, c.id.edition, {f.at}, c.secret}), here_too.push_back(net::room_of(c.secret));
+            line(f.who, kPlaces[static_cast<int>(c.place)], c.id.edition, net::compare(me.id, c.id), f.ping, here ? "here" : "near", code, c.version, c.name, 0);
         }
-        out += "@list " + std::to_string(near_by.found().size()) + "\n";
+        if (far_) {
+            for (const net::Listed &l : far_->rooms()) {
+                if (std::find(here_too.begin(), here_too.end(), l.room) != here_too.end()) continue;  // the same room, seen by both ways
+                net::Invite i;
+                i.way = net::Way::listed, i.edition = l.edition, i.server = far_->server(), i.room = l.room;
+                line(l.room, "open", l.edition, l.match, l.ping, "far", net::write(i), l.version, l.name, l.mark);
+            }
+            out += "@" + server_text(*far_) + "\n";
+        }
+        out += "@list " + std::to_string(count) + "\n";
         std::fwrite(out.data(), 1, out.size(), stdout);
         if (std::fflush(stdout)) return 0;  // the launcher is not there
     }
+    if (far_) far_->leave();
     return 0;
 }
 

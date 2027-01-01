@@ -10,6 +10,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Linq;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -20,9 +21,11 @@ namespace T5Launcher
 {
     sealed class Neighbour
     {
-        public string Id, Place, Edition, Match, Where, Code = "", Version = "", Name = "";  // Place: open, closed, full, playing, player. Match: none, or why not
+        public string Id, Place, Edition, Match, Where, Code = "", Version = "", Name = "", Mark = "";  // Place: open, closed, full, playing, player, seeking. Match: none, or why not. Where: here, near, far
         public double Ping = -1;
-        public bool Room { get { return Place != "player"; } }
+        public bool Room { get { return Place != "player" && Place != "seeking"; } }
+        // 0 good, 1 normal, 2 weak; -1: not known
+        public int Quality { get { return Meeting.Quality(Ping); } }
         public bool Fits { get { return Match == "none"; } }
         public bool CanEnter { get { return Place == "open" && Fits && Code != ""; } }
     }
@@ -32,6 +35,8 @@ namespace T5Launcher
         public List<Neighbour> All = new List<Neighbour>();
         public bool Looking { get { return game != null; } }
         public bool Failed;
+        public string Server = "";  // the meeting server: "" none, calling, in, wait, full, version, down
+        public int Players, Seeking;
         public event Action Changed;
         readonly List<Neighbour> next = new List<Neighbour>();
         Process game;
@@ -62,6 +67,8 @@ namespace T5Launcher
             var p = game;
             game = null;
             Failed = false;
+            Server = "";
+            Players = Seeking = 0;
             All = new List<Neighbour>();
             next.Clear();
             if (p == null) return;
@@ -72,15 +79,16 @@ namespace T5Launcher
         // One line. true: there is a new list.
         public bool Hear(string line)
         {
-            var w = line.Split(new[] { ' ' }, 10);
+            var w = line.Split(new[] { ' ' }, 11);
             if (w[0] == "@end") { Failed = true; return true; }
-            if (w[0] == "@found" && w.Length == 10 && next.Count < 64)
+            if (w[0] == "@found" && w.Length == 11 && next.Count < 96)
             {
                 double ping;
                 if (!double.TryParse(w[5], NumberStyles.Float, CultureInfo.InvariantCulture, out ping)) ping = -1;
-                next.Add(new Neighbour { Id = w[1], Place = w[2], Edition = w[3], Match = w[4], Ping = ping, Where = w[6], Code = w[7] == "-" ? "" : w[7], Version = w[8] == "-" ? "" : w[8], Name = w[9] });
+                next.Add(new Neighbour { Id = w[1], Place = w[2], Edition = w[3], Match = w[4], Ping = ping, Where = w[6], Code = w[7] == "-" ? "" : w[7], Version = w[8] == "-" ? "" : w[8], Mark = w[9] == "-" ? "" : w[9], Name = w[10] });
                 return false;
             }
+            if (w[0] == "@server") { Meeting.Hear(w, out Server, out Players, out Seeking); return false; }
             if (w[0] != "@list") return false;
             All = next.ToList();
             next.Clear();
@@ -88,7 +96,42 @@ namespace T5Launcher
         }
 
         // What decides the lines of the page; the ping only changes their text.
-        public string Shape { get { return Failed + "|" + string.Join("|", All.Select(x => x.Id + x.Place + x.Match + x.Name)); } }
+        public string Shape { get { return Failed + "|" + Server + "|" + string.Join("|", All.Select(x => x.Id + x.Place + x.Match + x.Name)); } }
+    }
+
+    // IronNet Directory (server/): where this launcher meets players who are not on its network. One line says where it is and who it is.
+    static class Meeting
+    {
+        public const string Default = "";  // the project's own, when there is one
+
+        public static bool Valid(string line) { return line.Length < 300 && Regex.IsMatch(line, @"^[A-Za-z0-9.\-]{1,200}(:\d{1,5})?/[0-9A-Za-z\-]{55,70}$"); }
+        public static string Host(string line) { return line.Split('/')[0].Split(':')[0]; }
+
+        // Without numbers: what a fight is going to feel like.
+        public static int Quality(double ping) { return ping < 0 ? -1 : ping < 70 ? 0 : ping < 130 ? 1 : 2; }
+
+        public static void Hear(string[] w, out string state, out int players, out int seeking)
+        {
+            state = w.Length > 1 ? w[1] : "";
+            players = seeking = 0;
+            if (w.Length > 3) { int.TryParse(w[2], out players); int.TryParse(w[3], out seeking); }
+        }
+
+        // Who this player is for a meeting server: a number made here, closed by Windows for this user. It has nothing of the person nor of the PC.
+        public static string Me(string file)
+        {
+            var extra = Encoding.ASCII.GetBytes("T5 IronNet player");
+            byte[] me = null;
+            try { if (File.Exists(file)) me = ProtectedData.Unprotect(File.ReadAllBytes(file), extra, DataProtectionScope.CurrentUser); }
+            catch (CryptographicException) { }  // of another user or another PC
+            if (me == null || me.Length != 32)
+            {
+                me = new byte[32];
+                using (var r = RandomNumberGenerator.Create()) r.GetBytes(me);
+                File.WriteAllBytes(file, ProtectedData.Protect(me, extra, DataProtectionScope.CurrentUser));
+            }
+            return string.Concat(me.Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
+        }
     }
 
     static class Invitation

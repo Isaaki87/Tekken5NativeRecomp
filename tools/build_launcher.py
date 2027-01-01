@@ -18,7 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSC = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe"
 REFS = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
-ASSEMBLIES = ["mscorlib", "System", "System.Core", "System.Drawing", "System.Windows.Forms", "System.IO.Compression", "System.IO.Compression.FileSystem", "System.Web.Extensions", "System.Xaml", "WindowsBase", "PresentationCore", "PresentationFramework"]
+ASSEMBLIES = ["mscorlib", "System", "System.Core", "System.Drawing", "System.Security", "System.Windows.Forms", "System.IO.Compression", "System.IO.Compression.FileSystem", "System.Web.Extensions", "System.Xaml", "WindowsBase", "PresentationCore", "PresentationFramework"]
 API = "https://api.github.com/repos/Isaaki87/Tekken5NativeRecomp"
 CLANG = "23.1.4"
 
