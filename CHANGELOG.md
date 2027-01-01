@@ -15,7 +15,7 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - The input delay is measured (1 to 8 frames) or chosen by hand, the same for both. F1 shows ping, stability and delay. If the line changes, it is
   adjusted in the selection between two fights, in the same frame for both, and never during one.
 - Nobody can stop a fight: START does nothing while a round is played. It still skips presentations and replays and chooses clothes in the selection.
-- Every fighter is open, whatever each player has unlocked offline. The saves are not read for it, nor changed.
+- Every fighter is open, Devil Jin included, whatever each player has unlocked offline. The saves are not read for it, nor changed.
 - Each player keeps their own graphics API, internal resolution, window, output size, filters, "fill the window" and language of the messages. What the
   game itself reads (its language, 4:3 or 16:9) is the room's.
 - The memory card is not read or written, cheats are off and their file is not read, and any mode other than VS battle ends the match for both. The
