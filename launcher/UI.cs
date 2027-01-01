@@ -128,10 +128,12 @@ namespace T5Launcher
             {
                 Lang.Set(code);
                 Shell.Theme.Footer = Lang.T("unofficial");
-                foreach (var name in new[] { Shell.Home }.Concat(Shell.Pages.Select(x => x.Id)).Concat(new[] { "online_more+net", "online+near", "online+host", "online+guest", "online+quick" }))
+                foreach (var name in new[] { Shell.Home }.Concat(Shell.Pages.Select(x => x.Id)).Concat(new[] { "online_more+net", "online+near", "online+host", "online+guest", "online+quick", "online_more+adv", "video+adv", "controls+adv", "system+adv", "advisor+adv" }))
                 {
                     string page = name, kind = name.Contains("+") ? name.Split('+')[1] : "", way = Net("way", "lan");
+                    advancedShot = kind == "adv" || kind == "net";
                     if (kind == "net") app.SetSetting("online_way", "internet");
+                    else if (kind == "adv") { }
                     else if (kind == "near")
                         foreach (var l in new[] { "@found 1 open us none 4.0 near A-B 1.0.0-dev.5 - Alejandra", "@found 2 full pal edition 12.0 near - 1.0.0-dev.5 - WWWWWWWWWWWWWWWWWWWW", "@found 3 open us none 104.0 far A-B 1.0.0-dev.5 4KQ-2MF Río", "@found 4 playing us engine 4.0 near - 1.0.0-dev.4 - Müller", "@found 5 player us none 0.4 here - 1.0.0-dev.5 - Ana", "@server in 1234 56", "@list 5" }) near.Hear(l);
                     else if (kind != "")
@@ -148,6 +150,7 @@ namespace T5Launcher
                         foreach (var t in Shell.Save(Path.Combine(folder, page + "-" + code + "-" + size[1] + ".png"), size[0], size[1])) tight.Add(code + "\t" + page + "\t" + size[1] + "\t" + t);
                     }
                     room = null;
+                    advancedShot = false;
                     near.Stop();
                     if (kind == "net") app.SetSetting("online_way", way);
                 }
@@ -215,6 +218,11 @@ namespace T5Launcher
                 x("card_version", "v" + app.S.Current),
             };
         }
+
+        // The technical settings: shown when the player asks for them, or when one is not as it comes, so that nothing is at work out of sight.
+        bool Advanced { get { return advancedShot || app.Setting("advanced", "0") == "1"; } }
+        bool Shown(string key) { return Advanced || set.Changed(key); }
+        bool advancedShot;
 
         static string Num(string scale) { return Lang.Code == "en" ? scale : scale.Replace('.', ','); }
 
@@ -350,6 +358,7 @@ namespace T5Launcher
             Shell.Act(p, "on_name", Lang.T("on_name"), () => Shell.Ask(Lang.T("on_name"), Lang.T("on_name_help"), Nick, Lang.T("on_save"), null, v => { v = CleanNick(v); if (v != "") app.SetSetting("online_name", v); near.Stop(); Shell.Reopen(); }, false), () => Nick, () => Lang.T("on_name_help"));
             if (Net("way", "lan") != "internet") Shell.Choice(p, "on_who", Lang.T("on_who"), Server == "" ? Seen : SeenByAll, () => Who, v => app.SetSetting("online_open", v), v => Lang.T("on_who_" + v), () => Lang.T("on_who_" + Who + "_help"));
             Shell.Act(p, "online_more", Lang.T("page_online_more"), () => Go("online_more"), () => "›", () => Lang.T("on_more_help"));
+            if (Server == "") Shell.Paragraph(p, Lang.T("on_no_server"));
             Shell.Paragraph(p, Lang.T("on_about"));
         }
 
@@ -371,8 +380,8 @@ namespace T5Launcher
                 app.SetSetting("online_server", v);
                 Shell.Reopen();
             }, false), () => Server == "" ? "—" : Meeting.Host(Server), () => Lang.T("on_server_help"), () => room == null);
-            Shell.Toggle(p, "on_hide", Lang.T("on_hide"), () => Net("hide", "0") == "1", v => app.SetSetting("online_hide", v ? "1" : "0"), () => Lang.T("on_hide_help"));
-            Shell.Choice(p, "on_way", Lang.T("on_way"), Ways, () => Net("way", "lan"), v => { app.SetSetting("online_way", v); Ui(() => { Shell.Reopen(); Shell.Rows.First(r => r.Id == "on_way").Focus(); }); }, v => Lang.T("on_way_" + v), () => Lang.T("on_way_" + Net("way", "lan") + "_help"));
+            if (Server != "" || Net("hide", "0") == "1") Shell.Toggle(p, "on_hide", Lang.T("on_hide"), () => Net("hide", "0") == "1", v => app.SetSetting("online_hide", v ? "1" : "0"), () => Lang.T("on_hide_help"));
+            if (Advanced || Net("way", "lan") != "lan") Shell.Choice(p, "on_way", Lang.T("on_way"), Ways, () => Net("way", "lan"), v => { app.SetSetting("online_way", v); Ui(() => { Shell.Reopen(); Shell.Rows.First(r => r.Id == "on_way").Focus(); }); }, v => Lang.T("on_way_" + v), () => Lang.T("on_way_" + Net("way", "lan") + "_help"));
             if (Net("way", "lan") == "internet")
             {
                 Shell.Act(p, "on_public", Lang.T("on_public"), () => Shell.Ask(Lang.T("on_public"), Lang.T("on_public_help"), Net("public", ""), Lang.T("on_save"), null, v => { app.SetSetting("online_public", v); Shell.Update(); }),
@@ -623,7 +632,7 @@ namespace T5Launcher
                 else { if (was) Shell.StartPads(); Shell.Reopen(); }
                 Shell.Update();
                 string why = r.End == "" ? "crash" : r.End;
-                if (why != "left" && why != "cancelled") Shell.Message(Lang.T("page_online"), why == "crash" ? Lang.T("game_exited", r.Exit) : Lang.Has("on_e_" + why) ? Lang.T("on_e_" + why) : Lang.T("on_e_network"));
+                if (why != "left" && why != "cancelled") Shell.Message(Lang.T("page_online"), why == "crash" ? Ended(r.Exit) : Lang.Has("on_e_" + why) ? Lang.T("on_e_" + why) : Lang.T("on_e_network"));
                 Offer();
             });
             try { r.Open(game(), want); }
@@ -641,6 +650,9 @@ namespace T5Launcher
             foreach (var k in new[] { "scope", "open", "listed", "delay", "method", "language" }) if (want.ContainsKey(k)) d["room_" + k] = want[k];
             return d;
         }
+
+        const int NoMemory = 53;  // runtime/src/memory.cpp: what the game answers when its fixed memory is taken
+        static string Ended(int code) { return code == NoMemory ? Lang.T("err_memory") : Lang.T("game_exited", code); }
 
         // The window stays until the game's own is there, then it goes with all it holds in memory, and comes back at the end.
         void Run(bool setup, int page = 0)
@@ -665,7 +677,7 @@ namespace T5Launcher
                     set.Reload();
                     if (Shell.Asleep) Shell.Wake();
                     else { Shell.StartPads(); Shell.Reopen(); }
-                    if (code != 0) Problem(Lang.T("game_exited", code));
+                    if (code != 0) Problem(Ended(code));
                     Offer();
                 });
             });
@@ -717,7 +729,7 @@ namespace T5Launcher
         static readonly string[,] Modes = { { "525p", "Progresivo 525p, 60 Hz" }, { "pal60", "PAL 60 Hz" }, { "pal50", "PAL 50 Hz (original)" } };
         static readonly string[,] ModesUs = { { "525p", "Progresivo 525p, 60 Hz" }, { "ntsc", "NTSC 60 Hz (original)" } };
         static readonly string[,] Aspects = { { "4:3", "4:3 (original)" }, { "16:9", "16:9" }, { "fill", "Llenar la pantalla" } };
-        static readonly string[,] Windows = { { "fullscreen", "Completa" }, { "borderless", "Completa sin cambiar de modo" }, { "window", "Ventana" } };
+        static readonly string[,] Windows = { { "fullscreen", "Completa" }, { "borderless", "Sin bordes" }, { "window", "Ventana" } };
         static readonly string[,] Outputs = { { "720", "1280 x 720" }, { "900", "1600 x 900" }, { "1080", "1920 x 1080" }, { "native", "La de la pantalla" } };
         static readonly string[,] Sharpness = { { "off", "No" }, { "soft", "Suave" }, { "medium", "Media" }, { "strong", "Fuerte" } };
         static readonly string[,] Presents = { { "mailbox", "Sin cortes, sin esperas" }, { "fifo", "Con sincronía vertical" }, { "immediate", "Inmediata (con cortes)" } };
@@ -742,14 +754,14 @@ namespace T5Launcher
             if (app.Edition == Edition.Us) Choice(p, "video", "Modo de vídeo", ModesUs, "Los dos son del propio Tekken 5. Necesita reiniciar el juego.");
             else Choice(p, "video", "Modo de vídeo", Modes, "Los tres son del propio Tekken 5. No existe progresivo a 50 Hz. Necesita reiniciar el juego.");
         }
-        void Aspect(Panel p) { Choice(p, "aspect", "Formato de imagen", Aspects, "La consola recibe el formato al arrancar. Si el juego conserva otro ajuste, revisa PANORÁMICO en AJUSTES DE PANTALLA."); }
+        void Aspect(Panel p) { Choice(p, "aspect", "Formato de imagen", Aspects, "16:9 usa la vista ancha del propio juego. Si no cambia, revisa PANORÁMICO en AJUSTES DE PANTALLA."); }
         void Scale(Panel p)
         {
             Shell.Choice(p, "scale", Lang.M("Resolución interna"), GameSettings.Scales, () => set["scale"], v => set["scale"] = v, v =>
             {
                 double x = double.Parse(v, CultureInfo.InvariantCulture);
                 return "x" + Num(v) + "  ·  " + (int)(640 * x) + " x " + (int)(448 * x);
-            }, () => Lang.M("Veces la de PS2 (640x448). Independiente de la salida. Necesita reiniciar el juego."));
+            }, () => Lang.M("Más alta: más nitidez y más trabajo para la gráfica. No cambia la de salida. Necesita reiniciar el juego."));
         }
 
         void Video(StackPanel p)
@@ -757,22 +769,22 @@ namespace T5Launcher
             Shell.Heading(p, Lang.T("picture"));
             Scale(p);
             Choice(p, "upscale", "Escalado a la pantalla", Filters, "Bilineal: el más ligero. FSR 1 y Lanczos: bordes más definidos, más trabajo para la gráfica. Necesita reiniciar el juego.");
-            Choice(p, "sharpness", "Nitidez", Sharpness, "Realce RCAS de FSR. No actúa con el escalado bilineal. Necesita reiniciar el juego.", () => set["upscale"] != "bilinear");
-            Flag(p, "fxaa", "Suavizado de bordes", "FXAA. Suaviza también un poco los textos. Necesita reiniciar el juego.");
+            Choice(p, "sharpness", "Nitidez", Sharpness, "Realza los detalles. No actúa con el escalado bilineal. Necesita reiniciar el juego.", () => set["upscale"] != "bilinear");
+            Flag(p, "fxaa", "Suavizado de bordes", "Suaviza los bordes dentados y, un poco, los textos. Necesita reiniciar el juego.");
             Aspect(p);
             Shell.Heading(p, Lang.T("screen"));
             VideoMode(p);
-            Choice(p, "window", "Pantalla", Windows, "Completa usa la resolución de salida. La segunda deja el escritorio como está. F11 cambia en el juego.");
+            Choice(p, "window", "Pantalla", Windows, "Completa usa la resolución de salida; Sin bordes, la del escritorio. F11 cambia en el juego.");
             Choice(p, "output", "Resolución de salida", Outputs, "La de la pantalla o la ventana. Si la pantalla no tiene ese modo, se usa el suyo.", () => set["window"] != "borderless");
-            Choice(p, "present", "Presentación", Presents, "Recomendada: sin cortes, sin esperas. Necesita reiniciar el juego.");
-            Choice(p, "api", "API gráfica", Apis, "Automática: Vulkan, luego DirectX 12, luego 11, según lo que tenga la tarjeta. Las tres dan la misma imagen. Necesita reiniciar el juego.");
+            if (Shown("present")) Choice(p, "present", "Sincronización de imagen", Presents, "Recomendada: sin cortes, sin esperas. Necesita reiniciar el juego.");
+            if (Shown("api")) Choice(p, "api", "Tecnología gráfica", Apis, "Automática elige la adecuada para tu gráfica. Las tres dan la misma imagen. Necesita reiniciar el juego.");
         }
 
         void Controls(StackPanel p)
         {
             Shell.Heading(p, Lang.T("sound"));
             Shell.Slider(p, "volume", Lang.M("Volumen"), 0, 100, 5, () => set.Number("volume"), v => set["volume"] = v.ToString(CultureInfo.InvariantCulture), " %");
-            Shell.Slider(p, "audio_ms", Lang.M("Colchón de audio"), 20, 200, 5, () => set.Number("audio_ms"), v => set["audio_ms"] = v.ToString(CultureInfo.InvariantCulture), " ms", () => Lang.M("Menos: menor retardo. Más: más margen ante tirones. Necesita reiniciar el juego."));
+            if (Shown("audio_ms")) Shell.Slider(p, "audio_ms", Lang.M("Retardo del sonido"), 20, 200, 5, () => set.Number("audio_ms"), v => set["audio_ms"] = v.ToString(CultureInfo.InvariantCulture), " ms", () => Lang.M("Súbelo solo si el sonido se corta. Necesita reiniciar el juego."));
             Shell.Heading(p, Lang.T("controls"));
             for (int i = 1; i <= 2; ++i)
             {
@@ -780,7 +792,7 @@ namespace T5Launcher
                 Shell.Act(p, "buttons" + i, Lang.T("buttons") + "  ·  " + Lang.T("player", i), () => Run(true, 4 + player), () => Lang.T("open"), () => Lang.T("buttons_help"), () => app.GameReady() && !gameRunning);
             }
             Flag(p, "rumble", "Vibración", "Actívala también en el juego: OPCIONES, CONFIGURACIÓN DEL MANDO.");
-            Shell.Slider(p, "deadzone", Lang.M("Zona muerta del stick"), 0, 50, 1, () => set.Number("deadzone"), v => set["deadzone"] = v.ToString(CultureInfo.InvariantCulture), " %");
+            Shell.Slider(p, "deadzone", Lang.M("Zona muerta del stick"), 0, 50, 1, () => set.Number("deadzone"), v => set["deadzone"] = v.ToString(CultureInfo.InvariantCulture), " %", () => Lang.M("Cuánto hay que mover el stick para que el juego lo note."));
         }
 
         void SystemPage(StackPanel p)
@@ -793,11 +805,12 @@ namespace T5Launcher
                 Ui(() => { Rebuild("system"); Shell.Window.UpdateLayout(); Shell.Rows.First(r => r.Id == "language").Focus(); });
             }, v => Lang.Names[Array.IndexOf(Lang.Codes, v)], () => Lang.T("language_note"));
             Shell.Toggle(p, "animation", Lang.T("animation"), () => Shell.Animated, v => { app.SetSetting("animation", v ? "1" : "0"); Shell.Animation(v); }, () => Lang.T("animation_help"));
+            Shell.Toggle(p, "advanced", Lang.T("advanced"), () => app.Setting("advanced", "0") == "1", v => { app.SetSetting("advanced", v ? "1" : "0"); Ui(() => { Shell.Reopen(); Shell.Rows.First(r => r.Id == "advanced").Focus(); }); }, () => Lang.T("advanced_help"));
             Shell.Heading(p, Lang.T("performance"));
-            Choice(p, "monitor", "Monitor de rendimiento", Monitors, "Se ve sobre el juego. Para medir sin influir, déjalo apagado: el registro se guarda igual.");
-            Choice(p, "isa", "Instrucciones (ISA)", Isas, "Automática elige la mejor de este procesador. Necesita reiniciar el juego.");
-            Flag(p, "profile", "Medidas del renderizador", "IronProfile: una línea de medidas por segundo en user/logs. Apagado no cuesta nada. Necesita reiniciar el juego.");
-            Flag(p, "fast_boot", "Arranque rápido", "Pasa StarBlade pulsando START por ti en cuanto el juego lo permite. No: arranque original.");
+            Choice(p, "monitor", "Monitor de rendimiento", Monitors, "Muestra sobre el juego los fotogramas por segundo o todas las medidas.");
+            if (Shown("isa")) Choice(p, "isa", "Modo del procesador", Isas, "Automática elige la mejor de este procesador. Necesita reiniciar el juego.");
+            if (Shown("profile")) Flag(p, "profile", "Registro técnico de imagen", "Solo para investigar un problema: escribe medidas mientras juegas. Necesita reiniciar el juego.");
+            Flag(p, "fast_boot", "Arranque rápido", "Se salta por ti el minijuego StarBlade del principio. No: arranque original.");
             Shell.Heading(p, Lang.T("files"));
             Shell.Act(p, "user_folder", Lang.T("user_folder"), () => { Directory.CreateDirectory(app.P.Game); Shell.OpenPath(app.P.Game); }, () => Lang.T("open"));
             Shell.Act(p, "diagnostics", Lang.T("diag_button"), SaveDiagnostics, () => Lang.T("create"));
@@ -840,7 +853,7 @@ namespace T5Launcher
             Shell.Paragraph(p, a.Text(), "#FFFFFF");
             Shell.Heading(p, Lang.T("adv_machine"));
             foreach (var l in a.MachineLines) Shell.Paragraph(p, l);
-            if (a.ResultLines.Count == 0) return;
+            if (!Advanced || a.ResultLines.Count == 0) return;
             Shell.Heading(p, Lang.T("adv_results") + "  ·  " + a.When);
             foreach (var l in a.ResultLines) Shell.Paragraph(p, l);
         }

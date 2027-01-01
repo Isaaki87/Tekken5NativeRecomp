@@ -63,7 +63,7 @@ namespace T5Launcher
         public string Text()
         {
             var c = Choice;
-            string s = Lang.M("API gráfica") + ": " + ApiName(c.Api) + (c.Api == "auto" && c.Basis != null ? " (" + ApiName(c.Basis.Job.Api) + ")" : "") + "\n" + Lang.M("Resolución interna") + ": x" + N(double.Parse(c.Scale, CultureInfo.InvariantCulture), "0.##")
+            string s = Lang.M("Tecnología gráfica") + ": " + ApiName(c.Api) + (c.Api == "auto" && c.Basis != null ? " (" + ApiName(c.Basis.Job.Api) + ")" : "") + "\n" + Lang.M("Resolución interna") + ": x" + N(double.Parse(c.Scale, CultureInfo.InvariantCulture), "0.##")
                 + "\n" + Lang.M("Resolución de salida") + ": " + (c.NativeOutput ? Lang.M("La de la pantalla") : "1920 x 1080") + "\n" + Lang.M("Escalado a la pantalla") + ": " + (c.Filter == "fsr" ? "FSR 1" : Lang.M("Bilineal")) + "\n\n";
             return s + (!c.Measured ? Lang.T("adv_unmeasured") : Lang.T("adv_measured", N(Math.Max(0, c.Basis.Margin * 100 - 100), "0")) + (c.Smooth ? "" : "\n" + Lang.T("adv_tight")) + (c.Disturbed ? "\n" + Lang.T("adv_disturbed") : ""));
         }

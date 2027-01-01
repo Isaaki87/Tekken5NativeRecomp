@@ -1,26 +1,3 @@
-From b8b5222b7fda1d433ad82ea46a1a828424aabe4e Mon Sep 17 00:00:00 2001
-From: Isaaki87 <isaacblancomar@gmail.com>
-Date: Fri, 1 Jan 2027 14:17:25 +0100
-Subject: [PATCH] keep_frame and back_to_frame: the drawing side a few frames
- back without leaving the GPU
-
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
----
- include/coregs/coregs.h           |   4 +
- src/core2/core2_gpu.cpp           |  14 +++
- src/core2/core2_gpu.hpp           |   1 +
- src/core2/core2_gpu_dx11.cpp      |  14 ++-
- src/core2/core2_gpu_dx11.hpp      |   1 +
- src/core2/core2_gpu_dx12.cpp      |  14 ++-
- src/core2/core2_gpu_dx12.hpp      |   1 +
- src/core2/core2_renderer.cpp      | 187 ++++++++++++++++++++++++++++++
- src/core2/core2_renderer.hpp      |   2 +
- src/core2/gs_device.hpp           |   2 +
- src/hw_gs_backend.cpp             |  14 +++
- src/writeback/hw_gs_writeback.cpp |   2 +
- src/writeback/hw_gs_writeback.hpp |   2 +
- 13 files changed, 255 insertions(+), 3 deletions(-)
-
 diff --git a/include/coregs/coregs.h b/include/coregs/coregs.h
 index 28892d5..4994327 100644
 --- a/include/coregs/coregs.h
@@ -464,6 +441,3 @@ index 645e3b2..9941914 100644
      void ClearVram();              // zeroes the SLM (drops nothing: write-back mode has no caches)
      // LOCAL->HOST data of the pending read (10.2): the batch is flushed first so the read observes every
      // earlier draw, the data is consumed sequentially across calls, and TRXDIR becomes 3 once it is
--- 
-2.47.1.windows.1
-

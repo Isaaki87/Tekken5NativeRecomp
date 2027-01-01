@@ -1,43 +1,3 @@
-From 892bc28551a009067eba22b05dd499d595cb14a4 Mon Sep 17 00:00:00 2001
-From: Isaaki87 <isaacblancomar@gmail.com>
-Date: Fri, 1 Jan 2027 14:17:26 +0100
-Subject: [PATCH] VU0 programs compiled from the recorded ones, exact as the
- interpreter; the console a few frames back (rewind)
-
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
----
- CMakeLists.txt                      |   1 +
- recomp/vurecomp.cpp                 |  27 ++-
- runtime/include/ps2/gs_observer.hpp |   2 +
- runtime/include/ps2/memory.hpp      |   9 +
- runtime/include/ps2/rewind.hpp      |  40 +++++
- runtime/include/ps2/state.hpp       |   1 +
- runtime/include/ps2/vu_ops.hpp      |  18 ++
- runtime/src/gs/gif.cpp              |  24 +++
- runtime/src/gs/gif.hpp              |   4 +
- runtime/src/gs/gs.cpp               |  12 ++
- runtime/src/gs/gs.hpp               |   1 +
- runtime/src/gs/queue.hpp            |   2 +-
- runtime/src/iop/cpu.cpp             |   2 +
- runtime/src/iop/iop.hpp             |   6 +
- runtime/src/iop/kernel.cpp          |   2 +-
- runtime/src/iop/sif.cpp             |   4 +
- runtime/src/iop/spu2.cpp            |  24 ++-
- runtime/src/iop/spu2.hpp            |   2 +
- runtime/src/kernel.cpp              |   2 +
- runtime/src/memory.cpp              |  22 +++
- runtime/src/rewind.cpp              | 247 ++++++++++++++++++++++++++++
- runtime/src/rewind_side.hpp         |  18 ++
- runtime/src/system.cpp              |  40 ++++-
- runtime/src/vif.cpp                 |  19 ++-
- runtime/src/vif.hpp                 |   2 +
- runtime/src/vu_micro.cpp            | 133 +++++++++++++++
- runtime/src/vu_micro.hpp            |   2 +
- 27 files changed, 648 insertions(+), 18 deletions(-)
- create mode 100644 runtime/include/ps2/rewind.hpp
- create mode 100644 runtime/src/rewind.cpp
- create mode 100644 runtime/src/rewind_side.hpp
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 7672f1d..9ff3a11 100644
 --- a/CMakeLists.txt
@@ -1217,6 +1177,3 @@ index 3143074..b28944d 100644
  
  void reset();
  void run(int unit, std::uint32_t address);
--- 
-2.47.1.windows.1
-

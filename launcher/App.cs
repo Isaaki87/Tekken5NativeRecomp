@@ -293,6 +293,7 @@ namespace T5Launcher
                 WorkingDirectory = P.Version(S.Current),
             };
             Log.Write("start " + GameExe + (setup ? " --setup" : "") + ", language " + Lang.Code);
+            psi.EnvironmentVariables["T5_LAUNCHER"] = "1";  // the window says what the game would
             return Process.Start(psi);
         }
 
@@ -303,7 +304,9 @@ namespace T5Launcher
             if (Prebuilt && !DiscReady) throw new InvalidOperationException(Lang.T(string.IsNullOrEmpty(Iso) ? "disc_none" : "disc_bad"));
             GameSettings.Open(P);  // the disc chosen here, in the game's settings
             Log.Write("start " + GameExe + " --online");
-            return new ProcessStartInfo(GameExe, "--online --user-dir \"" + P.Game + "\"") { WorkingDirectory = P.Version(S.Current) };
+            var psi = new ProcessStartInfo(GameExe, "--online --user-dir \"" + P.Game + "\"") { WorkingDirectory = P.Version(S.Current) };
+            psi.EnvironmentVariables["T5_LAUNCHER"] = "1";
+            return psi;
         }
 
         // The same with the other edition, for a quick match that looks with both. null: its disc has not been chosen, or not been checked yet.

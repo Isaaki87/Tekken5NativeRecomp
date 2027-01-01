@@ -230,13 +230,18 @@
         },
         {
           "file": "patches/ps2-web-recomp/0048-VU0-programs-compiled-from-the-recorded-ones-exact-a.patch",
-          "sha256": "936006c98b627d24777499239760a6a839bf63696d99e3f7c2e8f66833bfd7c9",
+          "sha256": "492ece808c695d76274d5878ba7ce99040908e923554879b29e0fa62fd22ccee",
           "why": "VU0 programs compiled from the recorded ones, exact as the interpreter; the console a few frames back (rewind), for IronNet Rollback"
         },
         {
           "file": "patches/ps2-web-recomp/0049-INTC_STAT-first-in-slow_ld32-the-loop-in-which-games.patch",
-          "sha256": "10fa75fda5be4104160c95774e9b8d24210ae00c2b2f80a7499c88f71770b3d8",
+          "sha256": "43979f8d172542b9daab2e7bbac52422d4d44102424a3a4f6bf453fa57d2020b",
           "why": "INTC_STAT first in slow_ld32: the loop in which games wait for the next picture"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0050-Fixed-memory-when-another-program-has-taken-it-start.patch",
+          "sha256": "17e3e27c34617fed4de575098cf030fd155c3854f940d39871672920503760cc",
+          "why": "the fixed memory taken by another program: start again, and say so"
         }
       ]
     },
@@ -256,7 +261,7 @@
         },
         {
           "file": "patches/IronGS/0002-keep_frame-and-back_to_frame-the-drawing-side-a-few-.patch",
-          "sha256": "691f68aebd5f15fe6c7b4cfa4bcda1c475fe2f2f27117321755e659cb4095d75",
+          "sha256": "4c9b0dd3820b930a862eb097f5101b6a0c339de4f45526fa448e8807e7b1029f",
           "why": "keep_frame and back_to_frame: the drawing side a few frames back"
         }
       ]

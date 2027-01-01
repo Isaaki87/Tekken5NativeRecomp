@@ -47,7 +47,6 @@ namespace T5Launcher
         static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]>
         {
             // en, es, fr, de, it
-            { "subtitle", new[] { "Version {0} · Technical Preview", "Versión {0} · Technical Preview", "Version {0} · Technical Preview", "Version {0} · Technical Preview", "Versione {0} · Technical Preview" } },
             { "play", new[] { "PLAY", "JUGAR", "JOUER", "SPIELEN", "GIOCA" } },
             { "game_settings", new[] { "Game settings", "Ajustes del juego", "Paramètres du jeu", "Spieleinstellungen", "Impostazioni di gioco" } },
             { "user_folder", new[] { "User folder", "Carpeta de usuario", "Dossier utilisateur", "Benutzerordner", "Cartella utente" } },
@@ -94,9 +93,9 @@ namespace T5Launcher
                 "Rechercher et installer les mises à jour au démarrage",
                 "Beim Start nach Updates suchen und sie installieren",
                 "Cerca e installa gli aggiornamenti all'avvio" } },
-            { "channel", new[] { "Channel", "Canal", "Canal", "Kanal", "Canale" } },
-            { "channel_stable", new[] { "Stable", "Estable", "Stable", "Stabil", "Stabile" } },
-            { "channel_preview", new[] { "Preview", "Preliminar", "Préversion", "Vorschau", "Anteprima" } },
+            { "channel", new[] { "Versions to receive", "Versiones que recibir", "Versions à recevoir", "Gewünschte Versionen", "Versioni da ricevere" } },
+            { "channel_stable", new[] { "Finished only", "Solo las definitivas", "Définitives seulement", "Nur fertige", "Solo quelle definitive" } },
+            { "channel_preview", new[] { "Test ones too", "También las de prueba", "Aussi celles de test", "Auch Testversionen", "Anche quelle di prova" } },
             { "check_now", new[] { "Check now", "Buscar ahora", "Vérifier maintenant", "Jetzt suchen", "Controlla ora" } },
             { "installed_version", new[] { "Installed version: {0}", "Versión instalada: {0}", "Version installée : {0}", "Installierte Version: {0}", "Versione installata: {0}" } },
             { "managed_updates", new[] {
@@ -300,12 +299,7 @@ namespace T5Launcher
             { "busy", new[] { "Please wait until the current task has finished.", "Espera a que termine la tarea en curso.", "Veuillez attendre la fin de la tâche en cours.", "Bitte warte, bis die laufende Aufgabe beendet ist.", "Attendi il termine dell'operazione in corso." } },
             { "game_running", new[] { "Tekken 5 is running…", "Tekken 5 está en marcha…", "Tekken 5 est en cours d'exécution…", "Tekken 5 läuft…", "Tekken 5 è in esecuzione…" } },
             { "game_exited", new[] { "Tekken 5 closed (code {0}).", "Tekken 5 se ha cerrado (código {0}).", "Tekken 5 s'est fermé (code {0}).", "Tekken 5 wurde beendet (Code {0}).", "Tekken 5 si è chiuso (codice {0})." } },
-            { "not_verified", new[] {
-                "{0} does not match its verified SHA-256 and will not be run.",
-                "{0} no coincide con su SHA-256 verificado y no se ejecutará.",
-                "{0} ne correspond pas à son SHA-256 vérifié et ne sera pas exécuté.",
-                "{0} stimmt nicht mit seinem geprüften SHA-256 überein und wird nicht ausgeführt.",
-                "{0} non corrisponde al suo SHA-256 verificato e non verrà eseguito." } },
+            { "not_verified", new[] { "{0} is damaged or has been changed, and will not be opened. Extract this version's zip again over its folder; your saves stay.", "{0} está dañado o ha cambiado, y no se abrirá. Vuelve a extraer el zip de esta versión sobre su carpeta; tus partidas se quedan.", "{0} est endommagé ou a été modifié, et ne sera pas ouvert. Extrayez de nouveau le zip de cette version dans son dossier ; vos sauvegardes restent.", "{0} ist beschädigt oder verändert und wird nicht geöffnet. Entpacke das Zip dieser Version noch einmal in ihren Ordner; deine Spielstände bleiben.", "{0} è danneggiato o modificato e non verrà aperto. Estrai di nuovo lo zip di questa versione nella sua cartella; i tuoi salvataggi restano." } },
             { "err_signature", new[] { "the release signature is not valid", "la firma de la versión no es válida", "la signature de la version n'est pas valide", "die Signatur der Version ist ungültig", "la firma della versione non è valida" } },
             { "err_hash", new[] { "{0} does not match its SHA-256", "{0} no coincide con su SHA-256", "{0} ne correspond pas à son SHA-256", "{0} stimmt nicht mit seinem SHA-256 überein", "{0} non corrisponde al suo SHA-256" } },
             { "err_package", new[] { "the package contains an unexpected entry: {0}", "el paquete contiene una entrada inesperada: {0}", "le paquet contient une entrée inattendue : {0}", "das Paket enthält einen unerwarteten Eintrag: {0}", "il pacchetto contiene una voce inattesa: {0}" } },

@@ -63,6 +63,7 @@ namespace T5Launcher
             }
         }
 
+        public bool Changed(string key) { return this[key] != Default(key); }
         public bool On(string key) { return this[key] == "1"; }
         public void Turn(string key, bool on) { this[key] = on ? "1" : "0"; }
 
