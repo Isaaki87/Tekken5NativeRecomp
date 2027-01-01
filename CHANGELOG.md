@@ -27,7 +27,8 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - Playing offline does not run any of this.
 
 ### Speed
-- The console's registers keep their place in memory whatever else the program has (`host/play/layout.cpp`): 5 % less work per frame in NTSC-U.
+- The console's registers keep their place in memory whatever else the program has (`host/play/layout.cpp`), so that
+  adding code elsewhere does not leave them across two cache lines, which cost NTSC-U 3.6 % more work per frame in a development build.
 
 ### Diagnostics
 - `--memory-log <file>`: where the memory of the program is, once a second. Nothing of it exists without the option.
