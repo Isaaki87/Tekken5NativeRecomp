@@ -467,6 +467,10 @@ def n_to(v):
     return round(v, 1)
 
 
+# Linux Preview: amber, never the red of what is stable.
+PREVIEW = "#8f5a12"
+
+
 def badge(name, left, right, color):
     @art(name)
     def draw():
@@ -479,8 +483,8 @@ def badge(name, left, right, color):
         return a
 
 
-badge("badge-version", "STABLE", "V1.0.0", GLOW["badge"])
-badge("badge-platform", "WINDOWS", "X64", GLOW["badge"])
+badge("badge-version", "WINDOWS X64 STABLE", "V1.0.0", GLOW["badge"])
+badge("badge-platform", "LINUX X64 PREVIEW", "1", PREVIEW)
 badge("badge-pal", "PAL", "SCES-53202", "#46586a")
 badge("badge-ntsc", "NTSC-U", "SLUS-21059", "#46586a")
 badge("badge-license", "LICENSE", "APACHE-2.0", "#46586a")
@@ -488,12 +492,21 @@ badge("badge-license", "LICENSE", "APACHE-2.0", "#46586a")
 
 @art("download")
 def download():
-    a = Art(560, 96, "Download v1.0.0 for Windows x64", plate=False)
+    a = Art(560, 96, "Download stable v1.0.0 for Windows x64", plate=False)
     a.add(f'<path d="M20 3H557V76L540 93H3V20Z" fill="url(#bt2)" stroke="{GLOW["rim"]}" stroke-width="3"/><path d="M20 3H557V44H3V20Z" fill="#fff" opacity=".13"/><path d="M62 20V54M42 38L62 58L82 38M36 72H88" fill="none" stroke="#fff" stroke-width="9"/>')
     a.text("V1.0.0", 118, 31, 34, "#ffffff", shadow=False)
     a.add('<path d="M288 20V76" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>')
     a.text("WINDOWS X64", 308, 24, 24, "#ffffff", shadow=False)
-    a.text("PAL + NTSC-U", 308, 58, 15, "#ffffff", shadow=False)
+    a.text("STABLE - PAL + NTSC-U", 308, 58, 15, "#ffffff", shadow=False)
+    return a
+
+
+@art("download-linux")
+def download_linux():  # the second door, smaller and amber: a preview, not the main download
+    a = Art(420, 56, "Linux x64 Preview 1, experimental", plate=False)
+    a.add(f'<path d="M12 2H418V44L406 54H2V12Z" fill="#18222d" stroke="{AMBER}" stroke-width="2"/><path d="M26 14V34M16 26L26 36L36 26M14 44H38" fill="none" stroke="{AMBER}" stroke-width="4"/>')
+    a.text("LINUX X64 PREVIEW 1", 56, 13, 15, "#ffffff", shadow=False)
+    a.text("EXPERIMENTAL - NOT TESTED ON REAL HARDWARE YET", 56, 35, 9, AMBER, shadow=False)
     return a
 
 

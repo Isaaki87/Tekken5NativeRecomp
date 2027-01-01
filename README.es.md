@@ -6,11 +6,15 @@
 
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Italiano](README.it.md)
 
-<img src="docs/assets/readme/badge-version.svg" alt="Versión estable 1.0.0" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Windows x64" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Licencia Apache 2.0" height="26">
+<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, versión estable 1.0.0" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Linux x64, Preview 1 (experimental)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Licencia Apache 2.0" height="26">
 
-<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest"><img src="docs/assets/readme/download.svg" alt="Descargar la última versión para Windows x64" width="420"></a>
+<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest"><img src="docs/assets/readme/download.svg" alt="Descargar la versión estable 1.0.0 para Windows x64" width="420"></a>
 
 **[Descargar la última versión](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest)** · [Cómo se instala](#instalación-y-configuración) · [Notas de la versión](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/CHANGELOG.md)
+
+<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0"><img src="docs/assets/readme/download-linux.svg" alt="Linux x64 Preview 1, experimental: aún sin probar en equipos reales" width="300"></a>
+
+**Windows x64 es la versión estable y la descarga principal.** Linux Preview 1 es experimental y aún no se ha ejecutado en equipos reales: [léelo antes](#linux-preview-1-experimental).
 
 </div>
 
@@ -26,7 +30,7 @@ No es un emulador ni un remake: el propio programa del juego se ha traducido, de
 ## Contenido
 
 - **Qué ofrece:** [Dual Edition](#dual-edition-dos-versiones-una-experiencia) · [IronCheats](#ironcheats-juega-a-tu-manera) · [IronNet](#ironnet-una-nueva-dimensión-multijugador) · [Integrated Launcher](#integrated-launcher-todo-desde-un-mismo-lugar) · [Contenido original](#contenido-original-preservado) · [Novedades](#novedades-de-la-100)
-- **Instalar y jugar:** [Plataformas y requisitos](#plataformas-y-requisitos) · [Instalación](#instalación-y-configuración) · [Actualización](#actualización-desde-versiones-anteriores) · [Imagen y controles](#ajustes-de-imagen-y-controles) · [Solución de problemas](#solución-de-problemas-frecuentes) · [Limitaciones conocidas](#limitaciones-conocidas)
+- **Instalar y jugar:** [Plataformas y requisitos](#plataformas-y-requisitos) · [Linux Preview](#linux-preview-1-experimental) · [Instalación](#instalación-y-configuración) · [Actualización](#actualización-desde-versiones-anteriores) · [Imagen y controles](#ajustes-de-imagen-y-controles) · [Solución de problemas](#solución-de-problemas-frecuentes) · [Limitaciones conocidas](#limitaciones-conocidas)
 - **Cómo está hecho:** [Ingeniería](#la-ingeniería-por-dentro) · [Rendimiento](#rendimiento-y-compatibilidad) · [Compilar](#compilar-desde-el-código) · [Licencias y aviso legal](#licencias-créditos-y-aviso-legal)
 
 ## Dual Edition: dos versiones, una experiencia
@@ -135,7 +139,7 @@ Todo está en la [lista completa de cambios](https://github.com/Isaaki87/Tekken5
 
 ## Plataformas y requisitos
 
-**Windows x64** es la plataforma publicada hoy. No hay versión para otros sistemas.
+**Windows x64** es la plataforma estable. En la misma release hay una primera [Linux Preview](#linux-preview-1-experimental), experimental.
 
 | | |
 |---|---|
@@ -154,6 +158,27 @@ Tu imagen de disco tiene que estar completa y sin modificar. Este es el SHA-256 
 |---|---|
 | PAL, SCES-53202 | `aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce` |
 | NTSC-U, SLUS-21059 | `a4bf7db314137b8238578a544fe960221da3040f3f4fd4f493de4bb7ef24d7fc` |
+
+### Linux Preview 1 (experimental)
+
+> [!WARNING]
+> **Versión preliminar experimental, sin certificar.** Se compiló en Windows (WSL2) y **aún no se ha ejecutado en un PC con Linux ni en una Steam Deck**. No sustituye a la versión de Windows, que sigue siendo la estable y la descarga principal.
+
+Descarga `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz` y su `.sha256` de la [release v1.0.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). Son programas Linux nativos: sin Wine y sin Proton.
+
+| | |
+|---|---|
+| Sistema | Linux x86-64 con glibc 2.38 o posterior: SteamOS 3.6+, Ubuntu 24.04+, Fedora 39+, Arch |
+| Tarjeta gráfica | Vulkan 1.2 con su controlador (Mesa RADV o ANV, NVIDIA). En Linux no hay DirectX |
+| Bibliotecas | `libvulkan.so.1`, `libcrypto.so.3` (OpenSSL 3), X11 o Wayland, PipeWire, PulseAudio o ALSA |
+
+1. Extrae el paquete, por ejemplo en `~/Games`, y copia tu propia imagen del disco en su carpeta `ISO`.
+2. Ejecuta `./tekken5.sh`. Reconoce la edición del disco y arranca a pantalla completa con la resolución de la pantalla (1280 x 800 en Steam Deck). Sin disco, se abre el menú del juego en la lista de archivos.
+3. En Steam Deck: en el modo escritorio, Steam, *Añadir un juego que no es de Steam*, `tekken5.sh`. No elijas Proton. El `STEAM_DECK.md` del paquete da los detalles.
+
+**No incluido en esta versión preliminar:** el launcher gráfico (lo sustituye el menú del juego, con mando), la sala online, IronNet Rollback, las actualizaciones automáticas y el Benchmark. Está compilada sin PGO y su velocidad no se ha medido.
+
+**Registros de diagnóstico y pruebas de la comunidad:** ejecuta `./tekken5.sh --diagnostics` en la carpeta del juego. Escribe `user/registros/launcher.log` e indica el registro del propio juego, `user/pal/registros/sistema.log` o `user/ntsc-u/registros/sistema.log`. Abre un [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) con tu distribución o versión de SteamOS, tu tarjeta gráfica, qué funcionó (arranque, imagen, sonido, mando, combates, guardar y cargar, salir) y esos dos archivos. Los informes desde una **Steam Deck** son los más necesarios.
 
 ## Instalación y configuración
 
@@ -223,7 +248,7 @@ Para avisar de un problema, abre una [incidencia](https://github.com/Isaaki87/Te
 - Arcade History y Devil Within: no se han completado todos los recorridos en cada edición. StarBlade no está disponible.
 - No hay modo progresivo a 50 Hz: el juego original no lo tiene.
 - Cambiar el formato de imagen requiere reiniciar el juego.
-- Solo para Windows.
+- Estable solo en Windows. Linux Preview 1 aún no se ha ejecutado en equipos reales.
 
 ## La ingeniería por dentro
 
