@@ -81,3 +81,16 @@ Los dos ejecutables ponen `COREGS_CORE2_PATCH_BITS=0` y `COREGS_CORE2_CLEAR_WHOL
 `T5_SIMD=scalar|sse41|avx2` fuerza la variante de los kernels de `src/simd`.
 
 Documentación: `docs/ARQUITECTURA.md`, `docs/ESPECIFICACION_NUMERICA.md`. Licencias: `LICENSE`, `NOTICE`.
+
+## README e ilustraciones
+
+Los cinco README dicen lo mismo en el mismo orden. `python tests/readmes.py` comprueba estructura, cifras, enlaces, imágenes y textos alternativos.
+
+Las ilustraciones de `docs/assets/readme` no se retocan a mano: las dibuja `python tools/art/readme_art.py [nombre…]`, sin dependencias. `tools/art/iron_art.py` es la
+biblioteca reutilizable: alfabeto, acero, circuitos, discos, pantallas, chips y paletas. Este proyecto usa la roja; `use("blue")` cambia a la azul, y otro proyecto puede añadir la suya en `GLOWS`.
+
+**Pendiente para el próximo empaquetado** (la 1.0.0 publicada lleva los README anteriores y no cambia):
+
+- `tools/make_release.py` copia los README a la raíz del zip y a la carpeta de la versión, pero no sus imágenes. Hay que añadir `docs/assets/readme/*.svg` con esa misma ruta en los dos sitios.
+- Después, pasar `python tests/readmes.py <carpeta del paquete extraído>`: falla si falta una imagen.
+- En cada versión, cambiar el número en `download` y `badge-version` de `tools/art/readme_art.py`, volver a dibujarlos y actualizar los textos de los README.

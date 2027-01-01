@@ -27,7 +27,7 @@ Ce n'est ni un émulateur ni un remake : le programme même du jeu a été tradu
 
 - **Ce qu'il propose :** [Dual Edition](#dual-edition--deux-versions-une-expérience) · [IronCheats](#ironcheats--jouez-à-votre-façon) · [IronNet](#ironnet--une-nouvelle-dimension-multijoueur) · [Integrated Launcher](#integrated-launcher--tout-au-même-endroit) · [Contenu d'origine](#contenu-dorigine-préservé) · [Nouveautés](#nouveautés-de-la-100)
 - **Installer et jouer :** [Plateformes et configuration](#plateformes-et-configuration-requise) · [Installation](#installation-et-réglages) · [Mise à jour](#mise-à-jour-depuis-les-versions-précédentes) · [Image et commandes](#réglages-de-limage-et-commandes) · [Problèmes courants](#résolution-des-problèmes-courants) · [Limites connues](#limites-connues)
-- **Comment c'est fait :** [Ingénierie](#lingénierie-à-lintérieur) · [Performances](#performances-et-compatibilité) · [Compiler](#compiler-depuis-les-sources) · [Licences et mentions légales](#licences-crédits-et-mentions-légales)
+- **Comment c'est fait :** [Ingénierie](#sous-le-capot) · [Performances](#performances-et-compatibilité) · [Compiler](#compiler-depuis-les-sources) · [Licences et mentions légales](#licences-crédits-et-mentions-légales)
 
 ## Dual Edition : deux versions, une expérience
 
@@ -81,7 +81,7 @@ Des combats en mode Duel entre deux PC, chiffrés et **sans compte**. Les deux j
 > [!WARNING]
 > **Il n'y a pas de serveur public à ce jour.** Sans lui, IronNet trouve des joueurs sur votre propre réseau. Pour en trouver sur Internet, il faut un service de rencontre, que toute communauté peut héberger ; sa ligne se colle dans Online, Plus d'options : [comment en héberger un](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
 >
-> **Ce n'est pas certifié sur l'Internet réel.** Les tests ont été faits avec deux copies du jeu sur un seul PC et des connexions simulées, bonnes, lentes et avec pertes. Cela ne vaut pas deux joueurs dans deux maisons : ni deux PC séparés ni l'Internet réel n'ont été testés.
+> **Ce n'est pas certifié sur l'Internet réel.** Les tests ont été faits avec deux copies du jeu sur un seul PC et des connexions simulées, bonnes, lentes et avec pertes. Ce n'est pas la même chose que deux joueurs, chacun chez soi : ni deux PC séparés ni l'Internet réel n'ont été testés.
 
 ### Retard, Rollback et Adaptatif
 
@@ -225,7 +225,7 @@ Pour signaler un problème, ouvrez un [ticket](https://github.com/Isaaki87/Tekke
 - Changer le format d'image demande de redémarrer le jeu.
 - Windows uniquement.
 
-## L'ingénierie à l'intérieur
+## Sous le capot
 
 À partir d'ici, cette page s'adresse à qui veut savoir comment cela fonctionne.
 
@@ -235,7 +235,7 @@ Pour signaler un problème, ouvrez un [ticket](https://github.com/Isaaki87/Tekke
 
 Plusieurs façons de faire fonctionner la même console, qui coopèrent dans un seul moteur :
 
-- **La recompilation exacte** est la principale. Le programme du processeur central, l'Emotion Engine (EE), est traduit à l'avance, avec les programmes connus de ses deux unités vectorielles : les quatre de VU0 et presque tous ceux de VU1.
+- **La recompilation exacte** est la voie principale. Le programme du processeur central, l'Emotion Engine (EE), est traduit à l'avance, avec les programmes connus de ses deux unités vectorielles : les quatre de VU0 et presque tous ceux de VU1.
 - **Le HLE sélectif** (émulation de haut niveau : faire ce que fait une fonction au lieu de l'exécuter) est réservé aux services système de la console. Il ne sert que là où le comportement est compris et vérifié. **Dans la 1.0.0, rien de la logique du jeu n'est remplacé de cette façon.**
 - **L'interpréteur de secours** exécute ce qui n'a pas de version native : le processeur d'entrées-sorties de la console et tout programme vectoriel absent de l'inventaire. C'est le cas de deux programmes rares de VU1 en PAL. Le résultat est le même, à un coût plus élevé.
 
@@ -283,7 +283,7 @@ On joue avec une compilation spéciale qui compte les chemins pris par le progra
 
 <p align="center"><img src="docs/assets/readme/ironadvisor.svg" alt="Une jauge mesure le PC et désigne l'une des trois options" width="100%"></p>
 
-Il est derrière la page **Benchmark**. Il joue les mêmes secondes d'un combat avec chaque technologie graphique, mesure votre PC et conseille technologie, résolution et mise à l'échelle. Il lui faut de 30 à 90 secondes et il ne change rien sans votre accord. C'est un bon point de départ, pas une promesse : un décor plus lourd peut demander plus que ce qui a été mesuré.
+Il est derrière la page **Benchmark**. Il rejoue les mêmes secondes d'un combat avec chaque technologie graphique, mesure votre PC et conseille technologie, résolution et mise à l'échelle. Il lui faut de 30 à 90 secondes et il ne change rien sans votre accord. C'est un bon point de départ, pas une promesse : un décor plus lourd peut demander plus que ce qui a été mesuré.
 
 ### Son et synchronisation
 

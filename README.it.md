@@ -27,7 +27,7 @@ Non è un emulatore e non è un remake: il programma stesso del gioco è stato t
 
 - **Che cosa offre:** [Dual Edition](#dual-edition-due-versioni-unesperienza) · [IronCheats](#ironcheats-gioca-a-modo-tuo) · [IronNet](#ironnet-una-nuova-dimensione-multigiocatore) · [Integrated Launcher](#integrated-launcher-tutto-in-un-unico-posto) · [Contenuto originale](#contenuto-originale-preservato) · [Novità](#novità-della-100)
 - **Installare e giocare:** [Piattaforme e requisiti](#piattaforme-e-requisiti) · [Installazione](#installazione-e-configurazione) · [Aggiornamento](#aggiornamento-dalle-versioni-precedenti) · [Immagine e comandi](#impostazioni-dellimmagine-e-comandi) · [Soluzione dei problemi](#soluzione-dei-problemi-più-comuni) · [Limiti noti](#limiti-noti)
-- **Com'è fatto:** [Ingegneria](#lingegneria-allinterno) · [Prestazioni](#prestazioni-e-compatibilità) · [Compilare](#compilare-dal-codice-sorgente) · [Licenze e avviso legale](#licenze-crediti-e-avviso-legale)
+- **Com'è fatto:** [Ingegneria](#sotto-il-cofano) · [Prestazioni](#prestazioni-e-compatibilità) · [Compilare](#compilare-dal-codice-sorgente) · [Licenze e avviso legale](#licenze-crediti-e-avviso-legale)
 
 ## Dual Edition: due versioni, un'esperienza
 
@@ -73,7 +73,7 @@ Incontri VS tra due PC, cifrati e **senza account**. Entrambi i giocatori devono
 - **Partita veloce**: un pulsante, e l'incontro comincia da solo quando c'è un avversario.
 - **Stanze**, aperte o su invito. Quelle della tua rete locale compaiono da sole.
 - **Inviti** tramite link o codice. Un link non entra mai in una stanza senza chiedertelo.
-- **Direttamente da un PC all'altro** ogni volta che c'è una strada. Un servizio d'incontro può trasportare l'incontro quando non c'è, o quando vuoi nascondere il tuo indirizzo IP.
+- **Direttamente da un PC all'altro** ogni volta che c'è una strada. Un servizio d'incontro può far passare la partita quando non c'è, o quando vuoi nascondere il tuo indirizzo IP.
 - **Rivincita** senza uscire dalla modalità VS, e nessuno può mettere in pausa nel mezzo di un incontro.
 - **Tutti i personaggi sono aperti** online, qualunque cosa tu abbia sbloccato. La tua memory card non viene toccata e i trucchi sono spenti.
 - **Una libreria propria**, pronta per altri progetti Native Recomp.
@@ -81,7 +81,7 @@ Incontri VS tra due PC, cifrati e **senza account**. Entrambi i giocatori devono
 > [!WARNING]
 > **Oggi non c'è nessun server pubblico.** Senza, IronNet trova giocatori nella tua rete. Per trovarli su Internet serve un servizio d'incontro, che qualsiasi comunità può ospitare; la sua riga si incolla in Online, Altre opzioni: [come ospitarne uno](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
 >
-> **Non è certificato su Internet reale.** È stato provato con due copie del gioco su un solo PC e connessioni simulate, buone, lente e con perdite. Non equivale a due giocatori in due case: non sono stati provati né due PC separati né Internet reale.
+> **Non è certificato su Internet reale.** È stato provato con due copie del gioco su un solo PC e connessioni simulate, buone, lente e con perdite. Non è la stessa cosa di due giocatori, ognuno a casa propria: non sono stati provati né due PC separati né Internet reale.
 
 ### Ritardo, Rollback e Adattivo
 
@@ -225,7 +225,7 @@ Per segnalare un problema, apri una [segnalazione](https://github.com/Isaaki87/T
 - Per cambiare il formato immagine bisogna riavviare il gioco.
 - Solo per Windows.
 
-## L'ingegneria all'interno
+## Sotto il cofano
 
 Da qui in poi, questa pagina è per chi vuole sapere come funziona.
 
@@ -235,7 +235,7 @@ Da qui in poi, questa pagina è per chi vuole sapere come funziona.
 
 Diversi modi di far funzionare la stessa console, che collaborano in un unico motore:
 
-- **La ricompilazione esatta** è il principale. Il programma del processore centrale, l'Emotion Engine (EE), viene tradotto in anticipo, insieme ai programmi noti delle sue due unità vettoriali: i quattro di VU0 e quasi tutti quelli di VU1.
+- **La ricompilazione esatta** è il modo principale. Il programma del processore centrale, l'Emotion Engine (EE), viene tradotto in anticipo, insieme ai programmi noti delle sue due unità vettoriali: i quattro di VU0 e quasi tutti quelli di VU1.
 - **L'HLE selettivo** (emulazione di alto livello: fare ciò che fa una funzione invece di eseguirla) è riservato ai servizi di sistema della console. Si usa solo dove il comportamento è compreso e verificato. **Nella 1.0.0 nulla della logica del gioco viene sostituito in questo modo.**
 - **L'interprete di riserva** esegue ciò che non ha una versione nativa: il processore di ingresso e uscita della console e qualsiasi programma vettoriale assente dall'inventario. È il caso di due programmi rari di VU1 in PAL. Il risultato è lo stesso, a un costo maggiore.
 
@@ -289,7 +289,7 @@ Si gioca con una compilazione speciale che conta quali strade prende il programm
 
 <p align="center"><img src="docs/assets/readme/audio-sync.svg" alt="Due orologi che concordano, con un'onda sonora stabile tra loro" width="100%"></p>
 
-La console e il tuo PC hanno orologi diversi. Il motore mantiene il gioco alla frequenza originale di ogni modalità e fa in modo che l'audio lo segua: la velocità di riproduzione si regola al massimo di mezzo punto percentuale, e quella del gioco mai. L'immagine può aspettare lo schermo oppure no, come preferisci, e una breve coda assorbe le pause della scheda grafica. Questo riduce il rischio di interruzioni e di movimento irregolare; nessun sistema può escluderli su tutti i PC.
+La console e il tuo PC hanno orologi diversi. Il motore mantiene il gioco alla frequenza originale di ogni modalità e fa in modo che l'audio lo segua: la velocità di riproduzione si regola al massimo di mezzo per cento, e quella del gioco mai. L'immagine può aspettare lo schermo oppure no, come preferisci, e una breve coda assorbe le pause della scheda grafica. Questo riduce il rischio di interruzioni e di movimento irregolare; nessun sistema può escluderli su tutti i PC.
 
 ## Prestazioni e compatibilità
 
