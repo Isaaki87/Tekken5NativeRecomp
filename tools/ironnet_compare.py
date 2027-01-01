@@ -3,14 +3,14 @@
 # Copyright (c) 2026 Tekken 5 Native Recomp contributors
 """ironnet_compare.py <record> <record>: the two records of one online session (user/registros/online), side by side.
 
-Says whether both consoles went through the same states, where they stopped doing so, how the delay changed and how the line was."""
+Says whether both consoles went through the same states, where they stopped doing so, how the method and the delay changed, what was repeated and how the line was."""
 import re
 import statistics
 import sys
 
 
 def read(path):
-    r = {"about": [], "marks": {}, "delays": [], "fights": [], "play": [], "end": "", "total": "", "role": "", "session": ""}
+    r = {"about": [], "marks": {}, "delays": [], "fights": [], "play": [], "end": "", "total": "", "late": [], "role": "", "session": ""}
     for raw in open(path, encoding="utf-8-sig"):
         m = re.match(r"\s*([0-9.]+)  (.*)", raw.rstrip("\n"))
         if not m:
@@ -20,14 +20,16 @@ def read(path):
             r["session"] = s[9:]
         elif m2 := re.match(r"\[net\] mark (\d+) ([0-9a-f]+)", s):
             r["marks"][int(m2[1])] = m2[2]
-        elif m2 := re.match(r"\[net\] frame (\d+): (delay .*|fight .*)", s):
-            r["delays" if m2[2].startswith("delay") else "fights"].append((int(m2[1]), m2[2]))
+        elif m2 := re.match(r"\[net\] frame (\d+): (delay .*|method .*|fight .*)", s):
+            r["delays" if not m2[2].startswith("fight") else "fights"].append((int(m2[1]), m2[2]))
         elif s.startswith("@play "):
             r["play"].append([t] + [float(x) for x in s.split()[1:]])
         elif s.startswith("@end"):
             r["end"] = s[5:]
         elif re.match(r"\[net\] \d+ frames;", s):
             r["total"] = s[6:]
+        elif s.startswith(("[net] late buttons", "[net] this computer")):
+            r["late"].append(s[6:])
         elif re.match(r"(launcher|windows|processor|memory|power|network|setting) ", s):
             r["about"].append(s)
     return r
@@ -46,6 +48,7 @@ def main():
             print(f"  played {r['play'][-1][0] - r['play'][0][0]:.0f} s; ping {statistics.median(ping):.1f} ms (worst second {max(ping):.1f}); jitter {max(x[2] for x in r['play']):.1f} at most; "
                   f"lost {statistics.mean(x[3] for x in r['play']):.2f} % on average; {sum(x[6] for x in r['play']):.0f} late frames")
         print("  " + (r["total"] or "no summary: the game did not end by itself"))
+        print(*("  " + x for x in r["late"]), sep="\n", end="\n" if r["late"] else "")
         print("  end:", r["end"] or "none")
     both = sorted(a["marks"].keys() & b["marks"].keys())
     wrong = [f for f in both if a["marks"][f] != b["marks"][f]]

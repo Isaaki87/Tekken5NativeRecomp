@@ -227,6 +227,16 @@
           "file": "patches/ps2-web-recomp/0047-dma-running-channel-keeps-its-registers.patch",
           "sha256": "818b070c8ff4d466c47926b17f96a876e058461527f092b98f3df28dccb2b194",
           "why": "DMA: while a channel runs only STR can be written; chained films of more than 1 MiB stopped at the first tag"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0048-VU0-programs-compiled-from-the-recorded-ones-exact-a.patch",
+          "sha256": "936006c98b627d24777499239760a6a839bf63696d99e3f7c2e8f66833bfd7c9",
+          "why": "VU0 programs compiled from the recorded ones, exact as the interpreter; the console a few frames back (rewind), for IronNet Rollback"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0049-INTC_STAT-first-in-slow_ld32-the-loop-in-which-games.patch",
+          "sha256": "10fa75fda5be4104160c95774e9b8d24210ae00c2b2f80a7499c88f71770b3d8",
+          "why": "INTC_STAT first in slow_ld32: the loop in which games wait for the next picture"
         }
       ]
     },
@@ -243,6 +253,11 @@
           "file": "patches/IronGS/0001-buffers-over-the-same-rows.patch",
           "sha256": "ebc702709a52ed5693edcdce2553f7cea3eefb4d5badcbd20948bef571c66efb",
           "why": "two frame buffers over the same rows are one picture memory: Burning Temple's heat haze reached only the upper half"
+        },
+        {
+          "file": "patches/IronGS/0002-keep_frame-and-back_to_frame-the-drawing-side-a-few-.patch",
+          "sha256": "691f68aebd5f15fe6c7b4cfa4bcda1c475fe2f2f27117321755e659cb4095d75",
+          "why": "keep_frame and back_to_frame: the drawing side a few frames back"
         }
       ]
     },

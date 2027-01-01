@@ -5,4 +5,4 @@
 // the online game left ps2::g_cpu across two cache lines and every NTSC-U frame took 3.6 % longer. The size below leaves g_cpu at
 // 9C0h of its page, where the published programs have been measured; build/<edition>/tekken5.map tells it, and play.cpp complains if it is not
 // at the beginning of a cache line.
-alignas(4096) __attribute__((used)) char t5_layout[0x830];
+alignas(4096) __attribute__((used)) char t5_layout[0x780];

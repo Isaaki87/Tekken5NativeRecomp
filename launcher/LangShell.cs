@@ -469,7 +469,7 @@ namespace T5Launcher
             { "on_save", new[] { "Save", "Guardar", "Enregistrer", "Speichern", "Salva" } },
             { "on_enter", new[] { "Join", "Entrar", "Rejoindre", "Beitreten", "Entra" } },
             { "on_paste", new[] { "Paste and join", "Pegar y entrar", "Coller et rejoindre", "Einfügen und beitreten", "Incolla ed entra" } },
-            { "on_method", new[] { "Way of playing", "Método", "Méthode", "Verfahren", "Metodo" } },
+            { "on_method", new[] { "Synchronisation", "Sincronización", "Synchronisation", "Synchronisierung", "Sincronizzazione" } },
             { "on_method_delay", new[] { "Delay", "Retardo", "Retard", "Verzögerung", "Ritardo" } },
             { "on_method_adaptive", new[] { "Automatic (test)", "Automático (prueba)", "Automatique (essai)", "Automatisch (Test)", "Automatico (prova)" } },
             { "on_method_rollback", new[] { "Rollback (test)", "Rollback (prueba)", "Rollback (essai)", "Rollback (Test)", "Rollback (prova)" } },

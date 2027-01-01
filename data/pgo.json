@@ -1,10 +1,10 @@
 {
   "pal": {
-    "sha256": "1cd3fd720269da02653192e321c18eae7470f781a859edfac6f5efb5c8f0ef55",
-    "bytes": 74483872
+    "sha256": "a2c911593a0cc67c03f8b1f06564fe36d470fa112c0b7c83613f285256f85a1d",
+    "bytes": 74522680
   },
   "us": {
-    "sha256": "f8a908c0dac595fe0529a308033a3243d84ca29b4e86dfa0dbbb4a73575dc808",
-    "bytes": 74468368
+    "sha256": "cd18029aefc579cded4a4fec7ccdea56497b652167638121a7061015dd0f9b3e",
+    "bytes": 74508384
   }
 }
