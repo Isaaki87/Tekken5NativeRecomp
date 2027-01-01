@@ -251,7 +251,7 @@
       "url": "https://github.com/Isaaki87/IronGS.git",
       "commit": "cebcbeb55d48a9c01a1950ed859a8e61752a81c8",
       "license": "Apache-2.0, with MIT lineage (its NOTICE)",
-      "note": "private repository, with the patches below; linked by host/ (Vulkan, Direct3D 12, Direct3D 11). the branch f2-legado, after IronGS Core v0.1.0; it still names itself 0.1.0-rc.2, with this commit beside",
+      "note": "private repository, with the patches below, which are kept with it and are not in the public one; linked by host/ (Vulkan, Direct3D 12, Direct3D 11). the branch f2-legado, after IronGS Core v0.1.0; it still names itself 0.1.0-rc.2, with this commit beside",
       "dest": "external/IronGS",
       "patches": [
         {
