@@ -122,7 +122,7 @@ void settings(const fs::path &dir) {
     }
 
     Settings d, e;
-    check(d.window == "fullscreen" && d.video == "pal50" && d.threads == "ee-vu-gs" && d.isa == "auto" && d.fast_boot && d.memory_card && profile_of(d) == 1, "first start: whole screen, 50 Hz, three threads, the balanced profile");
+    check(d.window == "fullscreen" && d.video == "525p" && d.threads == "ee-vu-gs" && d.isa == "auto" && d.fast_boot && d.memory_card && profile_of(d) == 1, "first start: whole screen, progressive, three threads, the balanced profile");
     for (std::size_t i = 0; i < kProfiles.size(); ++i) {
         apply_profile(d, kProfiles[i]);
         d.video = i ? "525p" : "pal60", d.monitor = "full", d.window = "borderless";
@@ -136,7 +136,11 @@ void settings(const fs::path &dir) {
     check(!needs_restart(d, e), "what changes while playing");
     std::ofstream(f, std::ios::binary) << "filter = sharp\nvideo = 576p\noutput = 1440\n";
     Settings old;
-    check(load(f, old).problems.size() == 2 && old.video == "pal50" && old.output == "1080", "the old filter is passed over, unknown modes are reported");
+    check(load(f, old).problems.size() == 2 && old.video == "525p" && old.output == "1080", "the old filter is passed over, unknown modes are reported");
+    std::ofstream(f, std::ios::binary) << "video = pal50\nupscale = fsr\n";
+    check(load(f, old).problems.empty() && old.video == "525p", "interlaced without having been asked becomes progressive");
+    old.video = "pal50";
+    check(save(f, old) && load(f, e).problems.empty() && e.video == "pal50", "interlaced, asked for, stays");
 }
 
 // The graphics card that stops for a moment, and the one that is always late.

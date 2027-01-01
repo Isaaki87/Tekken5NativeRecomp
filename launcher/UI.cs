@@ -339,8 +339,8 @@ namespace T5Launcher
         // The values of each setting and the menu's words for them (Spanish: Lang.M turns them into the chosen language).
         static readonly string[,] Apis = { { "auto", "Automática" }, { "vulkan", "Vulkan" }, { "d3d12", "DirectX 12" }, { "d3d11", "DirectX 11" } };
         static readonly string[,] Filters = { { "bilinear", "Bilineal" }, { "fsr", "FSR 1" }, { "lanczos", "Lanczos" } };
-        static readonly string[,] Modes = { { "pal50", "PAL 50 Hz (original)" }, { "pal60", "PAL 60 Hz" }, { "525p", "Progresivo 525p, 60 Hz" } };
-        static readonly string[,] ModesUs = { { "ntsc", "NTSC 60 Hz (original)" }, { "525p", "Progresivo 525p, 60 Hz" } };
+        static readonly string[,] Modes = { { "525p", "Progresivo 525p, 60 Hz" }, { "pal60", "PAL 60 Hz" }, { "pal50", "PAL 50 Hz (original)" } };
+        static readonly string[,] ModesUs = { { "525p", "Progresivo 525p, 60 Hz" }, { "ntsc", "NTSC 60 Hz (original)" } };
         static readonly string[,] Aspects = { { "4:3", "4:3 (original)" }, { "16:9", "16:9" }, { "fill", "Llenar la pantalla" } };
         static readonly string[,] Windows = { { "fullscreen", "Completa" }, { "borderless", "Completa sin cambiar de modo" }, { "window", "Ventana" } };
         static readonly string[,] Outputs = { { "720", "1280 x 720" }, { "900", "1600 x 900" }, { "1080", "1920 x 1080" }, { "native", "La de la pantalla" } };

@@ -1,41 +1,61 @@
-TEKKEN 5 NATIVE RECOMP 0.3.0 (DESARROLLO) - KIT PRIVADO PARA ROG ALLY X - PAL Y NTSC-U
+TEKKEN 5 NATIVE RECOMP 0.3.0 (DESARROLLO, F4) - KIT PRIVADO PARA ROG ALLY X - PAL Y NTSC-U
 
 Solo para tu uso. No compartas esta carpeta: lleva el programa compilado del juego, el logotipo oficial y dos personajes
 sacados de tu disco. No lleva ninguna ISO. Necesitas tus propias imágenes; el launcher nunca las modifica.
+
+HAY DOS CARPETAS, Y NO SE MEZCLAN
+  ESTABLE             el motor de siempre, con los cinco programas VU1 y Burning Temple corregido. Es la referencia.
+  EXPERIMENTAL-PGO    el mismo motor, compilado con perfiles de uso (PGO). Debe verse, oírse y jugarse igual, y gastar menos.
+Cada una tiene su launcher, sus ajustes, sus partidas y sus registros. Si algo falla solo en la experimental, dilo.
+Si solo ves una carpeta, este kit no lleva la experimental.
 
 EMPEZAR
 1. Copia la carpeta entera a la consola, en una carpeta NUEVA donde se pueda escribir (por ejemplo C:\Juegos\Tekken5-030).
    No la mezcles con tu instalación de la v0.2.0: así esa se queda como está.
 2. Copia tus dos ISO a la consola: PAL (SCES-53202) y NTSC-U (SLUS-21059).
-3. Pon la Ally X en modo mando (Gamepad) en Armoury Crate y abre Tekken5Launcher.exe.
+3. Pon la Ally X en modo mando (Gamepad) en Armoury Crate y abre ESTABLE\Tekken5Launcher.exe.
    Windows puede avisar de que el programa no está firmado.
 4. Elige una ISO. El launcher reconoce la región solo; la primera vez comprueba el disco entero.
 5. Para pasar a la otra región: Y en el menú (o Configuración, Disco) y elige la otra ISO.
 
 PARTIDAS
 Este kit empieza sin partidas. Si quieres probar con las tuyas de PAL, copia (no muevas) memcard1.ps2 desde la carpeta
-user de tu instalación actual a la carpeta user de este kit. Cada región tiene su tarjeta:
+user de tu instalación actual a la carpeta user de ESTABLE. Cada región tiene su tarjeta:
   PAL      user\memcard1.ps2
   NTSC-U   user\ntsc-u\memcard1.ps2
 
 MANDO EN EL LAUNCHER   cruceta o stick, A aceptar, B volver, Y cambiar de disco
 MENÚ EN EL JUEGO       los dos sticks pulsados, o Select y Start un segundo
 
+EL REGISTRO ES AUTOMÁTICO
+Cada vez que sales del juego (desde su menú, no cortando la consola) se guarda una carpeta con la fecha en user\diag
+(PAL) o user\ntsc-u\diag (NTSC-U):
+  summary.json    resumen: velocidad, fotogramas tarde, memoria, sonido, reloj del procesador
+  frames.csv      cada fotograma
+  presents.csv    cada imagen mostrada
+  seconds.csv     cada segundo: procesador, memoria y energía
+La energía solo se anota si Windows tiene un sensor que responda. Con batería se anota la descarga de la consola entera;
+enchufada, solo lo que mida el procesador si lo ofrece. Un -1 quiere decir "sin medida": no es un cero.
+Se apaga en el menú del juego, Modo diagnóstico.
+
 QUÉ PROBAR (anota la región, el modo de energía y si está enchufada)
 1. Launcher: ¿se maneja entero con el mando? ¿Se lee bien en la pantalla de 7 pulgadas? ¿Hay algo cortado?
-2. Benchmark en cada región, con el cargador y en el mismo modo de energía. Mide Vulkan, DirectX 12 y DirectX 11.
+2. Benchmark en cada región y en cada carpeta, con el mismo modo de energía. Mide Vulkan, DirectX 12 y DirectX 11.
 3. Diez minutos de Arcade en cada región. ¿Tirones, cortes de sonido, imágenes raras? Con NTSC-U, a 60 Hz.
-4. Guardar, salir, volver a entrar y cargar, en cada región.
-5. Al salir del juego, ¿vuelve el launcher? ¿Responde el mando a la primera?
-6. Suspender la consola con el juego abierto y despertarla.
-7. Con batería, si puedes: diez minutos en Silencio y el porcentaje al empezar y al acabar.
+4. Burning Temple (el templo en llamas): ya no debe verse un corte horizontal a media pantalla.
+5. Guardar, salir, volver a entrar y cargar, en cada región.
+6. Al salir del juego, ¿vuelve el launcher? ¿Responde el mando a la primera?
+7. Suspender la consola con el juego abierto y despertarla.
+8. ESTABLE contra EXPERIMENTAL-PGO, con batería: diez minutos del mismo modo, en Silencio, con el mismo brillo. Repite en
+   orden contrario: la batería y la temperatura cambian el resultado.
 
 QUÉ ENVIAR
-El archivo que crea el launcher en Configuración, Sistema, Diagnóstico (uno con cada región elegida), los dos
-ironadvisor.json del Benchmark (user y user\ntsc-u) y tus notas. No envíes user\cache: contiene partes del disco.
+El archivo que crea el launcher en Configuración, Sistema, Diagnóstico (uno con cada región elegida), los
+ironadvisor.json del Benchmark (user y user\ntsc-u), las carpetas diag y tus notas, diciendo si son de ESTABLE o de
+EXPERIMENTAL-PGO. No envíes user\cache: contiene partes del disco.
 
 LO QUE YA SE SABE
-- Online todavía no existe: aparece desactivado.
+- Online todavía no existe: aparece desactivado. IronNet sigue en laboratorio y no va en este kit.
 - El arte del launcher es provisional. Los personajes salen al azar, pero hoy solo hay dos.
 - StarBlade no está incluido.
 - Las actualizaciones automáticas están apagadas en este kit, y conviene dejarlas así.

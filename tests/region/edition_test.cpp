@@ -44,7 +44,7 @@ int main(int argc, char **argv) {
         std::ofstream(dir / "t.ini") << "video = pal50\n";
         play::Settings s;
         const auto report = play::load(dir / "t.ini", s);
-        if (s.video != "ntsc" || report.problems.size() != 1) return 9;
+        if (s.video != "525p" || report.problems.size() != 1) return 9;
     }
     std::puts("edition us: ok");
     return 0;

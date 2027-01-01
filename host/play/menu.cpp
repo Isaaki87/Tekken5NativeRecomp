@@ -214,9 +214,9 @@ void Menu::build_main() {
         return std::string(p < 0 ? "Personalizado" : kProfiles[static_cast<std::size_t>(p)].text);
     }, turn, [turn] { turn(1); }});
 #ifdef T5_EDITION_US
-    items_.push_back(pick("Modo de vídeo", s_.video, {{"ntsc", "NTSC 60 Hz (original)"}, {"525p", "Progresivo 525p, 60 Hz"}}, "Los dos son del propio Tekken 5. Necesita reiniciar el juego."));
+    items_.push_back(pick("Modo de vídeo", s_.video, {{"525p", "Progresivo 525p, 60 Hz"}, {"ntsc", "NTSC 60 Hz (original)"}}, "Los dos son del propio Tekken 5. Necesita reiniciar el juego."));
 #else
-    items_.push_back(pick("Modo de vídeo", s_.video, {{"pal50", "PAL 50 Hz (original)"}, {"pal60", "PAL 60 Hz"}, {"525p", "Progresivo 525p, 60 Hz"}}, "Los tres son del propio Tekken 5. No existe progresivo a 50 Hz. Necesita reiniciar el juego."));
+    items_.push_back(pick("Modo de vídeo", s_.video, {{"525p", "Progresivo 525p, 60 Hz"}, {"pal60", "PAL 60 Hz"}, {"pal50", "PAL 50 Hz (original)"}}, "Los tres son del propio Tekken 5. No existe progresivo a 50 Hz. Necesita reiniciar el juego."));
 #endif
     add_page("Imagen y pantalla", "Pantalla completa, resoluciones, escalado, nitidez y formato.", Page::image);
     add_page("Sonido y mando", "Volumen, vibración y zona muerta.", Page::sound);

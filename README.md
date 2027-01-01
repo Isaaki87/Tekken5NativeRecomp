@@ -33,7 +33,7 @@ is derived automatically from the original executable and has no free licence; s
 - The game's own five PAL languages — English, Spanish, French, German, Italian — chosen in the launcher.
 - Launcher in the same five languages; the language of Windows is used on first start.
 - Built-in updater for GitHub Releases: signed, verified, installed side by side, with the previous version kept.
-- The game's three video modes: PAL 50 Hz (original), PAL 60 Hz and 525p progressive at 60 Hz.
+- Progressive 525p at 60 Hz in both editions. The interlaced modes of each disc can still be chosen in the settings.
 - Native 16:9: the game's own WIDESCREEN projection, applied at start-up; or 4:3, or fill the screen.
 - Translated code in SSE2, SSE4.1 and AVX2 variants; the best one for your CPU is chosen automatically.
 - EE, VU1 and GS on separate threads; VU1 microcode recompiled ahead of time.
