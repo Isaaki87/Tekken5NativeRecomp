@@ -72,6 +72,7 @@ one PC and simulated lines; not between separate PCs, nor over the real Internet
 - While the game runs the launcher has no window, pictures or timers.
 - **Advanced options** (Settings, System) shows the technical settings: graphics technology, picture sync, sound delay, processor mode, technical log and the connection by
   hand. They are out of sight otherwise, unless one has been changed. Texts without jargon, in the launcher and in the game's own menu.
+- The main menu shows the Tekken 5 logo (Bandai Namco Entertainment's; see `NOTICE`).
 - The Online page says that there is no public server when none has been set.
 - README and installation guide in the five languages, in the repository and in the package.
 - The notice says what this is, in the five languages: an independent project by fans, and the two editions it supports.

@@ -41,6 +41,9 @@ Game program and runtime in the release package (model A, from 0.0.2)
   redist.txt as distributable code), under Microsoft's licence terms for those files.
 - dxcompiler.dll: Microsoft's DirectX Shader Compiler 1.9.0.5512, unmodified, from the Vulkan SDK 1.4.363.1
   (licenses/DirectXShaderCompiler.txt). Direct3D 12 compiles the renderer's shaders with it.
+- theme/logo.png: the Tekken 5 logo, shown by the launcher to say which game this is. It is a trademark and work of Bandai
+  Namco Entertainment, used without a licence from them and not covered by any licence of this project. It is not in the
+  Git repository.
 - shaders/: IronGS Core's own shaders compiled for Direct3D 12 and 11. They hold nothing of the game.
 - No other build tool is downloaded or distributed by this version.
 - ironnet/, the online library, is this project's own code (Apache-2.0). Its encryption is Windows' own (CNG) or, in the

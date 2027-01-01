@@ -47,7 +47,7 @@ L'image doit être complète et non modifiée. Les autres régions et versions s
 | Processeur | 64 bits avec SSE2 ; 4 cœurs ou plus conseillés. SSE4.1 et AVX2 sont utilisés s'ils sont présents |
 | Carte graphique | Vulkan 1.2, DirectX 12 ou DirectX 11 (niveau 11_0), avec un pilote à jour |
 | Mémoire | 8 Go conseillés ; le jeu a utilisé entre 440 et 830 Mo dans nos tests |
-| Disque | Environ 1 Go libre pour deux versions installées, plus votre image disque (de 4,1 à 4,5 Go) |
+| Disque | Environ 1,5 Go libres pour deux versions installées, plus votre image disque (de 4,1 à 4,5 Go) |
 | Internet | Seulement pour télécharger le jeu, le mettre à jour et jouer par Internet |
 
 Il n'y a rien d'autre à installer, et les droits d'administrateur ne sont pas nécessaires. Cette configuration découle de ce que le programme utilise : la vitesse sur des PC modestes n'a pas été mesurée.
@@ -158,5 +158,7 @@ Le dépôt ne contient pas de code du jeu. Les programmes publiés sont compilé
 Le code propre au projet est publié sous licence Apache 2.0 ([LICENSE](LICENSE)). Il s'appuie sur ps2-web-recomp (MIT), IronGS Core (Apache-2.0 et MIT) et SDL3 (Zlib), et comprend le compilateur de shaders DirectX et les bibliothèques Visual C++ de Microsoft. [NOTICE](NOTICE) énumère tous les composants, et leurs licences sont dans le dossier `licenses` de la version.
 
 Les programmes du jeu traduits (`tekken5.exe` et `tekken5us.exe`) dérivent des exécutables originaux. Ils ne sont couverts ni par la licence de ce projet ni par aucune licence libre.
+
+Le launcher affiche le logo de Tekken 5 pour indiquer de quel jeu il s'agit. Ce logo appartient à Bandai Namco Entertainment, qui n'a ni autorisé ni approuvé son utilisation ici, et aucune licence de ce projet ne le couvre.
 
 Tekken est une marque et une œuvre protégée de Bandai Namco Entertainment. PlayStation est une marque de Sony Interactive Entertainment. Ce projet n'est affilié à aucune des deux et n'est pas approuvé par elles. Il vous faut votre propre copie du jeu, obtenue légalement.

@@ -37,5 +37,8 @@ Una línea `clave = valor`. Las medidas son unidades de una pantalla de 1280 x 7
 
 ## Qué puede ir en el paquete público
 
-Los personajes extraídos del disco y el logotipo oficial no son del proyecto: solo van en la carpeta `user/theme` de quien
-los tiene. El paquete público usa el dibujo propio del launcher hasta que haya un arte cuyos derechos estén decididos.
+Los personajes extraídos del disco no son del proyecto: solo van en la carpeta `user/theme` de quien los tiene.
+
+Desde la v1.0.0 el paquete lleva en `app/<versión>/theme/` el logotipo oficial de Tekken 5, por decisión del propietario del
+proyecto. Es de Bandai Namco Entertainment y no lo cubre ninguna licencia del proyecto (ver `NOTICE`), así que no está en el
+repositorio. Sin esa carpeta, el launcher escribe el nombre del juego con su propia letra.

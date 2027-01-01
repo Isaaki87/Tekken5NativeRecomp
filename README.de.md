@@ -47,7 +47,7 @@ Das Image muss vollständig und unverändert sein. Andere Regionen und Versionen
 | Prozessor | 64 Bit mit SSE2; 4 Kerne oder mehr empfohlen. SSE4.1 und AVX2 werden genutzt, wenn vorhanden |
 | Grafikkarte | Vulkan 1.2, DirectX 12 oder DirectX 11 (Stufe 11_0), mit aktuellem Treiber |
 | Arbeitsspeicher | 8 GB empfohlen; in unseren Tests belegte das Spiel 440 bis 830 MB |
-| Festplatte | Rund 1 GB frei für zwei installierte Versionen, dazu dein Disc-Image (4,1 bis 4,5 GB) |
+| Festplatte | Rund 1,5 GB frei für zwei installierte Versionen, dazu dein Disc-Image (4,1 bis 4,5 GB) |
 | Internet | Nur zum Herunterladen, für Updates und für das Spiel über das Internet |
 
 Sonst muss nichts installiert werden, und Administratorrechte sind nicht nötig. Diese Anforderungen ergeben sich aus dem, was das Programm nutzt: Die Geschwindigkeit auf schwächeren PCs wurde nicht gemessen.
@@ -158,5 +158,7 @@ Das Repository enthält keinen Code des Spiels. Die veröffentlichten Programme 
 Der eigene Code des Projekts steht unter der Apache-Lizenz 2.0 ([LICENSE](LICENSE)). Er baut auf ps2-web-recomp (MIT), IronGS Core (Apache-2.0 und MIT) und SDL3 (Zlib) auf und enthält den DirectX Shader Compiler und die Visual-C++-Laufzeit von Microsoft. [NOTICE](NOTICE) nennt alle Bestandteile, und ihre Lizenzen liegen im Ordner `licenses` der Version.
 
 Die übersetzten Spielprogramme (`tekken5.exe` und `tekken5us.exe`) sind von den Originalprogrammen abgeleitet. Für sie gilt weder die Lizenz dieses Projekts noch eine andere freie Lizenz.
+
+Der Launcher zeigt das Logo von Tekken 5, um das Spiel kenntlich zu machen. Das Logo gehört Bandai Namco Entertainment; seine Verwendung hier wurde weder lizenziert noch gebilligt, und keine Lizenz dieses Projekts gilt dafür.
 
 Tekken ist eine Marke und ein geschütztes Werk von Bandai Namco Entertainment. PlayStation ist eine Marke von Sony Interactive Entertainment. Dieses Projekt ist mit keinem der beiden verbunden und wird von ihnen nicht unterstützt. Du brauchst deine eigene, rechtmäßig erworbene Kopie des Spiels.

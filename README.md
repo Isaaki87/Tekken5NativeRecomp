@@ -47,7 +47,7 @@ The image has to be complete and unmodified. Other regions and versions are refu
 | Processor | 64-bit with SSE2; 4 cores or more recommended. SSE4.1 and AVX2 are used when present |
 | Graphics card | Vulkan 1.2, DirectX 12 or DirectX 11 (feature level 11_0), with an up-to-date driver |
 | Memory | 8 GB recommended; the game used between 440 and 830 MB in our tests |
-| Disk | About 1 GB free for two installed versions, plus your disc image (4.1 to 4.5 GB) |
+| Disk | About 1.5 GB free for two installed versions, plus your disc image (4.1 to 4.5 GB) |
 | Internet | Only to download the game, to update it and to play over the Internet |
 
 There is nothing else to install, and administrator rights are not needed. These requirements come from what the program uses: speed on modest PCs has not been measured.
@@ -158,5 +158,7 @@ The repository contains no game code. The released programs are built by the mai
 The project's own code is under the Apache License 2.0 ([LICENSE](LICENSE)). It is built on ps2-web-recomp (MIT), IronGS Core (Apache-2.0 and MIT) and SDL3 (Zlib), and carries Microsoft's DirectX Shader Compiler and Visual C++ runtime. [NOTICE](NOTICE) lists every component, and its licences are in the version's `licenses` folder.
 
 The translated game programs (`tekken5.exe` and `tekken5us.exe`) are derived from the original executables. They are not covered by this project's licence or by any free licence.
+
+The launcher shows the Tekken 5 logo to say which game this is. The logo belongs to Bandai Namco Entertainment, which has neither licensed nor endorsed its use here, and no licence of this project covers it.
 
 Tekken is a trademark and copyrighted work of Bandai Namco Entertainment. PlayStation is a trademark of Sony Interactive Entertainment. This project is not affiliated with or endorsed by either of them. You need your own legally obtained copy of the game.
