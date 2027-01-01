@@ -664,6 +664,26 @@ namespace IronLauncher
             ((UIElement)line.Children[0]).Focus();
         }
 
+        // A line of text from the player. paste: with a button for what is in the clipboard, which a controller can press too.
+        public void Ask(string title, string text, string value, string accept, string paste, Action<string> then)
+        {
+            var box = new TextBox
+            {
+                Text = value, FontSize = 20, Foreground = Color(TextMain), Background = Color("#1A0E0C"), BorderBrush = Color(Theme.Accent), BorderThickness = new Thickness(0, 0, 0, 2),
+                CaretBrush = Color(TextMain), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 20), MaxLength = 200, CharacterCasing = CharacterCasing.Upper,
+            };
+            AutomationProperties.SetName(box, title);
+            var picks = new List<Pick> { new Pick(accept, () => then(box.Text.Trim())) };
+            if (paste != null) picks.Add(new Pick(paste, () => { string c = ""; try { c = Clipboard.GetText(); } catch (System.Runtime.InteropServices.ExternalException) { } then((c ?? "").Trim()); }));
+            picks.Add(new Pick(Words("cancel"), null));
+            Choose(title, text, picks.ToArray());
+            ((StackPanel)((Border)dialog.Child).Child).Children.Insert(2, box);
+            box.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; string t = box.Text.Trim(); CloseDialog(); then(t); } };
+            Window.UpdateLayout();
+            box.Focus();
+            box.SelectAll();
+        }
+
         public void Message(string title, string text) { Choose(title, text, new Pick(Words("close"), null)); }
 
         public void CloseDialog()

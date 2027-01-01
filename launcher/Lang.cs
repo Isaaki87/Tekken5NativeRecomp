@@ -40,6 +40,7 @@ namespace T5Launcher
             return args.Length == 0 ? text : string.Format(CultureInfo.InvariantCulture, text, args);
         }
 
+        public static bool Has(string key) { return Table.ContainsKey(key) || Shell.ContainsKey(key); }
         public static IEnumerable<string> Keys { get { return Table.Keys.Concat(Shell.Keys); } }
         public static string[] Row(string key) { return Table.ContainsKey(key) ? Table[key] : Shell[key]; }
 

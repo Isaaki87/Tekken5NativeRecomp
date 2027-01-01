@@ -179,6 +179,24 @@ namespace T5Launcher
             return file;
         }
 
+        static void OnlineCases()
+        {
+            var r = new OnlineRoom(true);
+            Check(!r.Hear("[net] something") && !r.Hear("@unknown 1") && !r.Hear("@line 1 2") && r.State == "opening", "what it does not know is not shown");
+            Check(r.Hear("@code ABCDE-12345") && r.Code == "ABCDE-12345", "the code");
+            Check(r.Hear("@waiting") && r.State == "waiting" && !r.Joined && !r.Known, "waiting");
+            Check(r.Hear("@joined far") && r.Joined && !r.Near, "joined");
+            Check(r.Hear("@line 48.5 3.2 0.0 30 4") && r.Ping == 48.5 && r.Jitter == 3.2 && r.Answers == 30 && r.Delay == 4 && r.Quality == 0, "the line, with a dot in any language");
+            Check(r.Hear("@line 48.5 12 0.0 30 4") && r.Quality == 1 && r.Hear("@line 48.5 12 9 30 4") && r.Quality == 2, "its quality");
+            Check(r.Hear("@begin 4") && r.Playing && r.Hear("@loading") && r.Playing && r.Hear("@ready") && r.Playing, "playing");
+            Check(r.Hear("@play 48.5 1 0 30 4 12") && r.Late == 12 && r.Quality == 2, "late frames count");
+            Check(r.Hear("@end refused edition") && r.End == "refused_edition" && Lang.Has("on_e_" + r.End), "the end");
+            foreach (var x in "other_left lost desync mode code version port address disc script network refused_protocol refused_engine refused_game refused_edition refused_cheats refused_connection".Split(' ')) Check(Lang.Has("on_e_" + x), "a text for " + x);
+            foreach (var x in "opening router router_ok router_no waiting calling begin loading ready".Split(' ')) Check(Lang.Has("on_s_" + x), "a text for the state " + x);
+            var want = new Dictionary<string, string> { { "code", "A\nrole=host\rx" } };
+            Check(OnlineRoom.Orders(false, want) == "role=guest\ncode=A role=host x\ngo\n", "a pasted code cannot add orders");
+        }
+
         static void EditionCases()
         {
             string pal = Image("pal.iso", "SCES_532.02", 100000), us = Image("us.iso", "SLUS_210.59", 100000), jp = Image("jp.iso", "SLPS_255.10", 100000), none = Path.Combine(work, "text.iso");
@@ -280,6 +298,7 @@ namespace T5Launcher
             AdvisorCases();
             SettingsCases();
             CardCases();
+            OnlineCases();
             EditionCases();
             ThemeCases();
             TextCases();

@@ -23,6 +23,13 @@ inline int menu_language_index(const std::string &code) {
 inline const std::unordered_map<std::string, std::array<const char *, 4>> &menu_table() {
     // es -> en, fr, de, it
     static const std::unordered_map<std::string, std::array<const char *, 4>> table = {
+        {"PREPARANDO EL COMBATE...", {"PREPARING THE MATCH...", "PREPARATION DU MATCH...", "KAMPF WIRD VORBEREITET...", "PREPARAZIONE INCONTRO..."}},
+        {"REPITE PARA SALIR DEL ONLINE", {"AGAIN TO LEAVE THE MATCH", "ENCORE POUR QUITTER", "NOCHMAL ZUM VERLASSEN", "DI NUOVO PER USCIRE"}},
+        {"ESPERANDO AL OTRO JUGADOR...", {"WAITING FOR THE OTHER PLAYER...", "EN ATTENTE DE L'AUTRE JOUEUR...", "WARTEN AUF DEN GEGNER...", "IN ATTESA DELL'AVVERSARIO..."}},
+        {"ESTABLE", {"STABLE", "STABLE", "STABIL", "STABILE"}},
+        {"IRREGULAR", {"IRREGULAR", "IRREGULIER", "SCHWANKEND", "IRREGOLARE"}},
+        {"MALA", {"BAD", "MAUVAIS", "SCHLECHT", "CATTIVA"}},
+        {"RETARDO ", {"DELAY ", "RETARD ", "VERZOEGERUNG ", "RITARDO "}},
         {"teclado", {"keyboard", "clavier", "Tastatur", "tastiera"}},
         {"sin mando (o pulsa una de sus teclas)", {"no controller (or press one of its keys)", "pas de manette (ou appuyez sur une touche)", "kein Controller (oder eine Taste drücken)", "nessun controller (o premi un suo tasto)"}},
         {"Se completó el último guardado, que había quedado interrumpido.", {"The last save, which had been interrupted, was completed.", "La dernière sauvegarde, interrompue, a été terminée.", "Das letzte, unterbrochene Speichern wurde abgeschlossen.", "L'ultimo salvataggio, interrotto, è stato completato."}},

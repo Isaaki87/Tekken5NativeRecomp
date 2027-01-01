@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Tekken 5 Native Recomp contributors
+// An IronNet room as the launcher sees it: the game started with --online, orders written to its standard input and news read from its
+// standard output (host/play/online.hpp). The launcher has no network code, and the invitation is never on a command line nor in the log.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace T5Launcher
+{
+    sealed class OnlineRoom
+    {
+        public readonly bool Host;
+        public string Code = "", State = "opening", End = "";  // State: opening, router, waiting, calling, joined, begin, loading, ready
+        public bool Near;
+        public double Ping = -1, Jitter, Loss;
+        public int Answers, Delay, Late;  // Delay: as it would be played now, or is being played
+        public int Exit;
+        public event Action Changed, Ended;
+        Process game;
+
+        public OnlineRoom(bool host) { Host = host; }
+
+        public bool Known { get { return Ping >= 0; } }
+        public bool Joined { get { return State == "joined"; } }
+        public bool Playing { get { return State == "begin" || State == "loading" || State == "ready"; } }
+        // 0 good, 1 irregular, 2 bad
+        public int Quality { get { return Loss > 5 || Jitter > 25 || Late >= 10 ? 2 : Loss > 1 || Jitter > 10 || Late >= 2 ? 1 : 0; } }
+
+        public static string Orders(bool host, IDictionary<string, string> want)
+        {
+            var b = new StringBuilder("role=" + (host ? "host" : "guest") + "\n");
+            foreach (var x in want) b.Append(x.Key).Append('=').Append(x.Value.Replace("\r", " ").Replace("\n", " ")).Append('\n');
+            return b.Append("go\n").ToString();
+        }
+
+        public void Open(ProcessStartInfo psi, IDictionary<string, string> want)
+        {
+            psi.UseShellExecute = false;
+            psi.RedirectStandardInput = psi.RedirectStandardOutput = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            game = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            game.OutputDataReceived += (s, e) =>
+            {
+                if (e.Data == null) { game.WaitForExit(); Exit = game.ExitCode; if (Ended != null) Ended(); }  // nothing more will come
+                else if (Hear(e.Data) && Changed != null) Changed();
+            };
+            game.Start();
+            Say(Orders(Host, want));
+            game.BeginOutputReadLine();
+        }
+
+        void Say(string text)
+        {
+            try { var b = Encoding.ASCII.GetBytes(text); game.StandardInput.BaseStream.Write(b, 0, b.Length); game.StandardInput.BaseStream.Flush(); }
+            catch (IOException) { }  // it has just ended: Ended comes next
+            catch (InvalidOperationException) { }
+        }
+
+        public void Start() { Say("start\n"); }
+        public void SetDelay(int frames) { Say("delay=" + frames + "\n"); }
+        public void Cancel() { Say("cancel\n"); }
+
+        static double Number(string s) { double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0; }
+
+        // One line of news. false: nothing the window shows.
+        public bool Hear(string line)
+        {
+            if (!line.StartsWith("@", StringComparison.Ordinal)) return false;
+            var w = line.Substring(1).Split(' ');
+            switch (w[0])
+            {
+                case "code": Code = w.Length > 1 ? w[1] : ""; return true;
+                case "joined": State = "joined"; Near = w.Length > 1 && w[1] == "near"; return true;
+                case "begin": State = "begin"; if (w.Length > 1) Delay = (int)Number(w[1]); return true;
+                case "router": case "router_ok": case "router_no": case "waiting": case "calling": case "loading": case "ready": State = w[0]; return true;
+                case "end": End = string.Join("_", w, 1, w.Length - 1); return true;
+                case "line": case "play":
+                    if (w.Length < 6) return false;
+                    Ping = Number(w[1]); Jitter = Number(w[2]); Loss = Number(w[3]); Answers = (int)Number(w[4]); Delay = (int)Number(w[5]);
+                    Late = w.Length > 6 ? (int)Number(w[6]) : 0;
+                    return true;
+                default: return false;
+            }
+        }
+    }
+}

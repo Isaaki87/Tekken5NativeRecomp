@@ -29,6 +29,7 @@ namespace T5Launcher
         readonly CardCopies card;
         CancellationTokenSource work;  // not null: something is being done, and can be cancelled
         bool gameRunning, looking;
+        OnlineRoom room;  // not null: the game is in a room, or playing in it
         string updates = "";
         AdvisorRecord advice;
         Edition adviceOf;
@@ -46,20 +47,20 @@ namespace T5Launcher
             theme.Load(new[] { Path.Combine(app.P.User, "theme"), Path.Combine(app.P.Version(app.S.Current), "theme") });  // the player's own first
             Shell = new Shell(theme, k => Lang.T(k));
             Shell.Failed = e => { Log.Write("window: " + e); Problem(e.Message); };
-            Shell.MayClose = () => { if (work != null) work.Cancel(); return true; };
+            Shell.MayClose = () => { if (work != null) work.Cancel(); if (room != null && !room.Playing) room.Cancel(); return true; };
             Shell.Animated = app.Setting("animation", "1") != "0";
             Shell.Characters = Cast;
             Shell.Status = Status;
             Shell.Extra = ChangeDisc;
             Entry("play", StartGame);
-            Entry("online", null, () => Lang.T("in_development"), () => false);
+            Entry("online", () => Go("online"), () => room == null ? "" : Lang.T("on_open"));
             Entry("config", () => Go("config"));
             Entry("advisor", () => Go("advisor"));
             Entry("cheats", () => Go("cheats"));
             Entry("updates", () => Go("updates"), () => app.Offer == null ? "" : "v" + app.Offer.Version);
             Entry("about", () => Go("about"));
             Entry("exit", () => Shell.Window.Close());
-            foreach (var x in new[] { "config", "video|config", "controls|config", "system|config", "saves|config", "advisor", "cheats", "updates", "about" })
+            foreach (var x in new[] { "online", "config", "video|config", "controls|config", "system|config", "saves|config", "advisor", "cheats", "updates", "about" })
             {
                 string id = x.Split('|')[0];
                 Shell.Pages.Add(new IronLauncher.Page { Id = id, Title = () => Lang.T("page_" + id), Build = p => BuildPage(id, p), Parent = x.Contains("|") ? x.Split('|')[1] : "" });
@@ -115,14 +116,23 @@ namespace T5Launcher
             {
                 Lang.Set(code);
                 Shell.Theme.Footer = Lang.T("unofficial");
-                foreach (var page in new[] { Shell.Home }.Concat(Shell.Pages.Select(x => x.Id)))
+                foreach (var name in new[] { Shell.Home }.Concat(Shell.Pages.Select(x => x.Id)).Concat(new[] { "online+net", "online+host", "online+guest" }))
                 {
-                    Shell.Open(page);
+                    string page = name, kind = name.Contains("+") ? name.Split('+')[1] : "", way = Net("way", "lan");
+                    if (kind == "net") app.SetSetting("online_way", "internet");
+                    else if (kind != "")
+                    {
+                        room = new OnlineRoom(kind == "host");
+                        foreach (var l in new[] { "@code 41083-8R00R-A4R1P-5X3KT-9V2MQ-7WJ6D-HN0CF-GZ4YE", "@joined near", "@line 34.0 5.0 0.4 64 3" }) room.Hear(l);
+                    }
+                    Shell.Open(page.Split('+')[0]);
                     foreach (var size in new[] { new[] { 1280, 720 }, new[] { 1600, 900 }, new[] { 1920, 1080 }, new[] { 3840, 2160 } })
                     {
                         if (size[0] != 1280 && code != "es") continue;
                         foreach (var t in Shell.Save(Path.Combine(folder, page + "-" + code + "-" + size[1] + ".png"), size[0], size[1])) tight.Add(code + "\t" + page + "\t" + size[1] + "\t" + t);
                     }
+                    room = null;
+                    if (kind == "net") app.SetSetting("online_way", way);
                 }
             }
             File.WriteAllLines(Path.Combine(folder, "tight.txt"), tight);
@@ -156,6 +166,7 @@ namespace T5Launcher
             set.Reload();
             switch (id)
             {
+                case "online": Online(p); break;
                 case "config": Config(p); break;
                 case "video": Video(p); break;
                 case "controls": Controls(p); break;
@@ -242,8 +253,23 @@ namespace T5Launcher
         // The disc is checked whole once; then the game starts, or IronAdvisor offers itself the first time.
         void StartGame()
         {
+            WhenReady(StartGame, () =>
+            {
+                if (AdvisorOffers())
+                {
+                    Shell.Choose(Lang.T("adv_title"), Lang.T("adv_intro"), new Pick(Lang.T("adv_run"), Measure), new Pick(Lang.T("adv_skip"), () => { app.SetSetting("advisor", "skipped"); Run(false); }));
+                    return;
+                }
+                Run(false);
+            });
+        }
+
+        // What any way of playing needs first; again: to go on from a question or a check.
+        void WhenReady(Action again, Action then)
+        {
             if (Busy || gameRunning) return;
-            if (app.Setting("legal", "") != "1") { Legal(StartGame); return; }
+            if (room != null) { Go("online"); return; }  // one game at a time
+            if (app.Setting("legal", "") != "1") { Legal(again); return; }
             if (!HasDisc) { ChangeDisc(); return; }
             if (!app.GameReady())
             {
@@ -255,17 +281,113 @@ namespace T5Launcher
             {
                 Do(app.Edition.Label, app.Prepare, e =>
                 {
-                    if (e == null) StartGame();
+                    if (e == null) again();
                     else if (!(e is OperationCanceledException)) Problem(app.LastError);
                 });
                 return;
             }
-            if (AdvisorOffers())
+            then();
+        }
+
+        // ---- Online: IronNet -------------------------------------------------------------------------------------------
+
+        static readonly string[] Ways = { "lan", "internet", "local" };
+        static readonly string[] Delays = { "0", "1", "2", "3", "4", "5", "6", "7", "8" };
+        string Net(string key, string otherwise) { return app.Setting("online_" + key, otherwise); }
+        static string DelayName(string v) { return v == "0" ? Lang.T("on_auto") : v == "1" ? Lang.T("on_frame") : Lang.T("on_frames", v); }
+
+        void Online(StackPanel p)
+        {
+            if (room != null) { Room(p); return; }
+            Func<bool> can = () => !Busy && !gameRunning;
+            Shell.Act(p, "on_create", Lang.T("on_create"), Create, null, () => Lang.T("on_create_help"), can);
+            Shell.Act(p, "on_join", Lang.T("on_join"), Join, null, () => Lang.T("on_join_help"), can);
+            Shell.Heading(p, Lang.T("on_settings"));
+            Shell.Choice(p, "on_way", Lang.T("on_way"), Ways, () => Net("way", "lan"), v => { app.SetSetting("online_way", v); Ui(() => { Shell.Reopen(); Shell.Rows.First(r => r.Id == "on_way").Focus(); }); }, v => Lang.T("on_way_" + v), () => Lang.T("on_way_" + Net("way", "lan") + "_help"));
+            if (Net("way", "lan") == "internet")
             {
-                Shell.Choose(Lang.T("adv_title"), Lang.T("adv_intro"), new Pick(Lang.T("adv_run"), Measure), new Pick(Lang.T("adv_skip"), () => { app.SetSetting("advisor", "skipped"); Run(false); }));
-                return;
+                Shell.Act(p, "on_public", Lang.T("on_public"), () => Shell.Ask(Lang.T("on_public"), Lang.T("on_public_help"), Net("public", ""), Lang.T("on_save"), null, v => { app.SetSetting("online_public", v); Shell.Update(); }),
+                    () => Net("public", "") == "" ? "—" : Net("public", ""), () => Lang.T("on_public_help"));
+                Shell.Toggle(p, "on_upnp", Lang.T("on_upnp"), () => Net("upnp", "0") == "1", v => app.SetSetting("online_upnp", v ? "1" : "0"), () => Lang.T("on_upnp_help"));
             }
-            Run(false);
+            Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => app.SetSetting("online_delay", v), DelayName, () => Lang.T("on_delay_help"));
+            Shell.Toggle(p, "on_roster", Lang.T("on_roster"), () => Net("roster", "1") == "1", v => app.SetSetting("online_roster", v ? "1" : "0"), () => Lang.T("on_roster_help"));
+            Shell.Paragraph(p, Lang.T("on_about"));
+        }
+
+        void Room(StackPanel p)
+        {
+            var r = room;
+            if (r.Host) Shell.Act(p, "on_code", Lang.T("on_code"), CopyCode, () => r.Code == "" ? "…" : Lang.T("on_copy"), () => Lang.T("on_code_help"), () => r.Code != "");
+            if (r.Host && r.Code != "") Shell.Paragraph(p, r.Code, "#FFFFFF");
+            Shell.Act(p, "on_state", Lang.T("on_state"), null, () => Lang.T(r.Joined ? r.Near ? "on_near" : "on_far" : "on_s_" + r.State));
+            Shell.Act(p, "on_ping", Lang.T("on_ping"), null, () => !r.Known ? "—" : r.Ping.ToString("0", CultureInfo.InvariantCulture) + " ms");
+            Shell.Act(p, "on_quality", Lang.T("on_quality"), null, () => !r.Known ? "—" : Lang.T("on_q" + r.Quality), () => !r.Known ? "" : Lang.T("on_quality_help", r.Jitter.ToString("0", CultureInfo.InvariantCulture), r.Loss.ToString("0.0", CultureInfo.InvariantCulture)));
+            Shell.Act(p, "on_agreed", Lang.T("on_agreed"), null, () => r.Delay == 0 ? "—" : DelayName(r.Delay.ToString(CultureInfo.InvariantCulture)), () => Lang.T("on_agreed_help"));
+            if (!r.Playing) Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => { app.SetSetting("online_delay", v); r.SetDelay(int.Parse(v, CultureInfo.InvariantCulture)); }, DelayName, () => Lang.T("on_delay_help"));
+            if (r.Host) Shell.Act(p, "on_start", Lang.T("on_start"), r.Start, null, () => Lang.T(r.Joined ? "on_start_help" : "on_start_wait"), () => r.Joined && r.Answers > 20);
+            else Shell.Paragraph(p, Lang.T("on_guest_wait"));
+            Shell.Act(p, "on_close", Lang.T("on_close"), r.Cancel, null, null, () => !r.Playing);
+        }
+
+        void CopyCode()
+        {
+            try { Clipboard.SetText(room.Code); Shell.Message(Lang.T("on_code"), Lang.T("on_copied")); }
+            catch (System.Runtime.InteropServices.ExternalException e) { Problem(e.Message); }
+        }
+
+        void Create() { WhenReady(Create, OpenRoom); }
+        void Join() { WhenReady(Join, AskCode); }
+
+        void OpenRoom()
+        {
+            string way = Net("way", "lan");
+            if (way == "internet" && Net("public", "") == "" && Net("upnp", "0") != "1") { Shell.Message(Lang.T("on_create"), Lang.T("on_e_address")); return; }
+            Open(true, new Dictionary<string, string>
+            {
+                { "scope", way }, { "public", way == "internet" ? Net("public", "") : "" }, { "upnp", way == "internet" ? Net("upnp", "0") : "0" }, { "port", Net("port", "5305") },
+                { "delay", Net("delay", "0") }, { "roster", Net("roster", "1") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
+            });
+        }
+
+        void AskCode()
+        {
+            Shell.Ask(Lang.T("on_join"), Lang.T("on_join_help"), "", Lang.T("on_enter"), Lang.T("on_paste"), code =>
+            {
+                if (code != "") Open(false, new Dictionary<string, string> { { "code", code }, { "delay", Net("delay", "0") } });
+            });
+        }
+
+        void Open(bool host, Dictionary<string, string> want)
+        {
+            if (Busy || gameRunning || room != null) return;
+            var r = new OnlineRoom(host);
+            string drawn = "";
+            r.Changed += () => Ui(() =>
+            {
+                if (room != r || Shell.Asleep) return;
+                if (r.Playing && !gameRunning) { gameRunning = true; Shell.StopPads(); Shell.CloseDialog(); }
+                if (r.State == "ready") { Shell.Sleep(); return; }  // the match is on the screen
+                string now = r.State + r.Code;  // what changes the lines of the page, not only their values
+                if (Shell.PageId == "online" && now != drawn && !Shell.DialogOpen) { drawn = now; Shell.Reopen(); }
+                else Shell.Update();
+            });
+            r.Ended += () => Ui(() =>
+            {
+                if (room != r) return;
+                room = null;
+                bool was = gameRunning;
+                gameRunning = false;
+                if (Shell.Asleep) Shell.Wake();
+                else { if (was) Shell.StartPads(); Shell.Reopen(); }
+                Shell.Update();
+                string why = r.End == "" ? "crash" : r.End;
+                if (why != "left" && why != "cancelled") Shell.Message(Lang.T("page_online"), why == "crash" ? Lang.T("game_exited", r.Exit) : Lang.Has("on_e_" + why) ? Lang.T("on_e_" + why) : Lang.T("on_e_network"));
+            });
+            try { r.Open(app.OnlineGame(), want); }
+            catch (Exception e) { Problem(e.Message); return; }
+            room = r;
+            Go("online");
         }
 
         // The window stays until the game's own is there, then it goes with all it holds in memory, and comes back at the end.

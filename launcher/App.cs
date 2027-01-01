@@ -301,6 +301,16 @@ namespace T5Launcher
             return Process.Start(psi);
         }
 
+        // The same game, for an online room: it answers by its standard output. Its settings are only read.
+        public ProcessStartInfo OnlineGame()
+        {
+            if (!GameReady()) throw new InvalidOperationException(Lang.T("not_verified", Edition.Exe));
+            if (Prebuilt && !DiscReady) throw new InvalidOperationException(Lang.T(string.IsNullOrEmpty(Iso) ? "disc_none" : "disc_bad"));
+            GameSettings.Open(P);  // the disc chosen here, in the game's settings
+            Log.Write("start " + GameExe + " --online");
+            return new ProcessStartInfo(GameExe, "--online --user-dir \"" + P.Game + "\"") { WorkingDirectory = P.Version(S.Current) };
+        }
+
         // After the game: a language chosen in its own menu becomes the launcher's too.
         public bool AdoptGameLanguage()
         {
