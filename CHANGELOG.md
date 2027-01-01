@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.3.0] — in development
+## [1.0.0-dev] — in development
 
 ### NTSC-U edition
 - The American edition (SLUS-21059) has its own native program, `tekken5us.exe`, beside PAL's. The launcher tells the edition by the disc image; the

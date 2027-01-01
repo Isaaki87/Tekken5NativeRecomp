@@ -152,7 +152,7 @@ LoadReport load(const std::filesystem::path &file, Settings &s) {
     // Until v0.1.0 a file without the line meant FSR, and its owner keeps it. New files have the line (bilinear).
     if (!filter) s.upscale = "fsr";
     // Until v0.2.0 the file always named the interlaced mode the disc starts in, chosen or not. Progressive is the start for
-    // everyone since v0.3.0; what the player chooses from then on stays.
+    // everyone since v1.0.0; what the player chooses from then on stays.
     if (!chosen) s.video = "525p";
     return report;
 }

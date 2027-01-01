@@ -1,4 +1,4 @@
-TEKKEN 5 NATIVE RECOMP 0.3.0 (DESARROLLO, F4) - KIT PRIVADO PARA ROG ALLY X - PAL Y NTSC-U
+TEKKEN 5 NATIVE RECOMP 1.0.0-dev (DESARROLLO, F4) - KIT PRIVADO PARA ROG ALLY X - PAL Y NTSC-U
 
 Solo para tu uso. No compartas esta carpeta: lleva el programa compilado del juego, el logotipo oficial y dos personajes
 sacados de tu disco. No lleva ninguna ISO. Necesitas tus propias imágenes; el launcher nunca las modifica.
