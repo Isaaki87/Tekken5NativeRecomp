@@ -166,7 +166,8 @@ if(T5_PLAY)
     endforeach()
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     add_subdirectory("${T5_EXTERNAL}/SDL3" sdl3 EXCLUDE_FROM_ALL)
-    add_executable(tekken5 play/play.cpp play/game.cpp play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/monitor.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp
+    set(T5_NET net/crypto.cpp net/noise.cpp net/invite.cpp net/protocol.cpp net/session.cpp net/udp.cpp net/link.cpp net/upnp.cpp)
+    add_executable(tekken5 play/play.cpp play/game.cpp play/online.cpp ${T5_NET} play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/monitor.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp
         irongs_observer.cpp audit.cpp threads.cpp isa.cpp modes.cpp video_mode.cpp "${T5_SRC}/simd/cpu_features.cpp" "${T5_SRC}/disc/disc.cpp" ${T5_VU1_UNITS})
     target_include_directories(tekken5 PRIVATE "${T5_EXTERNAL}/ps2-web-recomp/runtime/src" "${T5_SRC}")
     target_link_libraries(tekken5 PRIVATE ps2game ps2runtime coregs SDL3::SDL3-static Threads::Threads)
@@ -198,7 +199,7 @@ if(T5_PLAY)
             set_target_properties(tekken5 PROPERTIES OUTPUT_NAME tekken5us)
         endif()
         target_link_options(tekken5 PRIVATE -Xlinker /Brepro)  # no link time stamp: the same sources give the same file
-        target_link_libraries(tekken5 PRIVATE avrt pdh powrprof winmm)
+        target_link_libraries(tekken5 PRIVATE avrt pdh powrprof winmm ws2_32 iphlpapi bcrypt ole32 oleaut32)
         target_sources(tekken5 PRIVATE play/tekken5.manifest)  # UTF-8 paths, DPI per monitor: CMake gives it to the linker
     endif()
 endif()

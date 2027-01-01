@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 #include "game.hpp"
 #include "menu_text.hpp"
+#include "online.hpp"
 #include "runtime_video.hpp"
 #include "region/edition.hpp"
 
@@ -218,7 +219,8 @@ bool Game::prepare(std::string &error) {
         return false;
     }
     std::vector<std::string> arguments = video_.arguments();
-    arguments.insert(arguments.begin(), boot_.string());
+    // The game keeps this name in its memory. Online both consoles must be the same one, whatever the folder of each player.
+    arguments.insert(arguments.begin(), a_.online ? std::string("C:\\tekken5\\") + region::kDisc.boot : boot_.string());
     install_modes();
     ps2::boot(entry, arguments);
 
@@ -479,6 +481,11 @@ void Game::give_input() {
         PadState s = input_.take(p);
         input_.set_rumble(p, ps2::pad_rumble(p));
         if (p == 0 && !ps2::g_options.presses.empty()) continue;  // a test's own button presses
+        if (p == 1 && !a_.presses2.empty()) {
+            s = {};
+            s.connected = true;
+            for (const ps2::Press &x : a_.presses2) if (const auto f = ps2::frame_count(); f >= x.frame && f < x.frame + x.frames) s.buttons |= x.buttons;
+        }
         if (std::strcmp(mode_running(), "DW.BIN") == 0) s.keys_on_stick();
         ps2::set_pad_connected(p, s.connected);
         ps2::set_pad_buttons(s.buttons, p);
@@ -515,8 +522,15 @@ void Game::observe_movie(std::uint64_t frame) {
         const auto result = sync_native_aspect(ps2::g_ram, ps2::kRamSize, requested_width_ != 0);
         std::fprintf(stderr, "[display] width %d -> %d (-1 means unsupported layout)\n", result, requested_width_);
     }
-    if (first_output_ != 0) first_output_ = frame;
+    if (first_output_ != 0 && !a_.online) first_output_ = frame;
     std::fprintf(stderr, "[display] movie %llu ctrl=%x bp=%x\n", static_cast<unsigned long long>(frame), ctrl, bp);
+}
+
+// Online, before the match: the way to the selection, as fast as this computer can and with nothing to see. true: go on.
+bool Game::online_vblank(std::uint64_t frame) {
+    if (!a_.online->prepare(frame)) return false;
+    if (a_.online->playing()) first_output_ = frame;  // now there is something to see and to hear
+    return true;
 }
 
 bool Game::wait_while_paused() {
@@ -556,11 +570,19 @@ void Game::vblank() {
     hz_ = ps2::g_options.pal ? 50 : 60;
     bool fresh = false;  // the count of time starts again here
     if (!booted_) fresh = boot_step(frame);
-    else give_input();
+    else if (!a_.online) give_input();
+    const bool hurry = a_.no_pace || (a_.online && !a_.online->playing());
+    if (a_.online && !quit_ && !a_.online->playing() && booted_) {
+        if (!online_vblank(frame)) quit_ = true;
+        fresh = a_.online->playing();
+    }
     runner_->count_vblank();
+    if (!a_.rams.empty() && std::find(a_.rams.begin(), a_.rams.end(), frame) != a_.rams.end())
+        std::ofstream(user_ / ("ram_" + std::to_string(frame) + ".bin"), std::ios::binary).write(reinterpret_cast<const char *>(ps2::g_ram), ps2::kRamSize);
     stamp_[frame % kStamps].store(arrived.time_since_epoch().count(), std::memory_order_release);  // until it is released
-    if (s_.threads != "1") backlog_.seen(ps2::post_present(a_.no_pace ? Backlog::kUsual : backlog_.most()));
+    if (s_.threads != "1") backlog_.seen(ps2::post_present(hurry ? Backlog::kUsual : backlog_.most()));
     if (quit_ || (a_.quit_at && frame >= a_.quit_at)) {
+        if (a_.online) a_.online->leave();
         // A game being saved is finished first: a second without writing, five at most. Then the card goes to disk.
         if (!ps2::memcard_dirty() || ++closing_ > 250) {
             if (ps2::memcard_dirty()) ps2::flush_memcard();
@@ -569,20 +591,34 @@ void Game::vblank() {
         }
         return;
     }
-    if (wait_while_paused()) fresh = true;
+    if (!a_.online && wait_while_paused()) fresh = true;
     if (!booted_) return;
 
     // The guest's clock: 50 VBlanks a second in PAL, 60 once the game itself has set its 60 Hz mode. A late VBlank
     // does not move the next one, so the mean speed is exact; after a stop of 100 ms the count starts again.
     float late = 0;
     if (fresh || due_ == Clock::time_point{}) due_ = Clock::now();
-    else if (!a_.no_pace) {
+    else if (!hurry) {
         due_ += std::chrono::nanoseconds(ps2::g_options.pal ? 20000000 : 16666667);
+        if (a_.online) due_ += std::chrono::nanoseconds(static_cast<std::int64_t>(a_.online->ahead() * 1e6));
         const auto now = Clock::now();
         if (now > due_) {
             late = FloatMs(now - due_).count();
             if (late > 100) due_ = now;
         } else sleep_until(due_);
+    }
+    if (a_.online && a_.online->playing()) {
+        const PadState mine = input_.take(0);
+        input_.set_rumble(0, ps2::pad_rumble(a_.online->player()));
+        if (!a_.online->step(mine, quit_)) {
+            quit_ = true;
+            sound_.pause(true);
+            ps2::halt("window closed");
+            return;
+        }
+        // Whoever waits is ahead: a quarter of the wait goes into its clock, so that two computers whose frames begin at bad moments for
+        // each other are in step again in a few frames, and a single late packet hardly moves it.
+        if (const double w = a_.online->waited(); w > 0.3 && w < 100) due_ += std::chrono::nanoseconds(static_cast<std::int64_t>(w * 0.25e6));
     }
     const auto released = Clock::now();
     stamp_[frame % kStamps].store(released.time_since_epoch().count(), std::memory_order_release);

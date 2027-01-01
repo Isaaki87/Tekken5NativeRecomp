@@ -40,6 +40,8 @@ public:
     };
     Hold hold() { return Hold(*this); }
 
+    // Whether the other is in this computer or this local network; with the session held.
+    bool local_peer(const Hold &) const { return is_private(peer_.ip); }
     bool connected() const { return connected_; }  // the other has proved it has the invitation
     Address peer() const;
     struct Counters { std::uint64_t sent = 0, received = 0, bytes = 0, rejected = 0; };

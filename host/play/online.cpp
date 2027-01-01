@@ -1,0 +1,347 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Tekken 5 Native Recomp contributors
+#include "online.hpp"
+#include "menu_text.hpp"
+
+#include "../modes.hpp"
+#include "region/edition.hpp"
+
+#include "ps2/memory.hpp"
+#include "ps2/state_request.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <map>
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+namespace t5::play {
+namespace {
+
+// The mode being played (3: VS BATTLE) and the count that opens the hidden fighters, in the game's memory. Found by comparing the memory in
+// each of the modes; seen to hold from the selection to the end of a fight, in the pause and in the selection after it.
+constexpr std::uint32_t kModeAt = region::kPal ? 0x003F8A9C : 0x00154A70, kVersus = 3;
+constexpr std::uint32_t kRosterAt = region::kPal ? 0x003F8AD0 + 0x24 : 0x003E4530 + 0x24, kWholeRoster = 9;
+constexpr std::uint64_t kBegin = 1000;  // the selection is there, in both editions
+
+// From the console without a card to the selection: "continue without a memory card", START through the film and the difficulty, VS BATTLE.
+struct Step { std::uint64_t at; Button button; };
+constexpr Step kWay[] = {{520, kLeft}, {560, kCross}, {700, kStart}, {800, kStart}, {880, kDown}, {900, kDown}, {920, kDown}, {960, kCross}};
+
+std::mutex g_say;
+void say(const std::string &line) {
+    const std::lock_guard l(g_say);
+    std::fprintf(stdout, "@%s\n", line.c_str());
+    std::fflush(stdout);
+    std::fprintf(stderr, "[net] %s\n", line.rfind("code ", 0) == 0 ? "code (not written here)" : line.c_str());
+}
+
+// What the launcher writes. It is only read when there is something: a read left waiting on this pipe would stop any process that inherits it
+// (the renderer starts one to compile its shaders) at its very first step.
+class Orders {
+public:
+    Orders() : in_(GetStdHandle(STD_INPUT_HANDLE)) {
+        if (in_ && in_ != INVALID_HANDLE_VALUE) SetHandleInformation(in_, HANDLE_FLAG_INHERIT, 0);
+        SetStdHandle(STD_INPUT_HANDLE, nullptr);
+    }
+    bool next(std::string &line) {
+        fill();
+        const auto e = text_.find('\n');
+        if (e == std::string::npos) return false;
+        line = text_.substr(0, e);
+        text_.erase(0, e + 1);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        return true;
+    }
+    bool gone() const { return end_ && text_.find('\n') == std::string::npos; }
+
+private:
+    void fill() {
+        char b[512];
+        DWORD n = 0;
+        while (!end_ && text_.size() < 65536) {
+            if (GetFileType(in_) == FILE_TYPE_PIPE && !PeekNamedPipe(in_, nullptr, 0, nullptr, &n, nullptr)) end_ = true;
+            else if (GetFileType(in_) == FILE_TYPE_PIPE && !n) return;
+            else if (!ReadFile(in_, b, sizeof b, &n, nullptr) || !n) end_ = true;
+            else text_.append(b, n);
+        }
+    }
+    HANDLE in_;
+    std::string text_;
+    bool end_ = false;
+};
+
+int number(const std::string &s, int least, int most, int otherwise) {
+    if (s.empty() || s.size() > 6 || !std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c); })) return otherwise;
+    return std::clamp(std::stoi(s), least, most);
+}
+
+// This program, whole: two computers play together only with the same one.
+std::uint64_t engine() {
+    std::wstring self(32768, L'\0');
+    self.resize(GetModuleFileNameW(nullptr, self.data(), static_cast<DWORD>(self.size())));
+    net::Block h;
+    std::uint64_t v = 0;
+    if (net::sha256_file(self, h)) std::memcpy(&v, h.data(), 8);
+    return v;
+}
+std::uint64_t game() {  // the disc this program was made from; check_disc() has looked at the player's
+    const net::Block h = net::sha256(net::view(std::string(region::kDisc.boot_sha) + region::kDisc.main_sha + region::kDisc.second_sha));
+    std::uint64_t v;
+    std::memcpy(&v, h.data(), 8);
+    return v;
+}
+
+// The registers and a 64th of the memory, another piece each frame: all of it goes by in a second, for a few hundredths of a millisecond.
+std::uint64_t machine_hash(std::uint32_t frame) {
+    constexpr std::size_t kPiece = ps2::kRamSize / 64;
+    std::uint64_t h = 0x49524F4E4E4554ull, k = 0;
+    const auto mix = [&](const std::uint8_t *p, std::size_t n) {
+        for (std::size_t i = 0; i + 8 <= n; i += 8) { std::memcpy(&k, p + i, 8); h = (h ^ k) * 0x9E3779B97F4A7C15ull; h ^= h >> 29; }
+    };
+    mix(reinterpret_cast<const std::uint8_t *>(ps2::g_cpu.r), sizeof ps2::g_cpu.r);
+    mix(ps2::g_spr, ps2::kScratchpadSize);
+    mix(ps2::g_ram + (frame % 64) * kPiece, kPiece);
+    return h;
+}
+
+std::uint32_t guest(std::uint32_t at) {
+    std::uint32_t v;
+    std::memcpy(&v, ps2::g_ram + at, 4);
+    return v;
+}
+
+void give(int p, const net::Input &in) {
+    ps2::set_pad_connected(p, true);
+    ps2::set_pad_buttons(in.buttons, p);
+    for (int a = 0; a < 4; ++a) ps2::set_pad_axis(a, in.axes[static_cast<std::size_t>(a)], p);
+    for (int b = 0; b < kButtons; ++b) ps2::set_pad_pressure(b, 255, p);
+}
+
+std::string line_text(const net::Session &s) {
+    const net::LinkStats &l = s.line();
+    const auto plan = s.phase() == net::Phase::playing ? std::optional(s.decision()) : s.plan();
+    char b[96];
+    std::snprintf(b, sizeof b, "line %.1f %.1f %.1f %d %d", l.rtt_ms, l.jitter_ms, l.loss * 100, l.samples, plan ? plan->delay : 0);
+    return b;
+}
+
+}
+
+Online::~Online() {
+    if (frames_) std::fprintf(stderr, "[net] %llu frames; waited %.2f ms on average, %.1f at most, %llu frames over 4 ms; %llu packets sent, %.1f KB/s, %llu received, %llu dropped; chain %016llx\n",
+                              static_cast<unsigned long long>(frames_), waited_ / static_cast<double>(frames_), longest_, static_cast<unsigned long long>(waits_), static_cast<unsigned long long>(link_.counters().sent),
+                              static_cast<double>(link_.counters().bytes) / 1024 / (static_cast<double>(frames_) / 60), static_cast<unsigned long long>(link_.counters().received),
+                              static_cast<unsigned long long>(link_.counters().rejected), static_cast<unsigned long long>(chain_));
+    link_.stop();
+    router_.close();
+}
+
+void Online::over(const std::string &why) {
+    if (ended_) return;
+    ended_ = true;
+    say("end " + why);
+}
+
+// Why the session closed, in the launcher's words.
+void Online::closed() {
+    auto s = link_.hold();
+    if (s->phase() != net::Phase::closed) return;
+    const net::Bye b = s->bye().value_or(net::Bye::left);
+    if (s->refusal() != net::Refusal::none) return over(std::string("refused ") + net::name(s->refusal()));
+    if (b == net::Bye::desync) {
+        over("desync");
+        std::fprintf(stderr, "[net] the two consoles are different since frame %u of the match\n", s->desync_frame());
+    } else over(b == net::Bye::lost ? "lost" : b == net::Bye::mode ? "mode" : s->bye_from_other() ? "other_left" : "left");
+}
+
+void Online::leave(net::Bye why) {
+    link_.hold()->leave(net::now_ms(), why);
+    closed();
+}
+
+std::unique_ptr<Online> Online::lobby() {
+    std::unique_ptr<Online> o(new Online);
+    Orders orders;
+    std::map<std::string, std::string> want;
+    for (std::string l;;) {
+        if (orders.next(l)) {
+            if (l == "go") break;
+            if (const auto e = l.find('='); e != std::string::npos) want[l.substr(0, e)] = l.substr(e + 1);
+        } else if (orders.gone()) return o->over("cancelled"), nullptr;
+        else Sleep(5);
+    }
+    o->host_ = want["role"] == "host";
+    const std::string scope = want["scope"];  // host: local (this computer alone), lan, internet
+    net::Settings set;
+    set.host = o->host_;
+    set.id.edition = region::kPal ? 1 : 2;
+    set.id.engine = engine();
+    set.id.game = game();
+    set.fixed_delay = number(want["delay"], 0, net::kMaxDelay, 0);
+    set.least_delay = o->host_ ? 1 : std::max(1, set.fixed_delay);  // the guest's own number is the least it wants
+    if (!set.id.engine) return o->over("program"), nullptr;
+    net::Invite room;
+    std::string error;
+    if (o->host_) {
+        static const std::map<std::string, std::uint8_t> kLanguages = {{"en", 1}, {"fr", 2}, {"es", 3}, {"de", 4}, {"it", 5}};
+        const auto l = kLanguages.find(want["language"]);
+        set.terms.language = l == kLanguages.end() ? 1 : l->second;
+        set.terms.wide = want["aspect"] == "16:9";
+        set.terms.roster = want["roster"] != "0";
+        set.terms.clock = std::time(nullptr);
+        const auto port = static_cast<std::uint16_t>(number(want["port"], 1024, 65535, 5305));
+        const std::uint32_t bind = scope == "local" ? 0x7F000001u : 0u;
+        room.edition = set.id.edition;
+        if (!net::random_bytes(room.secret)) return o->over("crypto"), nullptr;
+        if (scope == "local") room.at = {{bind, port}};
+        else {
+            const auto mine = net::local_addresses();
+            if (mine.empty()) return o->over("network"), nullptr;
+            if (scope == "internet") {
+                net::Address open;
+                const bool given = !want["public"].empty();
+                if (given && !net::parse_address(want["public"], port, open)) return o->over("address"), nullptr;
+                if (want["upnp"] == "1") {
+                    say("router");
+                    o->router_ = net::open_router_port(mine[0], port);
+                    say(o->router_.ok ? "router_ok" : "router_no");
+                    if (!given && o->router_.ok && o->router_.public_ip && !net::is_private(o->router_.public_ip)) open = {o->router_.public_ip, port};
+                }
+                if (!open.ip) return o->over("address"), nullptr;  // no outside service is asked for it
+                room.at.push_back(open);
+            }
+            for (const std::uint32_t ip : mine) if (room.at.size() < (scope == "internet" ? 2 : 3)) room.at.push_back({ip, port});
+        }
+        if (!o->link_.host(room, set, bind, port, error)) return o->over(error), nullptr;
+        say("code " + net::write(room));
+    } else {
+        if (!net::read(want["code"], room, error)) return o->over(error), nullptr;
+        if (room.edition != set.id.edition) return o->over("refused edition"), nullptr;
+        const bool here = std::all_of(room.at.begin(), room.at.end(), [](const net::Address &a) { return a.ip >> 24 == 127; });
+        if (!o->link_.join(room, set, here ? 0x7F000001u : 0u, error)) return o->over(error), nullptr;
+    }
+    say(o->host_ ? "waiting" : "calling");
+    bool known = false;
+    for (double told = -1e9;;) {
+        for (std::string l; orders.next(l);) {
+            if (l == "cancel") { o->leave(); return o->over("cancelled"), nullptr; }
+            if (l == "start" && o->host_) o->link_.hold()->start();
+            if (l.rfind("delay=", 0) == 0) {
+                const int d = number(l.substr(6), 0, net::kMaxDelay, 0);
+                o->link_.hold()->set_delay(d, o->host_ ? 1 : std::max(1, d));
+            }
+        }
+        if (orders.gone()) { o->leave(); return o->over("cancelled"), nullptr; }  // the launcher is not there any more
+        auto s = o->link_.hold();
+        const net::Phase p = s->phase();
+        if (p == net::Phase::closed || p == net::Phase::playing) break;
+        const double now = net::now_ms();
+        if (!known && p != net::Phase::greeting) {
+            known = true;
+            say(std::string("joined ") + (o->link_.local_peer(s) ? "near" : "far"));
+        }
+        if (known && now - told > 300 && s->line().samples >= 5) told = now, say(line_text(*s));
+        s.wait(20);
+    }
+    {
+        auto s = o->link_.hold();
+        if (s->phase() == net::Phase::playing) {
+            o->terms_ = s->terms();
+            say("begin " + std::to_string(s->decision().delay));
+            return o;
+        }
+    }
+    o->closed();
+    return nullptr;
+}
+
+bool Online::prepare(std::uint64_t frame) {
+    if (frame == 1) say("loading");
+    if (link_.hold()->phase() == net::Phase::closed) return closed(), false;
+    net::Input in;
+    for (const Step &s : kWay) if (frame >= s.at && frame < s.at + 4) in.buttons |= static_cast<std::uint16_t>(1u << s.button);
+    give(0, in);
+    give(1, {});
+    if (terms_.roster && frame == 900) std::memcpy(ps2::g_ram + kRosterAt, &kWholeRoster, 4);  // in both, or in neither
+    if (frame < kBegin) return true;
+    if (guest(kModeAt) != kVersus) { leave(); over("script"); return false; }
+    say("ready");
+    playing_ = true;
+    waiting_ = true;
+    second_at_ = net::now_ms();
+    return true;
+}
+
+double Online::ahead() {
+    // The one ahead lets itself be caught, three hundredths of a frame at a time.
+    return std::clamp(link_.hold()->lead(net::now_ms(), frame_) * 0.5, 0.0, 0.5);
+}
+
+bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
+    if (quit) return leave(), false;
+    if (guest(kModeAt) != kVersus || *mode_running()) return leave(net::Bye::mode), false;  // another mode, Devil Within and the arcade ones included
+    if (frame_ == break_at) ps2::g_ram[0x01F00000] ^= 1;
+    const std::uint64_t h = machine_hash(frame_);
+    chain_ = (chain_ ^ h) * 0x9E3779B97F4A7C15ull + frame_;
+    if (frame_ % 300 == 0) std::fprintf(stderr, "[net] mark %u %016llx\n", frame_, static_cast<unsigned long long>(chain_));
+    net::Input in{mine.buttons, mine.axes};
+    if (!presses.empty()) {
+        in = {};
+        for (const ps2::Press &p : presses) if (frame_ >= p.frame && frame_ < p.frame + p.frames) in.buttons |= p.buttons;
+    }
+    const double t0 = net::now_ms();
+    std::array<net::Input, 2> both;
+    {
+        auto s = link_.hold();
+        s->state_hash(frame_, h);
+        s->put(t0, frame_, in);
+        while (!s->ready(frame_) && s->phase() == net::Phase::playing) {
+            s.wait(1);
+            if (net::now_ms() - t0 > 250) waiting_ = true;
+            if (quit) s->leave(net::now_ms());
+        }
+        if (s->phase() == net::Phase::playing) both = s->take(frame_);
+    }
+    if (link_.hold()->phase() != net::Phase::playing) return closed(), false;
+    waiting_ = false;
+    give(0, both[0]);
+    give(1, both[1]);
+    const double now = net::now_ms(), w = now - t0;
+    last_wait_ = w;
+    if (frame_++) {
+        ++frames_, waited_ += w, longest_ = std::max(longest_, w);
+        if (w > 4) ++late_, ++waits_;
+    }
+    if (now - second_at_ >= 1000) {
+        second_at_ = now;
+        quality_ = late_ >= 10 ? 2 : late_ >= 2 ? 1 : 0;
+        const std::string line = line_text(*link_.hold());
+        say("play " + line.substr(5) + " " + std::to_string(late_));
+        late_ = 0;
+    }
+    return true;
+}
+
+void Online::ask_to_leave() { asked_at_ = GetTickCount64(); }
+bool Online::asked() const { return asked_at_ && GetTickCount64() - asked_at_ < 3000; }
+
+std::vector<std::string> Online::badge(const std::string &language) {
+    const auto t = [&](const char *es) { return menu_text(es, language); };
+    std::vector<std::string> out;
+    if (!playing_) return {"IRONNET", t("PREPARANDO EL COMBATE...")};
+    if (asked()) return {"IRONNET", t("REPITE PARA SALIR DEL ONLINE")};
+    if (waiting_) return {"IRONNET", t("ESPERANDO AL OTRO JUGADOR...")};
+    if (!full_) return out;
+    auto s = link_.hold();
+    char b[96];
+    static constexpr const char *kQuality[] = {"ESTABLE", "IRREGULAR", "MALA"};
+    std::snprintf(b, sizeof b, "%.0f MS  ", s->line().rtt_ms);
+    return {std::string("PING ") + b + t(kQuality[quality_]), t("RETARDO ") + std::to_string(s->decision().delay)};
+}
+
+}
