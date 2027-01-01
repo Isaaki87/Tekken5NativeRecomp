@@ -67,7 +67,7 @@ int main() {
         std::uint32_t told = 0;
         bool good = true;
         while (t.frame() < kFrames || known < kFrames || t.repeating()) {
-            if (!t.repeating()) known = std::min(kFrames, std::max(known, t.frame() > 12 ? t.frame() - r() % 12 : r() % 2)), known = t.frame() >= kFrames - 1 ? kFrames : known;
+            if (!t.repeating()) known = std::min(kFrames, std::max<std::uint32_t>(known, t.frame() > 12 ? t.frame() - r() % 12 : r() % 2)), known = t.frame() >= kFrames - 1 ? kFrames : known;
             if (t.frame() >= kFrames && !t.repeating()) break;
             if (!t.repeating() && r() % 100 == 0) t.drill();
             if (!t.step(s)) { known = std::min(kFrames, known + 1); continue; }
