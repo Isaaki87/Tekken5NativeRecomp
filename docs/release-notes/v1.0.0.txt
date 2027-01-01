@@ -1,0 +1,55 @@
+[en]
+The American edition, online play, a clearer launcher and less work for the processor.
+- The American edition (NTSC-U, SLUS-21059) has its own native program. The launcher recognises your disc by itself.
+- Online: VS battles between two PCs, encrypted and without an account, with quick match, rooms and invitations. Delay is the recommended way; Rollback and Adaptive are experimental.
+- There is no public server in this version. Online play has been tested only with simulated lines on one PC, not over the real Internet.
+- The picture starts in progressive 60 Hz, also if you come from an earlier version. The original modes are in the settings.
+- About a tenth less work for the main thread, with the same picture and sound.
+- The technical settings are now under Settings, System, Advanced options.
+- If another program has taken the memory the game needs, it tries again by itself.
+- Not available: StarBlade.
+- Your saves, settings, language and disc path are kept.
+[es]
+La edición americana, juego online, un launcher más claro y menos trabajo para el procesador.
+- La edición americana (NTSC-U, SLUS-21059) tiene su propio programa nativo. El launcher reconoce tu disco solo.
+- Online: duelos entre dos PC, cifrados y sin cuenta, con partida rápida, salas e invitaciones. Retardo es la forma recomendada; Rollback y Adaptativo son experimentales.
+- Esta versión no tiene servidor público. El online solo se ha probado con líneas simuladas en un PC, no por Internet real.
+- La imagen arranca en progresivo a 60 Hz, también si vienes de una versión anterior. Los modos originales están en los ajustes.
+- Alrededor de una décima parte menos de trabajo para el hilo principal, con la misma imagen y el mismo sonido.
+- Los ajustes técnicos están ahora en Configuración, Sistema, Opciones avanzadas.
+- Si otro programa ha ocupado la memoria que necesita el juego, este lo reintenta solo.
+- No disponible: StarBlade.
+- Se conservan tus partidas, los ajustes, el idioma y la ruta del disco.
+[fr]
+L'édition américaine, le jeu en ligne, un launcher plus clair et moins de travail pour le processeur.
+- L'édition américaine (NTSC-U, SLUS-21059) a son propre programme natif. Le launcher reconnaît votre disque tout seul.
+- En ligne : des duels entre deux PC, chiffrés et sans compte, avec partie rapide, salons et invitations. Retard est la méthode conseillée ; Rollback et Adaptatif sont expérimentaux.
+- Cette version n'a pas de serveur public. Le jeu en ligne n'a été testé qu'avec des lignes simulées sur un PC, pas par l'Internet réel.
+- L'image démarre en progressif 60 Hz, même si vous venez d'une version précédente. Les modes originaux sont dans les paramètres.
+- Environ un dixième de travail en moins pour le fil principal, avec la même image et le même son.
+- Les réglages techniques sont maintenant dans Paramètres, Système, Options avancées.
+- Si un autre programme a pris la mémoire nécessaire au jeu, celui-ci réessaie tout seul.
+- Non disponible : StarBlade.
+- Vos sauvegardes, vos réglages, la langue et le chemin du disque sont conservés.
+[de]
+Die amerikanische Edition, Online-Spiel, ein klarerer Launcher und weniger Arbeit für den Prozessor.
+- Die amerikanische Edition (NTSC-U, SLUS-21059) hat ihr eigenes natives Programm. Der Launcher erkennt deine Disc selbst.
+- Online: Duelle zwischen zwei PCs, verschlüsselt und ohne Konto, mit schnellem Spiel, Räumen und Einladungen. Verzögerung ist die empfohlene Methode; Rollback und Adaptiv sind experimentell.
+- Diese Version hat keinen öffentlichen Server. Das Online-Spiel wurde nur mit simulierten Leitungen auf einem PC getestet, nicht über das echte Internet.
+- Das Bild startet progressiv mit 60 Hz, auch wenn du von einer früheren Version kommst. Die Originalmodi stehen in den Einstellungen.
+- Rund ein Zehntel weniger Arbeit für den Hauptthread, bei gleichem Bild und Ton.
+- Die technischen Einstellungen stehen jetzt unter Einstellungen, System, Erweiterte Optionen.
+- Hat ein anderes Programm den Speicher belegt, den das Spiel braucht, versucht es das Spiel von selbst noch einmal.
+- Nicht verfügbar: StarBlade.
+- Spielstände, Einstellungen, Sprache und Disc-Pfad bleiben erhalten.
+[it]
+L'edizione americana, il gioco online, un launcher più chiaro e meno lavoro per il processore.
+- L'edizione americana (NTSC-U, SLUS-21059) ha il proprio programma nativo. Il launcher riconosce il tuo disco da solo.
+- Online: duelli tra due PC, cifrati e senza account, con partita veloce, stanze e inviti. Ritardo è il metodo consigliato; Rollback e Adattivo sono sperimentali.
+- Questa versione non ha un server pubblico. Il gioco online è stato provato solo con linee simulate su un PC, non su Internet reale.
+- L'immagine parte in progressivo a 60 Hz, anche se vieni da una versione precedente. Le modalità originali sono nelle impostazioni.
+- Circa un decimo di lavoro in meno per il thread principale, con la stessa immagine e lo stesso audio.
+- Le impostazioni tecniche ora sono in Impostazioni, Sistema, Opzioni avanzate.
+- Se un altro programma ha occupato la memoria che serve al gioco, questo riprova da solo.
+- Non disponibile: StarBlade.
+- Salvataggi, impostazioni, lingua e percorso del disco restano.

@@ -168,29 +168,33 @@
       "id": "video",
       "label": "Video Mode",
       "group": "Picture",
-      "help": "The game's own modes. PAL 50 Hz is the original European one.",
+      "help": "Progressive, 60 Hz is recommended. PAL 50 Hz is the original European mode.",
       "choices": [
         {
-          "label": "PAL 50 Hz",
+          "label": "Progressive, 60 Hz",
           "set": {
-            "video": "pal50"
+            "video": "525p",
+            "video_chosen": "1"
           }
         },
         {
           "label": "PAL 60 Hz",
           "set": {
-            "video": "pal60"
+            "video": "pal60",
+            "video_chosen": "1"
           }
         },
         {
-          "label": "525p, 60 Hz",
+          "label": "PAL 50 Hz",
           "set": {
-            "video": "525p"
+            "video": "pal50",
+            "video_chosen": "1"
           }
         }
       ],
       "defaults": {
-        "video": "pal50"
+        "video": "525p",
+        "video_chosen": "1"
       }
     },
     {

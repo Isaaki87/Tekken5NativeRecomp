@@ -1,0 +1,36 @@
+﻿TEKKEN 5 - NATIVE RECOMP 1.0.0
+
+ENGLISH
+  1. Extract the whole zip to a folder you can write to (not Program Files).
+  2. Open Tekken5Launcher.exe and choose your own Tekken 5 disc image: PAL (SCES-53202) or NTSC-U (SLUS-21059).
+  3. Press Play. The first time the whole image is checked, which takes some seconds.
+  4. Updating from 0.0.2, 0.1.0 or 0.2.0: the launcher does it by itself. From 0.0.1: extract this zip over your folder.
+  5. Your saves and settings are in the user folder. Keep it. Everything else is in README.md.
+
+ESPAÑOL
+  1. Extrae el zip entero en una carpeta donde puedas escribir (no en Archivos de programa).
+  2. Abre Tekken5Launcher.exe y elige tu propia imagen de disco de Tekken 5: PAL (SCES-53202) o NTSC-U (SLUS-21059).
+  3. Pulsa Jugar. La primera vez se comprueba la imagen entera, y tarda unos segundos.
+  4. Actualizar desde la 0.0.2, la 0.1.0 o la 0.2.0: el launcher lo hace solo. Desde la 0.0.1: extrae este zip sobre tu carpeta.
+  5. Tus partidas y ajustes están en la carpeta user. Consérvala. Todo lo demás está en README.es.md.
+
+FRANÇAIS
+  1. Extrayez le zip entier dans un dossier où vous pouvez écrire (pas dans Program Files).
+  2. Ouvrez Tekken5Launcher.exe et choisissez votre propre image disque de Tekken 5 : PAL (SCES-53202) ou NTSC-U (SLUS-21059).
+  3. Appuyez sur Jouer. La première fois, l'image entière est vérifiée, ce qui prend quelques secondes.
+  4. Mise à jour depuis la 0.0.2, la 0.1.0 ou la 0.2.0 : le launcher s'en charge. Depuis la 0.0.1 : extrayez ce zip par-dessus votre dossier.
+  5. Vos sauvegardes et réglages sont dans le dossier user. Conservez-le. Tout le reste est dans README.fr.md.
+
+DEUTSCH
+  1. Entpacke das ganze Zip in einen Ordner, in den du schreiben darfst (nicht in Programme).
+  2. Öffne Tekken5Launcher.exe und wähle dein eigenes Disc-Image von Tekken 5: PAL (SCES-53202) oder NTSC-U (SLUS-21059).
+  3. Drücke Spielen. Beim ersten Mal wird das ganze Image geprüft, was einige Sekunden dauert.
+  4. Update von 0.0.2, 0.1.0 oder 0.2.0: Der Launcher erledigt es selbst. Von 0.0.1: Entpacke dieses Zip über deinen Ordner.
+  5. Deine Spielstände und Einstellungen liegen im Ordner user. Behalte ihn. Alles Weitere steht in README.de.md.
+
+ITALIANO
+  1. Estrai tutto lo zip in una cartella in cui puoi scrivere (non in Programmi).
+  2. Apri Tekken5Launcher.exe e scegli la tua immagine disco di Tekken 5: PAL (SCES-53202) o NTSC-U (SLUS-21059).
+  3. Premi Gioca. La prima volta viene controllata l'immagine intera, e ci vuole qualche secondo.
+  4. Aggiornare dalla 0.0.2, dalla 0.1.0 o dalla 0.2.0: lo fa il launcher da solo. Dalla 0.0.1: estrai questo zip sopra la tua cartella.
+  5. I tuoi salvataggi e impostazioni sono nella cartella user. Conservala. Tutto il resto è in README.it.md.

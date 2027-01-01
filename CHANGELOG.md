@@ -2,7 +2,10 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.0.0-dev] — in development
+## [1.0.0] — 2027-01-01
+
+What has been tested and what has not: see "Known limitations" and "Playing online" in the README. Online play has been tested with two copies of the game on
+one PC and simulated lines; not between separate PCs, nor over the real Internet. This version has no public meeting server.
 
 ### NTSC-U edition
 - The American edition (SLUS-21059) has its own native program, `tekken5us.exe`, beside PAL's. The launcher tells the edition by the disc image; the
@@ -39,17 +42,19 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - IronNet is now one library for any game (`ironnet/`, with its own guide and tests). One meeting server can serve several games and keeps them apart.
 - This version does not play with earlier development ones: what travels has changed.
 
-### Online: IronNet Rollback and Adaptive (test)
+### Online: IronNet Rollback and Adaptive (experimental)
 - Delay is still the way of playing unless **both** players choose another one in Online, More options.
 - **Rollback**: less delay. Buttons that come a frame late are usually put in their place before the game looks at them, without running anything again. When the
   game had already looked, or they come later, up to two frames (three, if the first had been looked at) run again: then the picture comes later and may be seen to jerk.
   Repeated frames are not heard or shown, and both consoles are compared with sure buttons only.
-- **Automatic**: begins by delay and measures the whole way to the screen on both computers: processor, drawing, graphics card, late pictures and how often the
+- **Adaptive**: begins by delay and measures the whole way to the screen on both computers: processor, drawing, graphics card, late pictures and how often the
   game looks too soon. It changes, between two fights, only if no more than two jerks a minute would be seen on the slower one. If not, it stays with delay.
 
 ### Engine
 - The four VU0 programs of the game are compiled, in SSE2, SSE4.1 and AVX2, exact as the interpreter, which stays for anything else.
 - Playing offline does not run any of this.
+- The game's memory has a fixed address. If another program has taken it, the game starts again by itself, three times at most; if it still cannot, it says why in the
+  player's language instead of closing without a word.
 
 ### Speed
 - The console's registers keep their place in memory whatever else the program has (`host/play/layout.cpp`), so that
@@ -65,6 +70,10 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - An edition used for the first time starts with the picture, sound and button settings of the other one.
 - A disc image of any other game or edition is named and refused, and the one in use stays.
 - While the game runs the launcher has no window, pictures or timers.
+- **Advanced options** (Settings, System) shows the technical settings: graphics technology, picture sync, sound delay, processor mode, technical log and the connection by
+  hand. They are out of sight otherwise, unless one has been changed. Texts without jargon, in the launcher and in the game's own menu.
+- The Online page says that there is no public server when none has been set.
+- README and installation guide in the five languages, in the repository and in the package.
 - The notice says what this is, in the five languages: an independent project by fans, and the two editions it supports.
 
 ### Picture
