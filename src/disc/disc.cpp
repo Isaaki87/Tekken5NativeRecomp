@@ -6,6 +6,12 @@
 #include <bit>
 #include <cstring>
 #include <stdexcept>
+#if defined(__ANDROID__)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <cstdlib>
+#endif
 
 namespace t5::disc {
 
@@ -91,9 +97,20 @@ std::string sha256(std::span<const std::uint8_t> data) {
     return h.hex();
 }
 
+#if defined(__ANDROID__)
+// Android: a disc from the system's picker is a descriptor, /proc/self/fd/<n>; a copy of it is read with pread (the name cannot
+// always be opened again, and no position is shared with the runtime's reader).
+Iso::Iso(const std::filesystem::path &path) {
+    const std::string name = path.string();
+    fd_ = name.rfind("/proc/self/fd/", 0) == 0 ? ::dup(std::atoi(name.c_str() + 14)) : ::open(name.c_str(), O_RDONLY | O_CLOEXEC);
+    struct stat st{};
+    if (fd_ < 0 || ::fstat(fd_, &st) != 0) throw std::runtime_error("cannot open the disc image");
+    size_ = static_cast<std::uint64_t>(st.st_size);
+#else
 Iso::Iso(const std::filesystem::path &path) : in_(path, std::ios::binary) {
     if (!in_) throw std::runtime_error("cannot open the disc image");
     size_ = std::filesystem::file_size(path);
+#endif
     const Bytes pvd = read(16u * kSector, kSector);
     if (pvd[0] != 1 || std::memcmp(pvd.data() + 1, "CD001", 5) != 0) throw std::runtime_error("not an ISO9660 image");
     const Bytes root = read(std::uint64_t{le<std::uint32_t>(pvd, 158)} * kSector, std::min(le<std::uint32_t>(pvd, 166), 1u << 20));
@@ -124,12 +141,26 @@ const File &Iso::file(const std::string &name) const {
 Bytes Iso::read(std::uint64_t offset, std::size_t count) {
     if (offset > size_ || size_ - offset < count) throw std::runtime_error("read outside the disc image");
     Bytes out(count);
+#if defined(__ANDROID__)
+    for (std::size_t done = 0; done < count;) {
+        const ssize_t n = ::pread(fd_, out.data() + done, count - done, static_cast<off_t>(offset + done));
+        if (n <= 0) throw std::runtime_error("short read");
+        done += static_cast<std::size_t>(n);
+    }
+#else
     in_.clear();
     in_.seekg(static_cast<std::streamoff>(offset));
     in_.read(reinterpret_cast<char *>(out.data()), static_cast<std::streamsize>(count));
     if (static_cast<std::size_t>(in_.gcount()) != count) throw std::runtime_error("short read");
+#endif
     return out;
 }
+
+#if defined(__ANDROID__)
+Iso::~Iso() {
+    if (fd_ >= 0) ::close(fd_);
+}
+#endif
 
 std::string Iso::sha256_whole() {
     Sha256 h;

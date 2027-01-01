@@ -242,6 +242,16 @@
           "file": "patches/ps2-web-recomp/0050-Fixed-memory-when-another-program-has-taken-it-start.patch",
           "sha256": "17e3e27c34617fed4de575098cf030fd155c3854f940d39871672920503760cc",
           "why": "the fixed memory taken by another program: start again, and say so"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0051-linux-g_cpu-starts-a-cache-line.patch",
+          "sha256": "83c371173fcde24e95b2a980331f1ba2b0d3ce25a1bc1fd7df640ffd251253e1",
+          "why": "Linux: ps2::g_cpu starts a cache line (ELF links do not follow the Windows host's order)"
+        },
+        {
+          "file": "patches/ps2-web-recomp/0052-android-disc-descriptor-and-aarch64-vfix.patch",
+          "sha256": "b2f627efcb0b93d35bdd9175e893880037a76d72e7c5eada3091d691eeb35393",
+          "why": "Android ARM64: the disc read from a storage access framework descriptor (dup and pread); vfix exact on AArch64"
         }
       ]
     },

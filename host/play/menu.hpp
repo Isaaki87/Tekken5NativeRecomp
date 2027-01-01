@@ -42,6 +42,7 @@ struct MenuContext {
     std::string notice;                              // shown at the top
     const Settings *running = nullptr;               // what the game was started with: other values wait for a restart
     SDL_Window *over = nullptr;                      // the game's window
+    std::function<void(bool)> lend_window;           // Android: the game lets its window go while the menu draws on it
     int page = 0;                                    // tests: the page to show
     std::filesystem::path capture;                   // tests: save a picture of the screen here and leave
 #if T5_IRONCHEATS

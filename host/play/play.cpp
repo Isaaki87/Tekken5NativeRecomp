@@ -7,6 +7,9 @@
 #include "menu_text.hpp"
 #include "monitor.hpp"
 #include "online.hpp"
+#ifdef __ANDROID__
+#include "android.hpp"
+#endif
 
 #include "../irongs_observer.hpp"
 #include "../modes.hpp"
@@ -24,6 +27,12 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#else
+#include <csignal>
+#include <dlfcn.h>
+#include <spawn.h>
+#include <unistd.h>
+extern char **environ;
 #endif
 
 #include <algorithm>
@@ -223,8 +232,17 @@ void VirtualPads::step(std::uint64_t frame) {
 }
 
 // The machine has one life per process: new settings that need another one start another process.
+#ifdef __ANDROID__
+fs::path g_user;  // Android: where the restart is asked for
+#endif
 void start_again(int argc, char **argv) {
-#ifdef _WIN32
+#if defined(__ANDROID__)
+    // Android: the game's activity runs in a process of its own, which ends with the game; GameActivity finds this file and opens
+    // the game again with the same disc.
+    (void)argc, (void)argv;
+    forget_renderer_options();
+    std::ofstream(g_user / "reiniciar").put('1');
+#elif defined(_WIN32)
     std::vector<std::string> quoted{'"' + std::string(argv[0]) + '"'};
     for (int i = 1; i < argc; ++i) {
         const std::string s = argv[i];
@@ -237,7 +255,20 @@ void start_again(int argc, char **argv) {
     next.push_back(nullptr);
     _spawnv(_P_NOWAIT, argv[0], next.data());
 #else
-    (void)argc, (void)argv;
+    std::vector<std::string> kept{argv[0]};
+    for (int i = 1; i < argc; ++i) {
+        const std::string s = argv[i];
+        if (s == "--iso" || s == "--pad-script") ++i;  // the disc in the configuration now
+        else if (s != "--setup") kept.push_back(s);
+    }
+    forget_renderer_options();
+    std::vector<char *> next;
+    for (std::string &k : kept) next.push_back(k.data());
+    next.push_back(nullptr);
+    std::error_code ec;
+    const fs::path self = fs::read_symlink("/proc/self/exe", ec);
+    pid_t child = 0;
+    if (posix_spawn(&child, ec ? argv[0] : self.c_str(), nullptr, nullptr, next.data(), environ) != 0) std::fprintf(stderr, "[play] cannot start again\n");
 #endif
 }
 
@@ -338,6 +369,10 @@ private:
     std::thread script_;
     std::size_t paused_ = 0;
     Uint64 title_at_ = 0;
+#ifdef __ANDROID__
+    bool background_ = false;  // the app left the screen: the game is stopped until it comes back
+    void take_window_back();
+#endif
 };
 
 #if T5_IRONCHEATS
@@ -404,6 +439,9 @@ void Session::open_menu() {
     SDL_ShowCursor();
     menu_.running = &running_;
     menu_.over = game_.window();
+#ifdef __ANDROID__
+    menu_.lend_window = [this](bool lend) { game_.lend_window(lend); };
+#endif
     const MenuResult r = run_menu(s_, menu_);
     input_.release_keys();
     input_.apply(s_);
@@ -428,8 +466,32 @@ void Session::event(const SDL_Event &e) {
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_MAXIMIZED: game_.set_hidden(false); return;
     case SDL_EVENT_WINDOW_FOCUS_LOST: input_.release_keys(); return;
+#ifdef __ANDROID__
+    case SDL_EVENT_DID_ENTER_BACKGROUND:
+        // Nothing runs while nobody sees it: the game stops where it is (as with the menu) and IronGS lets the surface go.
+        if (!background_) {
+            background_ = true;
+            input_.release_keys();
+            game_.set_paused(true);
+            game_.lend_window(true);
+            journal_.note("app en segundo plano");
+        }
+        return;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        if (background_) {
+            background_ = false;
+            take_window_back();
+            game_.set_paused(false);
+            unsettled_ = 2;
+            journal_.note("app de vuelta");
+        }
+        return;
+#endif
     case SDL_EVENT_KEY_DOWN:
         if (e.key.repeat) return;
+#ifdef __ANDROID__
+        if (e.key.scancode == SDL_SCANCODE_AC_BACK) return open_menu();  // the system's Back: the game's menu
+#endif
         if (e.key.scancode == SDL_SCANCODE_F1) return open_menu();
         if (a_.online && e.key.scancode == SDL_SCANCODE_ESCAPE) return leave_online();
         if (e.key.scancode == SDL_SCANCODE_F12) return game_.screenshot_next();
@@ -451,6 +513,13 @@ void Session::event(const SDL_Event &e) {
     }
     input_.event(e);
 }
+
+#ifdef __ANDROID__
+void Session::take_window_back() {
+    android::take_surface_lost();
+    if (SDL_GetPointerProperty(SDL_GetWindowProperties(game_.window()), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr)) game_.lend_window(false);
+}
+#endif
 
 void Session::title() {
     if (SDL_GetTicks() - title_at_ < 1000) return;
@@ -507,6 +576,17 @@ std::string Session::header() {
     cpu.erase(cpu.find_last_not_of(' ') + 1);
     SYSTEM_POWER_STATUS power{};
     GetSystemPowerStatus(&power);
+#elif defined(__ANDROID__)
+    cpu = android::device();
+#else
+    {
+        std::ifstream info("/proc/cpuinfo");
+        for (std::string line; std::getline(info, line);)
+            if (line.rfind("model name", 0) == 0 && line.find(':') != std::string::npos) {
+                cpu = line.substr(line.find(':') + 2);
+                break;
+            }
+    }
 #endif
     char b[640];
     std::snprintf(b, sizeof b, "%s\nCPU: %s, %d hilos\nGPU: %s\npantalla: %dx%d a %.2f Hz\najustes: vídeo %s, interna %sx, API %s, salida %s, pantalla %s, escalado %s, nitidez %s, FXAA %d, presentación %s, ISA %s, hilos %s\nen uso: %s", when, cpu.c_str(),
@@ -515,6 +595,14 @@ std::string Session::header() {
     std::string text = b;
 #ifdef _WIN32
     text += power.ACLineStatus == 0 ? "\nalimentación: batería" : power.ACLineStatus == 1 ? "\nalimentación: corriente" : "";
+#else
+    const SDL_PowerState power = SDL_GetPowerInfo(nullptr, nullptr);
+    text += power == SDL_POWERSTATE_ON_BATTERY ? "\nalimentación: batería" : (power == SDL_POWERSTATE_CHARGING || power == SDL_POWERSTATE_CHARGED || power == SDL_POWERSTATE_NO_BATTERY) ? "\nalimentación: corriente" : "";
+#ifdef __ANDROID__
+    text += "\nsistema: Android ARM64 (" + android::device() + ")";
+#else
+    text += "\nsistema: Linux";
+#endif
 #endif
     return text;
 }
@@ -542,6 +630,9 @@ int Session::run(bool &restart) {
         return 1;
     }
     game_.set_monitor(s_.monitor != "off");
+#ifdef __ANDROID__
+    android::on_surface_lost([this] { game_.lend_window(true); });
+#endif
     game_.start();
     while (!game_.finished()) {
         SDL_Event e;
@@ -551,6 +642,12 @@ int Session::run(bool &restart) {
         }
         input_.drive_rumble();
         hold();
+#ifdef __ANDROID__
+        if (!background_ && android::take_surface_lost()) {
+            if (SDL_GetPointerProperty(SDL_GetWindowProperties(game_.window()), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr)) game_.lend_window(false);
+            else background_ = true, game_.set_paused(true);  // no surface yet: wait for the app to come back (DID_ENTER_FOREGROUND)
+        }
+#endif
         if (a_.online && SDL_GetTicks() - net_badge_at_ > 250) {
             net_badge_at_ = SDL_GetTicks();
             net_badge_.show(game_.window(), SDL_GetWindowFlags(game_.window()) & SDL_WINDOW_MINIMIZED ? std::vector<std::string>{} : a_.online->badge(s_.language));
@@ -561,6 +658,9 @@ int Session::run(bool &restart) {
     }
     monitor_.hide();
     net_badge_.hide();
+#ifdef __ANDROID__
+    android::on_surface_lost({});
+#endif
 #if T5_IRONCHEATS
     badge_.hide();
     {
@@ -600,7 +700,12 @@ void keep_messages(const fs::path &folder) {
     fs::rename(folder / "sistema.log", folder / "sistema_anterior.log", ec);
     if (std::freopen((folder / "sistema.log").string().c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
 #else
-    (void)folder;
+    // Started from Steam or the desktop, not from a terminal: the messages go to the same file, the last run's kept beside it.
+    if (isatty(STDERR_FILENO) || std::getenv("T5_LOG_TO_STDERR")) return;
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    fs::rename(folder / "sistema.log", folder / "sistema_anterior.log", ec);
+    if (std::freopen((folder / "sistema.log").string().c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
 #endif
 }
 
@@ -619,6 +724,21 @@ LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
     }
     return EXCEPTION_CONTINUE_SEARCH;
 }
+#else
+// The same report on Linux: signal, address, whose file it was and the frame; then the default action (core dump if allowed).
+void crashed(int sig, siginfo_t *info, void *context) {
+    (void)context;
+    char line[512];
+    Dl_info where{};
+    const void *at = info ? info->si_addr : nullptr;
+    const bool known = at && dladdr(at, &where) && where.dli_fname;
+    const int n = std::snprintf(line, sizeof line, "[play] crash signal %d at %p (%s + 0x%llX), frame %llu\n", sig, at, known ? where.dli_fname : "?",
+                                known ? static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(at) - reinterpret_cast<std::uintptr_t>(where.dli_fbase)) : 0ull,
+                                static_cast<unsigned long long>(ps2::frame_count()));
+    if (n > 0) [[maybe_unused]] auto w = write(STDERR_FILENO, line, static_cast<std::size_t>(n < static_cast<int>(sizeof line) ? n : static_cast<int>(sizeof line) - 1));
+    std::signal(sig, SIG_DFL);
+    std::raise(sig);
+}
 #endif
 
 int play(const Arguments &a, const fs::path &base, bool &restart) {
@@ -631,6 +751,10 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
     std::error_code ec;
     fs::create_directories(user, ec);
     keep_messages(user / "registros");
+#ifdef __ANDROID__
+    g_user = user;
+    std::fprintf(stderr, "[play] Tekken 5 Native Recomp %s, Android ARM64, %s\n", T5_ANDROID_VERSION, android::device().c_str());
+#endif
     if (reinterpret_cast<std::uintptr_t>(&ps2::g_cpu) % 64) std::fputs("[play] the console's registers are across two cache lines: see play/layout.cpp\n", stderr);
     MenuContext menu;
     menu.settings_file = user / "tekken5.ini";
@@ -730,8 +854,17 @@ int main(int argc, char **argv) {
     }
 #ifdef _WIN32
     SetUnhandledExceptionFilter(crashed);
+#else
+    struct sigaction on_crash{};
+    on_crash.sa_sigaction = crashed;
+    on_crash.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    for (const int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT}) sigaction(sig, &on_crash, nullptr);
 #endif
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");  // the menu and the monitor are windows over the game
+#ifdef __ANDROID__
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");  // Back opens the game's menu instead of closing the app
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     SDL_SetAppMetadata(kTitle, "0.1.0-dev", "org.tekken5nativerecomp");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
         complain(std::string("SDL: ") + SDL_GetError());
@@ -739,7 +872,14 @@ int main(int argc, char **argv) {
     }
     const char *base = SDL_GetBasePath();
     bool restart = false;
+#ifdef __ANDROID__
+    (void)base;
+    android::touch_ready(true);
+    const int code = play(a, a.user.empty() ? fs::path(".") : a.user, restart);
+    android::touch_ready(false);
+#else
     const int code = play(a, base ? base : ".", restart);
+#endif
     SDL_Quit();
     if (restart) start_again(argc, argv);
     return code;

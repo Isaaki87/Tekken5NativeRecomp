@@ -1,0 +1,17 @@
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 67a0069..7729c71 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -40,7 +40,11 @@
+ 
+ namespace ps2 {
+ 
+-Cpu g_cpu;
++#if defined(_WIN32)
++Cpu g_cpu;  // where the Windows host's link order leaves it (host/play/layout.cpp)
++#else
++alignas(64) Cpu g_cpu;  // ELF links do not follow that order: the registers start a cache line, as play.cpp checks
++#endif
+ Options g_options;
+ 
+ namespace {

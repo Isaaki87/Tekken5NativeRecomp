@@ -17,7 +17,12 @@ constexpr const char *kBoot = region::kDisc.boot;
 
 DiscCheck check_disc(const std::filesystem::path &path) {
     std::error_code ec;
-    if (!std::filesystem::is_regular_file(path, ec)) return {false, "No se encuentra el fichero."};
+#ifdef __ANDROID__
+    const bool descriptor = path.string().rfind("/proc/self/fd/", 0) == 0;  // the launcher's disc: disc::Iso reads the descriptor itself
+#else
+    const bool descriptor = false;
+#endif
+    if (!descriptor && !std::filesystem::is_regular_file(path, ec)) return {false, "No se encuentra el fichero."};
     try {
         disc::Iso iso(path);
         const auto has = [&iso](const std::string &name) {

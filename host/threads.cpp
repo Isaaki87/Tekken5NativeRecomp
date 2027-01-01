@@ -203,6 +203,7 @@ void Runner::run() {
             while (ps2::render_pending(false, nullptr, nullptr, 1000.0) != ps2::Rendered::idle) {}
             if (last) break;
             ps2::wait_render_work(50);
+            if (o_.on_gs_idle) o_.on_gs_idle();
         }
     }
     take(g_end);  // the threads still exist: their times can be read

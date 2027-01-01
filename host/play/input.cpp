@@ -76,6 +76,17 @@ void Input::open_present() {
 void Input::plug(SDL_JoystickID id) {
     for (const Device &d : device_)
         if (d.pad && d.id == id) return;
+#ifdef __ANDROID__
+    // The touch controls are a virtual controller (play/android.cpp): a real controller always takes the first player from them,
+    // and they move to the second port if it is free.
+    if (!SDL_IsJoystickVirtual(id) && device_[0].pad && SDL_IsJoystickVirtual(device_[0].id)) {
+        if (!device_[1].pad) {
+            device_[1] = device_[0];
+            refresh(1);
+        } else SDL_CloseGamepad(device_[0].pad);
+        device_[0] = {};
+    }
+#endif
     char guid[33];
     SDL_GUIDToString(SDL_GetGamepadGUIDForID(id), guid, sizeof guid);
     int port = -1;

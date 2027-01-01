@@ -9,6 +9,55 @@
 // Only exists with --online. Without it Arguments::online is null and the game does not pass through here.
 #pragma once
 
+#if T5_NO_ONLINE
+// Android Preview 1: no IronNet (it needs OpenSSL, which Android does not offer). The same interface, with nothing behind it:
+// Arguments::online is always null, lobby() never starts a match, and nothing of the offline game changes.
+#include "input.hpp"
+#include "ps2/system.hpp"
+
+#include <atomic>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace t5::net {
+enum class Bye { left };
+}
+namespace t5::play {
+
+class Online {
+public:
+    static std::unique_ptr<Online> lobby() { return nullptr; }
+    static int look_around() { return 0; }
+    int language() const { return 1; }
+    bool wide() const { return false; }
+    std::int64_t clock() const { return 0; }
+    std::vector<ps2::Press> presses;
+    std::uint64_t break_at = ~0ull;
+    bool playing() const { return false; }
+    bool prepare(std::uint64_t) { return false; }
+    double ahead() { return 0; }
+    bool step(const PadState &, const std::atomic<bool> &) { return false; }
+    double waited() const { return 0; }
+    void leave(net::Bye = net::Bye::left) {}
+    int player() const { return 0; }
+    bool may_repeat() { return false; }
+    bool rolling() const { return false; }
+    bool repeating() const { return false; }
+    void ended() {}
+    void hand(const PadState &) {}
+    bool turn(const std::atomic<bool> &) { return false; }
+    bool first_time(std::uint64_t) { return true; }
+    void shown(std::uint64_t, double) {}
+    std::vector<std::string> badge(const std::string &) { return {}; }
+    void toggle() {}
+    void ask_to_leave() {}
+    bool asked() const { return false; }
+};
+
+}
+#else
+
 #include "input.hpp"
 #include "ironnet/link/link.hpp"
 #include "ironnet/transport/router.hpp"
@@ -98,3 +147,4 @@ private:
 };
 
 }
+#endif

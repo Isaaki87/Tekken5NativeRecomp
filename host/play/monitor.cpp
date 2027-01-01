@@ -23,6 +23,11 @@ std::string format(const char *f, ...) {
 }
 
 void Monitor::show(SDL_Window *game, const std::string &kind, const Second &s, const SoundStats &sound, const std::string &setup, double target_hz) {
+#ifdef __ANDROID__
+    // Android has a single window, IronGS's: the monitor is not drawn (the journal in registros/ keeps the same figures).
+    (void)game, (void)kind, (void)s, (void)sound, (void)setup, (void)target_hz;
+    return;
+#endif
     std::vector<std::string> text{format("%.1f FPS de %.0f", s.fps(), target_hz)};
     if (kind == "full") {
         const double n = std::max(s.vblanks, 1);
@@ -69,6 +74,10 @@ void Monitor::show(SDL_Window *game, const std::string &kind, const Second &s, c
 }
 
 void Badge::show(SDL_Window *game, const std::vector<std::string> &lines) {
+#ifdef __ANDROID__
+    (void)game, (void)lines;  // one window only (see Monitor::show): IronCheats' state is in the menu
+    return;
+#endif
     if (lines.empty()) return hide();
     int gw = 0, gh = 0, gx = 0, gy = 0;
     SDL_GetWindowSize(game, &gw, &gh);

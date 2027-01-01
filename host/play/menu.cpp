@@ -246,7 +246,11 @@ void Menu::build_image() {
     items_.push_back(pick("Resolución de salida", s_.output, {{"720", "1280 x 720"}, {"900", "1600 x 900"}, {"1080", "1920 x 1080"}, {"native", "La de la pantalla"}}, "La de la pantalla o la ventana. Si la pantalla no tiene ese modo, se usa el suyo."));
     items_.push_back(pick("Resolución interna", s_.scale, {{"1", "1x"}, {"1.25", "1,25x"}, {"1.5", "1,5x"}, {"1.75", "1,75x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"5", "5x"}, {"6", "6x"}, {"7", "7x"}, {"8", "8x"}},
                           "Más alta: más nitidez y más trabajo para la gráfica. No cambia la de salida. Necesita reiniciar el juego."));
+#ifdef _WIN32
     items_.push_back(pick("Tecnología gráfica", s_.api, {{"auto", "Automática"}, {"vulkan", "Vulkan"}, {"d3d12", "DirectX 12"}, {"d3d11", "DirectX 11"}},
+#else
+    items_.push_back(pick("Tecnología gráfica", s_.api, {{"auto", "Automática"}, {"vulkan", "Vulkan"}},
+#endif
                           "Automática elige la adecuada para tu gráfica. Las tres dan la misma imagen. Necesita reiniciar el juego."));
     items_.push_back(pick("Escalado a la pantalla", s_.upscale, {{"bilinear", "Bilineal"}, {"fsr", "FSR 1"}, {"lanczos", "Lanczos"}}, "Bilineal: el más ligero. FSR 1 y Lanczos: bordes más definidos, más trabajo para la gráfica. Necesita reiniciar el juego."));
     items_.push_back(pick("Nitidez", s_.sharpness, {{"off", "No"}, {"soft", "Suave"}, {"medium", "Media"}, {"strong", "Fuerte"}}, "Realza los detalles. No actúa con el escalado bilineal. Necesita reiniciar el juego."));
@@ -312,11 +316,13 @@ void Menu::build_files() {
         }});
         for (const fs::path &p : folders) items_.push_back({("[" + p.filename().string() + "]").substr(0, 76), "Abrir la carpeta", nullptr, nullptr, enter(p)});
     }
+#ifndef __ANDROID__  // Android: the disc is chosen in the launcher, with the system's picker and a lasting permission
     items_.push_back({"Usar la ventana de Windows", "Para ratón o pantalla táctil.", nullptr, nullptr, [this] {
         static const SDL_DialogFileFilter filters[] = {{"Imagen de disco", "iso;bin;img"}, {"Todos", "*"}};
         SDL_ShowOpenFileDialog(on_file, &shared_, window_, filters, 2, s_.iso.empty() ? nullptr : s_.iso.c_str(), false);
         open(Page::main, from_);
     }});
+#endif
     add_back();
 }
 
@@ -667,12 +673,31 @@ MenuResult Menu::run() {
     const bool full = s_.window != "window" && c_.capture.empty();
     SDL_Rect area{0, 0, kWidth * scale, kHeight * scale};
     if (full) SDL_GetDisplayBounds(c_.over ? SDL_GetDisplayForWindow(c_.over) : SDL_GetPrimaryDisplay(), &area);
+#ifdef __ANDROID__
+    // Android has one window. Over the game the menu draws on the game's own, which IronGS lends it; before the game, on one of its
+    // own that is closed again. Vulkan, as IronGS: no EGL surface is ever made on the window.
+    const bool borrowed = c_.over != nullptr;
+    if (borrowed) {
+        if (c_.lend_window) c_.lend_window(true);
+        window_ = c_.over;
+    } else window_ = SDL_CreateWindow(tr("Tekken 5 Native Recomp - configuración").c_str(), area.w, area.h, SDL_WINDOW_FULLSCREEN | SDL_WINDOW_VULKAN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    renderer_ = window_ ? SDL_CreateRenderer(window_, "vulkan") : nullptr;
+    if (window_ && !renderer_) renderer_ = SDL_CreateRenderer(window_, nullptr);
+    if (!renderer_) {
+        std::fprintf(stderr, "[menu] no renderer: %s\n", SDL_GetError());
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Tekken 5 Native Recomp", SDL_GetError(), nullptr);
+        if (borrowed && c_.lend_window) c_.lend_window(false);
+        else if (window_) SDL_DestroyWindow(window_);
+        return c_.in_game ? MenuResult::play : MenuResult::quit;
+    }
+#else
     if (!SDL_CreateWindowAndRenderer(tr("Tekken 5 Native Recomp - configuración").c_str(), area.w, area.h,
                                      SDL_WINDOW_HIGH_PIXEL_DENSITY | (full ? SDL_WINDOW_BORDERLESS : SDL_WINDOW_RESIZABLE) | (c_.in_game ? SDL_WINDOW_ALWAYS_ON_TOP : 0), &window_, &renderer_)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Tekken 5 Native Recomp", SDL_GetError(), nullptr);
         return c_.in_game ? MenuResult::play : MenuResult::quit;
     }
     if (full) SDL_SetWindowPosition(window_, area.x, area.y);
+#endif
     SDL_SetRenderLogicalPresentation(renderer_, kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_SetRenderVSync(renderer_, 1);
     SDL_RaiseWindow(window_);
@@ -708,6 +733,12 @@ MenuResult Menu::run() {
     }
     if (worker_.joinable()) worker_.join();
     SDL_DestroyRenderer(renderer_);
+#ifdef __ANDROID__
+    if (borrowed) {
+        if (c_.lend_window) c_.lend_window(false);
+        return result_;
+    }
+#endif
     SDL_DestroyWindow(window_);
     return result_;
 }

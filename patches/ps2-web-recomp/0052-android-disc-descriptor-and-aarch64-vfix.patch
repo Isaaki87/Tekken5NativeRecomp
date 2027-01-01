@@ -1,0 +1,74 @@
+diff --git a/runtime/include/ps2/vu_ops.hpp b/runtime/include/ps2/vu_ops.hpp
+index 5002263..2e9a8bc 100644
+--- a/runtime/include/ps2/vu_ops.hpp
++++ b/runtime/include/ps2/vu_ops.hpp
+@@ -416,12 +416,24 @@ PS2_VU_INLINE v4u vsel(v4u old, v4u now, v4u mask) { return (now & mask) | (old
+ // F7.4 (0011): the clamp of |x| to the largest finite value is a float comparison. For non-negative patterns it orders
+ // like the integer minimum, and an infinity or a NaN fails `a < top`, so it gives top as the integer minimum did. A
+ // single MINPS on x86 (SSE2 has no PMINSD); tests/vu_vfix_test.cpp checks all 2^32 inputs against the integer form.
++// AArch64 (Android): clang turns the float comparison into FMINNM, which answers a signalling NaN pattern (0x7F800001-0x7FBFFFFF,
++// ordinary large numbers for the PS2) with a NaN instead of top. NEON has the integer minimum, so the definition itself is used
++// (SMIN): the same bits as the x86 form for all 2^32 inputs (Tekken 4 Native Recomp, Androide de Acero, patch 0001).
++#if defined(__aarch64__)
++PS2_VU_INLINE v4u vfix(v4u x) {
++    const v4i a = (v4i)(x & 0x7FFFFFFFu), top = (v4i){0x7F7FFFFF, 0x7F7FFFFF, 0x7F7FFFFF, 0x7F7FFFFF};
++    const v4i clamped = __builtin_elementwise_min(a, top);
++    const v4i normal = clamped >= (v4i){0x00800000, 0x00800000, 0x00800000, 0x00800000};
++    return (x & 0x80000000u) | ((v4u)clamped & (v4u)normal);
++}
++#else
+ PS2_VU_INLINE v4u vfix(v4u x) {
+     const v4f a = (v4f)(x & 0x7FFFFFFFu), top = (v4f)(v4i){0x7F7FFFFF, 0x7F7FFFFF, 0x7F7FFFFF, 0x7F7FFFFF};
+     const v4f clamped = a < top ? a : top;
+     const v4i normal = clamped >= (v4f)(v4i){0x00800000, 0x00800000, 0x00800000, 0x00800000};
+     return (x & 0x80000000u) | ((v4u)clamped & (v4u)normal);
+ }
++#endif
+ PS2_VU_INLINE v4f vin(v4u x) { return (v4f)vfix(x); }
+ PS2_VU_INLINE v4u vout(v4f f) { return vfix((v4u)f); }
+ PS2_VU_INLINE v4f vnorm(v4f f) { return (v4f)vfix((v4u)f); }
+diff --git a/runtime/src/disc.cpp b/runtime/src/disc.cpp
+index 4491f35..6348597 100644
+--- a/runtime/src/disc.cpp
++++ b/runtime/src/disc.cpp
+@@ -5,6 +5,12 @@
+ #include <cstdio>
+ #include <cstring>
+ #include <map>
++#if defined(__ANDROID__)
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#include <cstdlib>
++#endif
+ 
+ namespace ps2::disc {
+ 
+@@ -63,6 +69,27 @@ void index_layer(std::uint32_t pvd_sector, std::uint32_t base) {
+ }
+ 
+ bool open(const std::string &path) {
++#if defined(__ANDROID__)
++    // Android: a disc chosen with the system's picker arrives as a descriptor, named /proc/self/fd/<n>. It is used as it is (a copy
++    // of it): opening that name again can be refused for files of the shared storage. pread, so no other reader moves its position.
++    int fd = -1;
++    if (path.rfind("/proc/self/fd/", 0) == 0) fd = ::dup(std::atoi(path.c_str() + 14));
++    else fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
++    struct stat st{};
++    if (fd < 0 || ::fstat(fd, &st) != 0) {
++        if (fd >= 0) ::close(fd);
++        return false;
++    }
++    return open(path, static_cast<std::uint64_t>(st.st_size), [fd](std::uint64_t offset, void *out, std::size_t bytes) {
++        std::size_t done = 0;
++        while (done < bytes) {
++            const ssize_t n = ::pread(fd, static_cast<char *>(out) + done, bytes - done, static_cast<off_t>(offset + done));
++            if (n <= 0) break;
++            done += static_cast<std::size_t>(n);
++        }
++        return done;
++    });
++#endif
+     g_file = std::fopen(path.c_str(), "rb");
+     if (!g_file) return false;
+ #if defined(_WIN32)
