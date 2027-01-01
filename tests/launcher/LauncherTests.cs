@@ -251,6 +251,7 @@ namespace T5Launcher
             Check(Meeting.Me(id).Length == 64 && Meeting.Me(id) != me, "a broken one is made again");
             string logs = Path.Combine(work, "online-logs");
             var rec = new OnlineLog(logs, "quick", s => s);
+            using (var twin = new OnlineLog(logs, "quick", s => s)) { twin.Line("x"); Check(twin.File != rec.File && File.Exists(twin.File) && File.Exists(rec.File), "two searches at once, each with its record"); twin.Discard(); }
             rec.Said("@name Eva"); rec.Said("@code AAAAA"); rec.Said("@seeking");
             string said = File.ReadAllText(CopyOf(rec.File));
             Check(said.Contains("@seeking") && !said.Contains("Eva") && !said.Contains("AAAAA"), "the record has nobody's name");

@@ -33,8 +33,13 @@ namespace T5Launcher
             this.clean = clean;
             Directory.CreateDirectory(folder);
             foreach (var old in new DirectoryInfo(folder).GetFiles("ironnet-*.txt").OrderByDescending(f => f.LastWriteTimeUtc).Skip(Keep - 1)) try { old.Delete(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            File = Path.Combine(folder, "ironnet-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + role + ".txt");
-            to = new StreamWriter(new FileStream(File, FileMode.Create, FileAccess.Write, FileShare.Read | FileShare.Delete), new UTF8Encoding(true)) { AutoFlush = true };
+            var when = DateTime.Now;
+            do  // a quick match with two discs opens two in the same second
+            {
+                File = Path.Combine(folder, "ironnet-" + when.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + role + ".txt");
+                when = when.AddSeconds(1);
+            } while (System.IO.File.Exists(File));
+            to = new StreamWriter(new FileStream(File, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete), new UTF8Encoding(true)) { AutoFlush = true };
         }
 
         public void Line(string text)
