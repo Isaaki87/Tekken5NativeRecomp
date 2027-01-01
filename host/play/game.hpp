@@ -13,6 +13,7 @@
 #include "input.hpp"
 #include "settings.hpp"
 #include "sound.hpp"
+#include "memory_log.hpp"
 #include "telemetry.hpp"
 
 #include "../isa.hpp"
@@ -42,6 +43,7 @@ class Online;
 struct Arguments {
     Online *online = nullptr;  // --online: the match being played with another computer
     std::uint64_t net_break = ~0ull;  // test
+    std::filesystem::path memory_log;
     bool online_wanted = false;
     std::filesystem::path user;
     std::string iso;
@@ -124,6 +126,7 @@ private:
     Input &input_;
     Sound sound_;
     Telemetry telemetry_;
+    std::unique_ptr<MemoryLog> memory_;  // only with --memory-log
     CardStore card_;
 #if T5_IRONCHEATS
     ironcheats::SaveGuard guard_;

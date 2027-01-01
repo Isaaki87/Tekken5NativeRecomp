@@ -282,6 +282,7 @@ bool Game::prepare(std::string &error) {
 void Game::start() {
     if (!a_.plain_scheduling) schedule_as_game();
     telemetry_.start(measure_);
+    if (!a_.memory_log.empty() && !(memory_ = std::make_unique<MemoryLog>())->start(a_.memory_log)) std::fprintf(stderr, "[play] cannot write %s\n", a_.memory_log.string().c_str()), memory_.reset();
     RunOptions run;
     parse_threads(s_.threads, run.threads);
     run.mark = a_.mark;
@@ -431,6 +432,10 @@ void Game::gs_thread() {
 
 // GS thread, after the drawing of each VBlank.
 void Game::show(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase phase) {
+    if (memory_ && frame % 32 == 0) {
+        const coregs::RenderCounters c = r.render_counters();
+        memory_->renderer({frame, c.textures_cached, c.gpu_scaled_image_bytes, c.gpu_chunks, c.gpu_submissions, c.gpu_upload_bytes, c.textures, c.scaled_refreshes});
+    }
     if (const std::uint64_t size = size_.exchange(0)) r.resize_window(static_cast<std::uint32_t>(size >> 32), static_cast<std::uint32_t>(size));
     if (aspect_changed_.exchange(false)) r.set_display_aspect(true, aspect_);
     if (shot_.exchange(false) || std::find(a_.shots.begin(), a_.shots.end(), frame) != a_.shots.end()) screenshot(r, frame, phase);
@@ -657,6 +662,7 @@ int Game::join() {
     sound_.close();
     card_.close();
     telemetry_.stop();
+    memory_.reset();
     if (a_.final_state) std::fprintf(stderr, "[t5] final state %s\n", state_line().c_str());
     const auto u = [](std::uint64_t v) { return static_cast<unsigned long long>(v); };
     std::fprintf(stderr, "[play] %s; %llu frames, %llu late VBlanks; sound: %.2f s made, %llu underruns, %llu overruns, rate %.4f..%.4f; card stored %llu times\n", ps2::halt_reason().c_str(), u(ps2::frame_count()),

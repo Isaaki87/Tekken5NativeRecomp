@@ -54,7 +54,7 @@ void complain(const std::string &spanish) {
 
 int usage() {
     std::fputs("usage: tekken5 [--iso <file>] [--user-dir <dir>] [--setup] [--fast-boot 0|1] [--diag <dir>]\n"
-               "tests: [--frames <n>] [--quit-at <n>] [--press <frame>:<button>[:<frames>]]... [--press-file <file>] [--press-file2 <file>] [--ram <frame>]... [--input-test] [--pad-test] [--window-test] [--shot <frame>]... [--pause <frame>]... [--stall <frame>:<ms>]\n"
+               "tests: [--frames <n>] [--quit-at <n>] [--press <frame>:<button>[:<frames>]]... [--press-file <file>] [--press-file2 <file>] [--ram <frame>]... [--memory-log <csv>] [--input-test] [--pad-test] [--window-test] [--shot <frame>]... [--pause <frame>]... [--stall <frame>:<ms>]\n"
                "       [--no-pace] [--mute] [--rtc <seconds since 1970>] [--mark <frame>] [--final-state] [--plain-scheduling] [--menu-capture <png>] [--menu-page <n>] [--pad-script setup|quit|restart] [--save-state <frame>:<file>]\n", stderr);
     return 2;
 }
@@ -76,6 +76,7 @@ bool parse(int argc, char **argv, Arguments &a) {
         else if (s == "--user-dir") a.user = v;
         else if (s == "--fast-boot") a.fast_boot = number() != 0;
         else if (s == "--diag") a.diagnostics = v;
+        else if (s == "--memory-log") a.memory_log = v;
         else if (s == "--frames") o.max_frames = number();
         else if (s == "--quit-at") a.quit_at = number();
         else if (s == "--mark") a.mark = number();

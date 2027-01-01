@@ -167,7 +167,7 @@ if(T5_PLAY)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     add_subdirectory("${T5_EXTERNAL}/SDL3" sdl3 EXCLUDE_FROM_ALL)
     set(T5_NET net/crypto.cpp net/noise.cpp net/invite.cpp net/protocol.cpp net/session.cpp net/udp.cpp net/link.cpp net/upnp.cpp)
-    add_executable(tekken5 play/play.cpp play/game.cpp play/online.cpp ${T5_NET} play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/monitor.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp
+    add_executable(tekken5 play/play.cpp play/game.cpp play/online.cpp ${T5_NET} play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/memory_log.cpp play/monitor.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp
         irongs_observer.cpp audit.cpp threads.cpp isa.cpp modes.cpp video_mode.cpp "${T5_SRC}/simd/cpu_features.cpp" "${T5_SRC}/disc/disc.cpp" ${T5_VU1_UNITS})
     target_include_directories(tekken5 PRIVATE "${T5_EXTERNAL}/ps2-web-recomp/runtime/src" "${T5_SRC}")
     target_link_libraries(tekken5 PRIVATE ps2game ps2runtime coregs SDL3::SDL3-static Threads::Threads)
