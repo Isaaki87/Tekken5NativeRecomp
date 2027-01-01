@@ -1,45 +1,141 @@
-# TEKKEN 5 — NATIVE RECOMP
+<p align="center"><img src="docs/assets/readme/native-recomp-header.svg" alt="Tekken 5 Native Recomp : un programme de console traverse le moteur et devient une application native moderne" width="100%"></p>
+
+<div align="center">
+
+### Recompilé. Optimisé. Préservé.
 
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Italiano](README.it.md)
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue) ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+<img src="docs/assets/readme/badge-version.svg" alt="Version stable 1.0.0" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Windows x64" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Licence Apache 2.0" height="26">
 
-**Tekken 5 sur PlayStation 2, éditions européenne (PAL) et américaine (NTSC-U), en programme natif pour Windows.**
+<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest"><img src="docs/assets/readme/download.svg" alt="Télécharger la dernière version pour Windows x64" width="420"></a>
 
-*Un projet indépendant réalisé par des fans. Ce n'est pas un produit officiel : il n'est ni affilié à Bandai Namco Entertainment ou à Sony Interactive Entertainment, ni approuvé ou pris en charge par elles.*
+**[Télécharger la dernière version](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest)** · [Comment l'installer](#installation-et-réglages) · [Notes de version](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/CHANGELOG.md)
 
-## Présentation du projet
+</div>
 
-Tekken 5 Native Recomp prend le programme original du jeu et le traduit, à l'avance, en code que votre processeur exécute directement. Ce n'est ni un émulateur ni un remake : c'est le même jeu, avec ses combattants, ses règles, sa musique et son rythme, affiché par un nouveau moteur graphique, IronGS Core.
+Tekken 5 Native Recomp transforme le programme de Tekken 5 pour PlayStation 2 en application Windows native. **Deux éditions, des triches intégrées, le jeu en ligne et un launcher pour tout**, sur un moteur conçu pour ce travail.
 
-**Il vous faut votre propre disque.** Le paquet contient le launcher, le moteur et les programmes du jeu déjà traduits. Il ne contient aucune image disque, aucun modèle, texture, son, film ou décor, et aucun BIOS : le jeu lit tout cela sur votre propre copie du disque pendant qu'il fonctionne.
+Ce n'est ni un émulateur ni un remake : le programme même du jeu a été traduit, à l'avance, en code que votre processeur exécute directement.
 
-Sont inclus, tous natifs et depuis le même disque : **Tekken 5**, **Devil Within** et les versions arcade de **Tekken 1, 2 et 3** (Arcade History).
+> [!IMPORTANT]
+> **Il vous faut votre propre copie du jeu.** Le paquet contient le launcher, le moteur et les programmes déjà traduits. Il ne contient ni image disque, ni modèles, textures, sons, films, décors ou BIOS : tout cela est lu sur votre image disque pendant que vous jouez.
+
+*Un projet indépendant réalisé par des fans. Il n'est ni affilié à Bandai Namco Entertainment ou à Sony Interactive Entertainment, ni approuvé ou pris en charge par elles.*
+
+## Sommaire
+
+- **Ce qu'il propose :** [Dual Edition](#dual-edition--deux-versions-une-expérience) · [IronCheats](#ironcheats--jouez-à-votre-façon) · [IronNet](#ironnet--une-nouvelle-dimension-multijoueur) · [Integrated Launcher](#integrated-launcher--tout-au-même-endroit) · [Contenu d'origine](#contenu-dorigine-préservé) · [Nouveautés](#nouveautés-de-la-100)
+- **Installer et jouer :** [Plateformes et configuration](#plateformes-et-configuration-requise) · [Installation](#installation-et-réglages) · [Mise à jour](#mise-à-jour-depuis-les-versions-précédentes) · [Image et commandes](#réglages-de-limage-et-commandes) · [Problèmes courants](#résolution-des-problèmes-courants) · [Limites connues](#limites-connues)
+- **Comment c'est fait :** [Ingénierie](#lingénierie-à-lintérieur) · [Performances](#performances-et-compatibilité) · [Compiler](#compiler-depuis-les-sources) · [Licences et mentions légales](#licences-crédits-et-mentions-légales)
+
+## Dual Edition : deux versions, une expérience
+
+<p align="center"><img src="docs/assets/readme/dual-edition.svg" alt="Deux disques, PAL et NTSC-U, suivent chacun leur route et se rejoignent sur une même plateforme Native Recomp" width="100%"></p>
+
+L'édition européenne et l'édition américaine du jeu, **toutes deux dans un seul téléchargement**. Rien d'autre à choisir ni à récupérer : donnez votre disque au launcher, il sait lequel c'est.
+
+| | PAL (Europe) | NTSC-U (Amérique) |
+|---|---|---|
+| Disque | SCES-53202 | SLUS-21059 |
+| Programme natif | `tekken5.exe` | `tekken5us.exe` |
+| Modes vidéo | Progressif 60 Hz, PAL 60 Hz, PAL 50 Hz | Progressif 60 Hz, NTSC 60 Hz |
+| Vos sauvegardes et réglages | `user` | `user/ntsc-u` |
+
+- **Un programme natif pour chaque édition**, et non un seul retouché pour ressembler à l'autre.
+- **Réglages et cartes mémoire séparés.** Vous pouvez utiliser les deux éditions dans la même installation, et aucune ne touche aux sauvegardes de l'autre.
+- **Image progressive par défaut** dans les deux. Les modes d'origine restent dans les paramètres.
+
+Les [images disque exactes](#plateformes-et-configuration-requise) sont indiquées plus bas. Les autres régions et versions sont refusées, et le launcher explique pourquoi.
+
+## IronCheats : jouez à votre façon
+
+<p align="center"><img src="docs/assets/readme/ironcheats.svg" alt="Un panneau de commande relié à un bouclier qui protège une carte mémoire" width="100%"></p>
+
+Des triches conçues pour ce jeu et intégrées au produit, sans outil externe. Elles sont dans le launcher et dans le menu que F1 ouvre pendant la partie.
+
+- **Vie infinie**, pour le joueur 1, le joueur 2 ou les deux.
+- **Multiplicateur de dégâts** pour chaque joueur, d'un dixième à dix fois.
+- **KO en un coup** pour chaque joueur.
+- **Temps infini** : le chronomètre du round s'arrête, et la vitesse du jeu ne change pas.
+- **Argent et personnages cachés**, depuis le menu F1. Devil Jin est l'exception : hors ligne, il faut encore l'obtenir dans le jeu.
+
+**Vos sauvegardes sont protégées.** Dès qu'une triche agit, ce que le jeu enregistre pendant cette session n'atteint pas votre carte mémoire, et l'écran le signale. Fermez le jeu : votre carte est restée telle quelle. Pour garder de l'argent ou des personnages, choisissez le changement permanent : il n'est permis que dans une session sans triches de combat, et il fait d'abord une copie vérifiée de votre carte. Vous pouvez revenir à n'importe quelle copie.
+
+Tout est désactivé tant que vous ne l'activez pas. Les triches n'agissent que dans Tekken 5, pas dans Arcade History ni dans Devil Within, et jamais en ligne.
+
+## IronNet : une nouvelle dimension multijoueur
+
+<p align="center"><img src="docs/assets/readme/ironnet.svg" alt="Deux ordinateurs échangent les boutons des joueurs et gardent la même heure" width="100%"></p>
+
+Des combats en mode Duel entre deux PC, chiffrés et **sans compte**. Les deux joueurs doivent avoir la même édition et la même version du programme.
+
+- **Partie rapide** : un bouton, et le combat commence tout seul dès qu'il y a un adversaire.
+- **Salons**, ouverts ou sur invitation. Ceux de votre réseau local apparaissent tout seuls.
+- **Invitations** par lien ou par code. Un lien n'entre jamais dans un salon sans vous le demander.
+- **Directement d'un PC à l'autre** chaque fois que c'est possible. Un service de rencontre peut relayer le combat quand ça ne l'est pas, ou quand vous voulez masquer votre adresse IP.
+- **Revanche** sans quitter le mode Duel, et personne ne peut mettre en pause au milieu d'un combat.
+- **Tous les personnages sont ouverts** en ligne, quoi que vous ayez débloqué. Votre carte mémoire n'est pas touchée et les triches sont désactivées.
+- **Une bibliothèque maison**, prête pour d'autres projets Native Recomp.
+
+> [!WARNING]
+> **Il n'y a pas de serveur public à ce jour.** Sans lui, IronNet trouve des joueurs sur votre propre réseau. Pour en trouver sur Internet, il faut un service de rencontre, que toute communauté peut héberger ; sa ligne se colle dans Online, Plus d'options : [comment en héberger un](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
+>
+> **Ce n'est pas certifié sur l'Internet réel.** Les tests ont été faits avec deux copies du jeu sur un seul PC et des connexions simulées, bonnes, lentes et avec pertes. Cela ne vaut pas deux joueurs dans deux maisons : ni deux PC séparés ni l'Internet réel n'ont été testés.
+
+### Retard, Rollback et Adaptatif
+
+<p align="center"><img src="docs/assets/readme/ironnet-sync.svg" alt="Delay (Retard) attend chaque bouton ; Rollback revient en arrière et répète deux images quand l'un d'eux arrive tard ; Adaptive (Adaptatif) ne change de méthode qu'entre deux combats" width="100%"></p>
+
+- **Retard, ou Delay (recommandé).** Les deux PC attendent quelques images les boutons de l'autre. C'est l'image la plus stable. Le retard est mesuré tout seul, ou vous pouvez le fixer à la main.
+- **Rollback (expérimental).** Moins de retard. Quand un bouton arrive tard, le jeu revient en arrière, le remet à sa place et répète ces images : l'image peut donc saccader.
+- **Adaptatif, ou Adaptive (expérimental).** Commence avec Retard et peut passer à Rollback entre deux combats, jamais pendant, si aucun des deux PC ne montrerait de saccades. Dans nos tests, il est presque toujours resté sur Retard.
+
+Rollback et Adaptatif demandent plus de processeur et ne servent que si les deux joueurs choisissent le même dans Online, Plus d'options. Sinon, le combat utilise Retard.
+
+Si vous jouez sans un service de rencontre qui la masque, votre adversaire peut voir votre adresse IP, car les deux PC se connectent directement.
+
+## Integrated Launcher : tout au même endroit
+
+<p align="center"><img src="docs/assets/readme/integrated-launcher.svg" alt="Un bouton central pour jouer, relié au disque, à l'image, au benchmark, à la protection, au réseau, à la carte mémoire, aux mises à jour et aux réglages" width="100%"></p>
+
+Aucune connaissance technique n'est nécessaire pour jouer. Le launcher est livré avec le jeu, parle **cinq langues** et s'utilise à la **manette, au clavier ou à la souris**.
+
+- **Vos disques** : il les trouve, les vérifie et reconnaît l'édition.
+- **Votre image** : mode vidéo, format, mise à l'échelle, résolution interne et résolution de sortie, chacun séparément.
+- **IronAdvisor** : la page *Benchmark* mesure votre PC et conseille des réglages.
+- **IronCheats et IronNet** : chacun a sa page.
+- **Vos sauvegardes** : des copies de la carte mémoire, et un retour possible à chacune.
+- **Mises à jour** : installées depuis le launcher, avec *Restaurer la version* pour revenir à celle que vous aviez.
+- **En cas de problème** : un rapport de diagnostic sans votre nom, ni celui de votre PC, ni vos sauvegardes.
+
+Ce que seul un expert changerait se trouve dans **Options avancées**, à l'écart tant que vous ne le demandez pas.
+
+## Contenu d'origine, préservé
+
+<p align="center"><img src="docs/assets/readme/original-content.svg" alt="Cinq capsules de verre conservent les jeux du disque : 1, 2, 3, 5 et DW" width="100%"></p>
+
+Tout vient du même disque et fonctionne en natif : **Tekken 5**, **Devil Within** et **Arcade History**, avec les versions arcade de **Tekken 1, Tekken 2 et Tekken 3**.
+
+Le but est de conserver l'expérience d'origine, pas de la remplacer par notre propre version des règles. Les personnages, les temps, les décisions de l'ordinateur et la musique sont l'œuvre du programme d'origine.
+
+Ces modes ont été ouverts et joués dans nos tests, mais tous les parcours n'ont pas été terminés du début à la fin dans chaque édition. **StarBlade** n'est pas disponible : si vous le choisissez, le jeu le signale et Tekken 5 redémarre.
 
 ## Nouveautés de la 1.0.0
 
-- **L'édition américaine.** NTSC-U (SLUS-21059) a son propre programme natif à côté de celui de PAL. Le launcher reconnaît votre disque tout seul.
-- **Jeu en ligne avec IronNet.** Des duels entre deux PC, chiffrés et sans compte : partie rapide, salons et invitations. Lisez d'abord [ce qui a été testé et ce qui ne l'a pas été](#jeu-en-ligne--ironnet).
-- **Image progressive d'origine.** Les deux éditions démarrent en progressif 60 Hz. Les modes originaux, PAL 50 Hz compris, restent dans les paramètres.
-- **Nouveau launcher**, avec un menu principal, des pages pour tout et une utilisation complète à la souris, au clavier ou à la manette. Les réglages techniques restent à l'écart tant que vous ne les demandez pas.
-- **Moins de travail pour le processeur** : environ un dixième de moins sur le fil principal, mesuré sur le PC de test, avec la même image et le même son.
+- **L'édition NTSC-U**, avec son propre programme natif.
+- **IronNet**, avec partie rapide, salons et invitations.
+- **Progressif 60 Hz par défaut** dans les deux éditions.
+- **Nouveau launcher**, avec les réglages techniques à l'écart.
+- **Environ un dixième de travail en moins** pour le fil principal du processeur, mesuré sur le PC de test, avec la même image et le même son.
 - **Burning Temple** : la brume de chaleur couvre toute l'image, sans coupure au milieu.
 - **Démarrage plus fiable** : si un autre programme a pris la mémoire nécessaire au jeu, celui-ci réessaie tout seul et, s'il ne peut pas démarrer, vous dit pourquoi.
 
 Tout figure dans la [liste complète des changements](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/CHANGELOG.md) (en anglais).
 
-## Compatibilité PAL et NTSC-U
+## Plateformes et configuration requise
 
-| | PAL (Europe) | NTSC-U (Amérique) |
-|---|---|---|
-| Disque | SCES-53202 | SLUS-21059 |
-| SHA-256 de l'image | `aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce` | `a4bf7db314137b8238578a544fe960221da3040f3f4fd4f493de4bb7ef24d7fc` |
-| Modes d'image | Progressif 60 Hz, PAL 60 Hz, PAL 50 Hz | Progressif 60 Hz, NTSC 60 Hz |
-| Vos sauvegardes et réglages | `user` | `user/ntsc-u` |
-
-L'image doit être complète et non modifiée. Les autres régions et versions sont refusées, et le launcher explique pourquoi. Vous pouvez utiliser les deux éditions dans la même installation ; chacune a sa propre carte mémoire. En ligne, les deux joueurs ont besoin de la même édition.
-
-## Configuration requise
+**Windows x64** est la plateforme publiée aujourd'hui. Il n'existe pas de version pour d'autres systèmes.
 
 | | |
 |---|---|
@@ -52,9 +148,16 @@ L'image doit être complète et non modifiée. Les autres régions et versions s
 
 Il n'y a rien d'autre à installer, et les droits d'administrateur ne sont pas nécessaires. Cette configuration découle de ce que le programme utilise : la vitesse sur des PC modestes n'a pas été mesurée.
 
+Votre image disque doit être complète et non modifiée. Voici le SHA-256 de chaque édition :
+
+| Édition | SHA-256 de l'image |
+|---|---|
+| PAL, SCES-53202 | `aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce` |
+| NTSC-U, SLUS-21059 | `a4bf7db314137b8238578a544fe960221da3040f3f4fd4f493de4bb7ef24d7fc` |
+
 ## Installation et réglages
 
-1. Téléchargez `Tekken5NativeRecomp-v1.0.0-Windows-x64.zip` depuis [Releases](https://github.com/Isaaki87/Tekken5NativeRecomp/releases). Vous pouvez le vérifier avec `SHA256SUMS.txt`.
+1. Téléchargez `Tekken5NativeRecomp-v1.0.0-Windows-x64.zip` depuis [Releases](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest). Vous pouvez le vérifier avec `SHA256SUMS.txt`.
 2. Extrayez le zip entier dans un dossier où vous pouvez écrire, par exemple `C:\Jeux\Tekken5NativeRecomp`. N'utilisez pas `Program Files`.
 3. Ouvrez `Tekken5Launcher.exe`.
 4. Choisissez votre image disque, ou laissez le launcher la chercher. La première fois, il vérifie l'image entière, ce qui prend quelques secondes.
@@ -68,15 +171,17 @@ Avec [RecompLauncher](https://recomplauncher.com), vous pouvez installer et lanc
 
 ## Mise à jour depuis les versions précédentes
 
+<p align="center"><img src="docs/assets/readme/updates.svg" alt="Un paquet de mise à jour, une carte mémoire derrière un bouclier et un chemin de retour vers la version précédente" width="100%"></p>
+
 - **Depuis la 0.2.0, la 0.1.0 ou la 0.0.2 :** ouvrez le launcher. Il trouve cette version, la vérifie et l'installe. Vos sauvegardes, vos réglages, la langue et le disque sont conservés.
 - **Depuis la 0.0.1 :** téléchargez le zip et **extrayez-le par-dessus votre dossier de la 0.0.1**. Votre dossier `user` est conservé.
 - **Revenir en arrière :** dans Mises à jour, *Restaurer la version* revient à celle que vous aviez, qui reste installée à côté de la nouvelle.
 
+**Chaque mise à jour est signée.** Le launcher vérifie la signature et chaque fichier avant de l'utiliser, et rien ne change avant la fin : en cas d'échec, votre version reste telle quelle.
+
 Deux choses changent avec la mise à jour : l'image démarre en progressif 60 Hz et les réglages techniques sont masqués. Les deux se changent dans les paramètres. Pour plus de tranquillité, faites d'abord une copie dans Paramètres, Carte mémoire.
 
-Toutes les mises à jour sont signées. Le launcher vérifie la signature et chaque fichier avant de s'en servir, et rien ne change avant la fin : en cas d'échec, votre version reste telle quelle.
-
-## Réglages graphiques et performances
+## Réglages de l'image et commandes
 
 - **Résolution interne** : la finesse avec laquelle le jeu est dessiné, de x1 (celle de la PlayStation 2) à x8. C'est ce qui demande le plus à la carte graphique.
 - **Résolution de sortie** : la taille de l'écran ou de la fenêtre. Elle est indépendante de la résolution interne.
@@ -84,34 +189,17 @@ Toutes les mises à jour sont signées. Le launcher vérifie la signature et cha
 - **Format d'image** : 4:3, comme l'original ; 16:9, avec la vue large du jeu lui-même ; ou remplir l'écran.
 - **Mode vidéo** : le progressif 60 Hz est conseillé. Le mode PAL 50 Hz tourne à la vitesse originale de ce mode, comme sur la console.
 
-Si le jeu est lent, baissez d'abord la résolution interne, puis utilisez Bilinéaire. **Benchmark** le fait pour vous en 30 à 90 secondes et ne change rien sans votre accord. Burning Temple et Moonlit Wilderness sont les décors les plus lourds.
+Si le jeu est lent, baissez d'abord la résolution interne, puis utilisez Bilinéaire. Burning Temple et Moonlit Wilderness sont les décors les plus lourds. La technologie graphique, la synchronisation de l'image, le retard du son et le mode du processeur sont dans Paramètres, Système, **Options avancées** ; le choix automatique convient à presque tout le monde.
 
-Dans Paramètres, Système, les **Options avancées** affichent les réglages techniques : technologie graphique (Vulkan, DirectX 12 ou 11), synchronisation de l'image, retard du son et mode du processeur. Le choix automatique convient à presque tout le monde, et les trois technologies graphiques donnent la même image.
+| Touche ou bouton | Action |
+|---|---|
+| W A S D, U I O, J K L, Entrée | Directions, boutons et START. Tout peut être changé |
+| F1, ou L3 + R3 sur la manette | Menu de réglages du jeu |
+| F11 ou Alt + Entrée | Fenêtre ou plein écran |
+| F12 | Capture d'écran, dans `user/capturas` |
+| START + SELECT, dans Arcade History | Retour à Tekken 5 |
 
-## Jeu en ligne : IronNet
-
-IronNet propose des duels entre deux joueurs qui ont la même édition et la même version du programme. Le combat est chiffré, va directement d'un PC à l'autre chaque fois que c'est possible et ne demande aucun compte. Tous les combattants sont disponibles en ligne, quoi que vous ayez débloqué. Votre carte mémoire n'est pas touchée et les triches sont désactivées.
-
-- **Partie rapide** cherche un adversaire, et le combat commence tout seul.
-- **Créer un salon** en ouvre un que les autres voient sur votre réseau et rejoignent d'un clic, ou un salon privé sur invitation.
-- **Rejoindre avec une invitation** accepte le lien ou le code que votre adversaire vous envoie. Un lien n'entre jamais dans un salon sans vous demander.
-
-**Cette version n'a pas de serveur public.** Sans lui, IronNet trouve des joueurs sur votre propre réseau. Pour en trouver par Internet, il faut un *service de rencontre*, que toute communauté peut héberger : collez sa ligne dans Online, Plus d'options. [Comment en héberger un](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md) (en anglais).
-
-**Ce qui a été testé :** des combats complets entre deux copies du jeu sur un même PC, en simulant des lignes bonnes, lentes et avec des pertes. **Ce qui ne l'a pas été :** deux PC distincts, ni l'Internet réel. Le jeu en ligne n'est donc pas certifié par Internet, et vos retours nous intéressent.
-
-Votre adversaire peut voir votre adresse IP, car les deux PC se connectent directement. Avec un service de rencontre, vous pouvez la masquer dans Plus d'options ; le combat passe alors par ce service.
-
-## Rollback et Adaptatif : limites
-
-**Retard** est la façon normale de jouer, et celle que nous conseillons : chaque PC attend les boutons de l'autre et l'image est la plus stable. Le retard est mesuré et choisi tout seul.
-
-Deux autres méthodes se trouvent dans Online, Plus d'options ; elles sont **expérimentales** :
-
-- **Rollback** : moins de retard, mais quand un bouton arrive tard, le jeu corrige ce qui avait déjà été affiché, et l'image peut saccader.
-- **Adaptatif** : commence avec Retard et peut passer à Rollback entre deux combats, jamais pendant un combat, si aucun des deux PC ne devait saccader. Dans nos tests, il est presque toujours resté sur Retard.
-
-Elles ne servent que si les deux joueurs choisissent la même ; sinon, le combat utilise Retard. Elles demandent plus de processeur que Retard. Elles n'ont été testées qu'avec des lignes simulées sur un seul PC.
+Les manettes sont reconnues dès qu'on les branche, avec les vibrations et pour deux joueurs.
 
 ## Résolution des problèmes courants
 
@@ -125,29 +213,106 @@ Elles ne servent que si les deux joueurs choisissent la même ; sinon, le combat
 - **Personne n'apparaît en ligne.** Les deux joueurs ont besoin de la même version, de la même édition et de la page Online ouverte. Autorisez le jeu dans le pare-feu de Windows, pour les réseaux privés seulement.
 - **La carte mémoire.** Le jeu garde sa propre copie de secours. Paramètres, Carte mémoire, permet de revenir à une copie antérieure.
 
-Pour signaler un problème, ouvrez un [ticket](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) avec le fichier créé par Paramètres, Système, *Rapport de diagnostic*. Il ne contient ni votre nom, ni celui de votre PC, ni vos sauvegardes.
-
-## Commandes
-
-| Touche ou bouton | Action |
-|---|---|
-| W A S D, U I O, J K L, Entrée | Directions, boutons et START. Tout peut être changé |
-| F1, ou L3 + R3 sur la manette | Menu de réglages du jeu |
-| F11 ou Alt + Entrée | Fenêtre ou plein écran |
-| F12 | Capture d'écran, dans `user/capturas` |
-| START + SELECT, dans Arcade History | Retour à Tekken 5 |
-
-Les manettes sont reconnues dès qu'on les branche, avec les vibrations et pour deux joueurs.
+Pour signaler un problème, ouvrez un [ticket](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) avec le fichier créé par Paramètres, Système, *Rapport de diagnostic*.
 
 ## Limites connues
 
 - Testé sur un PC de bureau sous Windows 11 (Ryzen 7 5700X3D, NVIDIA RTX 4080 SUPER) ; les versions précédentes, aussi sur une ROG Ally X. Non certifié sous Windows 10, sur un Windows fraîchement installé, avec une carte Intel ou avec d'autres cartes AMD.
-- Jeu en ligne : voir plus haut. Non testé entre des PC distincts ni par l'Internet réel.
-- **StarBlade** n'est pas disponible. Si vous le choisissez, le jeu le signale et Tekken 5 redémarre.
-- Les triches n'agissent que dans Tekken 5, pas dans Devil Within ni dans les jeux d'arcade. Tant qu'elles sont utilisées, rien n'est enregistré sur la carte mémoire.
+- Jeu en ligne : non testé entre des PC séparés ni sur l'Internet réel, et il n'y a pas de serveur public. Rollback et Adaptatif sont expérimentaux.
+- La triche qui ouvre les personnages cachés n'ouvre pas Devil Jin.
+- Arcade History et Devil Within : tous les parcours n'ont pas été terminés dans chaque édition. StarBlade n'est pas disponible.
 - Il n'y a pas de mode progressif 50 Hz : le jeu original n'en a pas.
 - Changer le format d'image demande de redémarrer le jeu.
 - Windows uniquement.
+
+## L'ingénierie à l'intérieur
+
+À partir d'ici, cette page s'adresse à qui veut savoir comment cela fonctionne.
+
+### Native Recomp Engine
+
+<p align="center"><img src="docs/assets/readme/native-recomp-engine.svg" alt="Schéma : EE, VU0 et VU1 passent par le code recompilé ; les services du système par le HLE ; l'interpréteur est le secours ; tout se rejoint dans un seul moteur" width="100%"></p>
+
+Plusieurs façons de faire fonctionner la même console, qui coopèrent dans un seul moteur :
+
+- **La recompilation exacte** est la principale. Le programme du processeur central, l'Emotion Engine (EE), est traduit à l'avance, avec les programmes connus de ses deux unités vectorielles : les quatre de VU0 et presque tous ceux de VU1.
+- **Le HLE sélectif** (émulation de haut niveau : faire ce que fait une fonction au lieu de l'exécuter) est réservé aux services système de la console. Il ne sert que là où le comportement est compris et vérifié. **Dans la 1.0.0, rien de la logique du jeu n'est remplacé de cette façon.**
+- **L'interpréteur de secours** exécute ce qui n'a pas de version native : le processeur d'entrées-sorties de la console et tout programme vectoriel absent de l'inventaire. C'est le cas de deux programmes rares de VU1 en PAL. Le résultat est le même, à un coût plus élevé.
+
+Chaque changement du moteur est comparé à la version exacte : image, son et état de la console, image par image dans les scènes testées.
+
+### IronGS
+
+<p align="center"><img src="docs/assets/readme/irongs.svg" alt="Un noyau graphique à trois branches : DirectX 11, DirectX 12 et Vulkan" width="100%"></p>
+
+IronGS reproduit le Graphics Synthesizer, la puce graphique de la PlayStation 2. C'est **un seul noyau partagé avec trois sorties**, pas trois moteurs différents : DirectX 11, DirectX 12 et Vulkan ont donné la même image dans nos comparaisons.
+
+- Résolution interne de x1 à x8, avec des paliers fractionnaires (x1,25, x1,5 et x1,75), et résolution de sortie à part.
+- Sortie progressive, sans l'effet de peigne de la vidéo entrelacée.
+- Transferts vers la carte graphique organisés pour ne pas avoir à l'attendre, et mémoire des textures limitée.
+- Le choix automatique prend la première technologie que votre carte prend en charge.
+
+### Mise à l'échelle de l'image
+
+<p align="center"><img src="docs/assets/readme/image-scaling.svg" alt="Le même emblème dessiné avec peu de pixels, avec plus de pixels et avec des bords nets" width="100%"></p>
+
+| | Ce que cela fait |
+|---|---|
+| Résolution interne | La taille à laquelle le jeu est réellement dessiné. Plus de résolution, c'est plus de vrai détail, et plus de travail |
+| Paliers entiers, de x1 à x8 | Chaque pixel d'origine devient un nombre entier de pixels |
+| Paliers fractionnaires, de x1,25 à x1,75 | Des étapes intermédiaires, pour les cartes qui ne tiennent pas x2 |
+| Résolution de sortie | La taille de votre fenêtre ou de votre écran |
+| Filtre de mise à l'échelle | Passe de l'une à l'autre : Bilinéaire, FSR 1 (reconstruit les bords) ou Lanczos |
+| Netteté et FXAA | Facultatifs : l'une fait ressortir le détail, avec FSR 1 ou Lanczos ; l'autre adoucit les bords crénelés |
+
+**IronScaler**, notre propre filtre de reconstruction, est une expérience de laboratoire. Il n'a pas atteint ses objectifs de qualité et **ne fait pas partie de la 1.0.0**.
+
+### Multi-SIMD
+
+<p align="center"><img src="docs/assets/readme/multi-simd.svg" alt="Un processeur avec trois façons d'exécuter : SSE2, SSE4.1 et AVX2, qui traite deux fois plus de données à la fois" width="100%"></p>
+
+Les instructions vectorielles font plusieurs calculs à la fois. Le programme contient son code compilé pour **SSE2, SSE4.1 et AVX2**, et prend au démarrage la meilleure version que votre processeur et Windows acceptent. Les processeurs anciens peuvent l'exécuter, et les récents tirent parti de ce qu'ils ont. Les trois donnent le même résultat ; la vitesse sur d'anciens processeurs n'a pas été mesurée.
+
+### PGO : optimisation guidée par profil
+
+<p align="center"><img src="docs/assets/readme/pgo.svg" alt="De tous les chemins du programme, le plus utilisé est éclairé et va tout droit" width="100%"></p>
+
+On joue avec une compilation spéciale qui compte les chemins pris par le programme. Le compilateur se sert ensuite de ce profil pour rapprocher le code qui s'exécute ensemble, favoriser les chemins fréquents et éviter des sauts inutiles. Ce qui est calculé ne change pas. Le gain figure dans les [mesures](#performances-et-compatibilité), et la méthode dans [docs/PGO.md](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/PGO.md).
+
+### IronAdvisor
+
+<p align="center"><img src="docs/assets/readme/ironadvisor.svg" alt="Une jauge mesure le PC et désigne l'une des trois options" width="100%"></p>
+
+Il est derrière la page **Benchmark**. Il joue les mêmes secondes d'un combat avec chaque technologie graphique, mesure votre PC et conseille technologie, résolution et mise à l'échelle. Il lui faut de 30 à 90 secondes et il ne change rien sans votre accord. C'est un bon point de départ, pas une promesse : un décor plus lourd peut demander plus que ce qui a été mesuré.
+
+### Son et synchronisation
+
+<p align="center"><img src="docs/assets/readme/audio-sync.svg" alt="Deux horloges qui concordent, avec une onde sonore stable entre elles" width="100%"></p>
+
+La console et votre PC ont des horloges différentes. Le moteur maintient le jeu à la fréquence d'origine de chaque mode et fait suivre le son : la vitesse de lecture est ajustée d'un demi pour cent au plus, et celle du jeu jamais. L'image peut attendre l'écran ou non, selon votre choix, et une courte file absorbe les pauses de la carte graphique. Cela réduit le risque de coupures et de mouvement irrégulier ; aucun système ne peut les exclure sur tous les PC.
+
+## Performances et compatibilité
+
+<p align="center"><img src="docs/assets/readme/performance.svg" alt="Travail du fil principal par image : 5,30, 5,53 et 3,86 millisecondes, sur les 16,67 disponibles à 60 Hz" width="100%"></p>
+
+Le code natif, un moteur de rendu plus léger et une mémoire limitée laissent de la marge sur notre PC de test. Le graphique montre le travail du fil principal pour une image typique (médiane), en millisecondes, face au temps disponible à 60 Hz. Moins, c'est mieux.
+
+| Version 1.0.0, à vitesse normale et avec le son | Graphismes et processeur | Travail par image | Images en retard |
+|---|---|---|---|
+| PAL, Survie | DirectX 12, AVX2 | 5,30 ms | 0 sur 600 |
+| PAL, Contre-la-montre | DirectX 11, SSE2 | 5,53 ms | 0 sur 600 |
+| NTSC-U, Tekken 1 | Vulkan, AVX2 | 3,86 ms | 0 sur 549 |
+
+Ce que le PGO a apporté à lui seul lors de son ajout (version 1.0.0-dev.2, Vulkan choisi automatiquement, AVX2, à 60 Hz) :
+
+| Scène | Sans PGO | Avec PGO |
+|---|---|---|
+| PAL, Survie | 6,45 ms | 5,62 ms |
+| NTSC-U, un combat | 6,31 ms | 5,41 ms |
+
+**Conditions :** Ryzen 7 5700X3D, NVIDIA RTX 4080 SUPER, Windows 11, résolution interne x1, progressif 60 Hz, en fenêtre, sur des scènes d'une dizaine de secondes. Les fils qui préparent et dessinent l'image travaillent à part et ne sont pas dans ces chiffres.
+
+Ces chiffres ne décrivent que ce PC. Ils ne disent pas comment le jeu fonctionne sur des consoles portables, d'anciens PC ou d'autres cartes graphiques, et nous n'affirmons pas qu'il fonctionne sur tous. Si le vôtre est moins puissant, la résolution interne est la première chose à baisser, et **Benchmark** le fait pour vous.
 
 ## Compiler depuis les sources
 
@@ -155,7 +320,7 @@ Le dépôt ne contient pas de code du jeu. Les programmes publiés sont compilé
 
 ## Licences, crédits et mentions légales
 
-Le code propre au projet est publié sous licence Apache 2.0 ([LICENSE](LICENSE)). Il s'appuie sur ps2-web-recomp (MIT), IronGS Core (Apache-2.0 et MIT) et SDL3 (Zlib), et comprend le compilateur de shaders DirectX et les bibliothèques Visual C++ de Microsoft. [NOTICE](NOTICE) énumère tous les composants, et leurs licences sont dans le dossier `licenses` de la version.
+Le code propre au projet est sous licence Apache 2.0 ([LICENSE](LICENSE)). Il s'appuie sur ps2-web-recomp (MIT), IronGS Core (Apache-2.0 et MIT) et SDL3 (Zlib), et inclut le DirectX Shader Compiler et le runtime Visual C++ de Microsoft. [NOTICE](NOTICE) énumère tous les composants, et leurs licences sont dans le dossier `licenses` de la version. Les illustrations de cette page ont été dessinées pour le projet et ne contiennent rien du jeu.
 
 Les programmes du jeu traduits (`tekken5.exe` et `tekken5us.exe`) dérivent des exécutables originaux. Ils ne sont couverts ni par la licence de ce projet ni par aucune licence libre.
 
