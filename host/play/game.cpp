@@ -70,9 +70,12 @@ void schedule_game_thread(int thread) {
 #endif
 }
 
-// This program's file, UTF-8; "" when unknown.
+// This program's file, UTF-8; "" when unknown. Android: none, the game is a library inside the app's process (and IronGS
+// compiles its shaders in the same process, without a helper).
 std::string own_path() {
-#ifdef _WIN32
+#if defined(__ANDROID__)
+    const std::u8string text;
+#elif defined(_WIN32)
     std::wstring name(32768, L'\0');
     name.resize(GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size())));
     const auto text = std::filesystem::path(name).u8string();
@@ -259,12 +262,21 @@ bool Game::prepare(std::string &error) {
 
     int width = s_.window_width, height = s_.window_height;
     output_size(s_, width, height);
+#ifdef __ANDROID__
+    // The whole screen, always. A Vulkan window: SDL makes no EGL surface on it, so IronGS and, with the game stopped, the menu's
+    // Vulkan renderer can take turns on it.
+    window_ = SDL_CreateWindow("Tekken 5 Native Recomp", width, height, SDL_WINDOW_FULLSCREEN | SDL_WINDOW_VULKAN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+#else
     window_ = SDL_CreateWindow("Tekken 5 Native Recomp", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+#endif
     if (!window_) {
         error = SDL_GetError();
         return false;
     }
-#ifdef _WIN32
+#if defined(__ANDROID__)
+    native_ = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr);  // ANativeWindow*
+    std::fprintf(stderr, "[play] Android window %p\n", native_);
+#elif defined(_WIN32)
     native_ = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
 #else
     {  // Linux: IronGS makes its Vulkan surface on the Wayland surface or the X11 window SDL made
@@ -283,7 +295,9 @@ bool Game::prepare(std::string &error) {
         if (linux_window_.display && linux_window_.window) native_ = &linux_window_;
     }
 #endif
+#ifndef __ANDROID__
     if (s_.window != "window") set_window_mode(s_.window);
+#endif
     SDL_SyncWindow(window_);
     set_aspect(s_.aspect);
     measure_ = s_.diagnostics || !a_.diagnostics.empty();
@@ -311,6 +325,9 @@ void Game::start() {
     parse_threads(s_.threads, run.threads);
     run.mark = a_.mark;
     if (!a_.plain_scheduling) run.on_thread = schedule_game_thread;
+    run.on_gs_idle = [this] {
+        if (renderer_now_) service_window(*renderer_now_);
+    };
     runner_ = std::make_unique<Runner>(run);
     ps2::g_options.on_vblank = [this] { vblank(); };
     began_ = Clock::now();
@@ -433,6 +450,7 @@ void Game::gs_thread() {
     // Automatic and Vulkan was not possible here: the shaders of the one in use, for the next start.
     if (s_.api == "auto" && !std::getenv("COREGS_HW_API") && renderer.device_report().api != "vulkan") seed_package_shaders(user_, renderer.device_report().api);
     std::fprintf(stderr, "[play] IronGS on %s, scale %u, %s, window %dx%d\n", device_.c_str(), options.scale, std::getenv("COREGS_PRESENT_MODE"), w, h);
+    renderer_now_ = &renderer;
     {
         IronGsObserver observer(renderer);
         observer.set_after_vblank([&](std::uint64_t frame, coregs::PresentPhase phase) { show(renderer, frame, phase); });
@@ -448,9 +466,50 @@ void Game::gs_thread() {
     const auto u = [](std::uint64_t v) { return static_cast<unsigned long long>(v); };
     std::fprintf(stderr, "[play] presents %llu: shown %llu, not shown %llu, failed %llu, black %llu, held %llu, dropped %llu, swapchains %llu, path %s\n", u(st.presents), u(st.presents_shown),
                  u(st.presents_not_shown), u(st.presents_failed), u(st.black_presents), u(st.held_presents), u(st.dropped_frames), u(st.swapchain_recreations), st.present_path);
+    renderer_now_ = nullptr;
     renderer.wait_idle();
-    renderer.detach_window();
-    finished_ = true;
+    if (renderer.has_window()) renderer.detach_window();
+    {
+        const std::lock_guard lock(m_);
+        finished_ = true;
+    }
+    wake_.notify_all();
+}
+
+void Game::lend_window(bool lend) {
+    std::unique_lock lock(m_);
+    if (finished_ || lent_ == lend) return;
+    lend_request_ = lend ? 1 : 2;
+    wake_.notify_all();
+    ps2::wake_render_thread();  // the GS thread may be waiting for work
+    wake_.wait_for(lock, std::chrono::seconds(3), [this, lend] { return lent_ == lend || finished_; });
+    if (lent_ != lend) std::fprintf(stderr, "[play] the GS thread did not %s the window in time\n", lend ? "let go" : "take back");
+}
+
+void Game::service_window(coregs::Renderer &r) {
+    const int want = lend_request_.exchange(0);
+    if (!want) return;
+    std::string error;
+    if (want == 1) {
+        r.wait_idle();
+        if (r.has_window()) r.detach_window();
+    } else {
+        void *native = native_;
+#ifdef __ANDROID__
+        native = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr);  // a new surface after the app came back
+        native_ = native;
+#endif
+        int w = 0, h = 0;
+        SDL_GetWindowSizeInPixels(window_, &w, &h);
+        if (!native || !r.attach_window(native, static_cast<std::uint32_t>(w), static_cast<std::uint32_t>(h), error))
+            std::fprintf(stderr, "[play] IronGS could not take the window back: %s\n", native ? error.c_str() : "no surface");
+        else r.set_display_aspect(true, aspect_);
+    }
+    {
+        const std::lock_guard lock(m_);
+        lent_ = want == 1;
+        lent_now_ = lent_;
+    }
     wake_.notify_all();
 }
 
@@ -460,6 +519,11 @@ void Game::show(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase p
     if (memory_ && frame % 32 == 0) {
         const coregs::RenderCounters c = r.render_counters();
         memory_->renderer({frame, c.textures_cached, c.gpu_scaled_image_bytes, c.gpu_chunks, c.gpu_submissions, c.gpu_upload_bytes, c.textures, c.scaled_refreshes});
+    }
+    service_window(r);
+    if (lent_now_) {  // the menu or the system has the window
+        shown_ = {};
+        return;
     }
     if (const std::uint64_t size = size_.exchange(0)) r.resize_window(static_cast<std::uint32_t>(size >> 32), static_cast<std::uint32_t>(size));
     if (aspect_changed_.exchange(false)) r.set_display_aspect(true, aspect_);

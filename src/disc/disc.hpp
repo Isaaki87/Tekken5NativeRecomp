@@ -49,6 +49,14 @@ public:
 
 private:
     std::ifstream in_;
+#if defined(__ANDROID__)
+    int fd_ = -1;  // Android: the disc is read with pread on a descriptor (disc.cpp)
+public:
+    ~Iso();
+    Iso(const Iso &) = delete;
+    Iso &operator=(const Iso &) = delete;
+private:
+#endif
     std::uint64_t size_{};
     std::vector<File> files_;
 };

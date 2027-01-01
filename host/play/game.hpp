@@ -97,6 +97,9 @@ public:
     void screenshot_next() { shot_ = true; }
     void set_volume(int percent) { sound_.set_volume(percent); }
     void set_window_mode(const std::string &mode);
+    // Android: IronGS lets the window go (the menu draws on it, or the app leaves the screen) and takes it back. Any thread;
+    // returns when the GS thread has done it (or after 3 s).
+    void lend_window(bool lend);
     Telemetry &telemetry() { return telemetry_; }
     SoundStats sound() const { return sound_.stats(); }
     void set_monitor(bool on) { watched_ = on; }  // the core's clock is only measured for somebody
@@ -110,6 +113,7 @@ public:
 
 private:
     void gs_thread();
+    void service_window(coregs::Renderer &r);  // GS thread: a pending lend_window()
     void fail(const std::string &why);
     void show(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase phase);
     void screenshot(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase phase);
@@ -135,9 +139,13 @@ private:
 #endif
     SDL_Window *window_ = nullptr;
     void *native_ = nullptr;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
     coregs::LinuxWindow linux_window_;  // what native_ points to outside Windows (X11 or Wayland)
 #endif
+    std::atomic<int> lend_request_{0};  // 1: let the window go, 2: take it back
+    bool lent_ = false;                  // under m_
+    std::atomic<bool> lent_now_{false};
+    std::atomic<coregs::Renderer *> renderer_now_{nullptr};  // GS thread's, while the game runs
     std::thread gs_, shots_;
     std::unique_ptr<Runner> runner_;
     IsaChoice isa_;

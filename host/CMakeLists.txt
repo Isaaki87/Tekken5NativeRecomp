@@ -175,14 +175,29 @@ if(T5_PLAY)
         set(${off} OFF CACHE BOOL "" FORCE)
     endforeach()
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    if(ANDROID)
+        # Android: SDL's Java (SDLActivity) loads libSDL3.so and then the game's library; both editions share one SDL.
+        set(SDL_SHARED ON CACHE BOOL "" FORCE)
+        set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+    endif()
     add_subdirectory("${T5_EXTERNAL}/SDL3" sdl3 EXCLUDE_FROM_ALL)
-    # Linked after everything else; play/layout.cpp, the last of the host's own, keeps the game's data in its place.
-    set(IRONNET_TESTS OFF)
-    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../ironnet" ironnet)
-    add_executable(tekken5 play/play.cpp play/game.cpp play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/memory_log.cpp play/monitor.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp play/online.cpp play/rollback.cpp
-        irongs_observer.cpp audit.cpp threads.cpp isa.cpp modes.cpp video_mode.cpp "${T5_SRC}/simd/cpu_features.cpp" "${T5_SRC}/disc/disc.cpp" play/layout.cpp ${T5_VU1_UNITS} ${T5_VU0_UNITS})
+    set(T5_PLAY_SOURCES play/play.cpp play/game.cpp play/menu.cpp play/input.cpp play/sound.cpp play/telemetry.cpp play/memory_log.cpp play/monitor.cpp play/card_store.cpp play/settings.cpp play/game_disc.cpp
+        irongs_observer.cpp audit.cpp threads.cpp isa.cpp modes.cpp video_mode.cpp "${T5_SRC}/simd/cpu_features.cpp" "${T5_SRC}/disc/disc.cpp")
+    if(ANDROID)
+        # Android Preview 1: no IronNet (OpenSSL is not part of Android); online.hpp gives the same interface with nothing behind it.
+        # The game is a shared library that SDLActivity opens: libtekken5pal.so or libtekken5us.so, chosen by the launcher.
+        add_library(tekken5 SHARED ${T5_PLAY_SOURCES} play/android.cpp play/layout.cpp ${T5_VU1_UNITS} ${T5_VU0_UNITS})
+        set(T5_ANDROID_VERSION "1.0.0-android-preview.1" CACHE STRING "Version the Android library reports")
+        target_compile_definitions(tekken5 PRIVATE T5_NO_ONLINE=1 T5_ANDROID_VERSION="${T5_ANDROID_VERSION}")
+        target_link_libraries(tekken5 PRIVATE ps2game ps2runtime coregs SDL3::SDL3-shared Threads::Threads android log)
+    else()
+        # Linked after everything else; play/layout.cpp, the last of the host's own, keeps the game's data in its place.
+        set(IRONNET_TESTS OFF)
+        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../ironnet" ironnet)
+        add_executable(tekken5 ${T5_PLAY_SOURCES} play/online.cpp play/rollback.cpp play/layout.cpp ${T5_VU1_UNITS} ${T5_VU0_UNITS})
+        target_link_libraries(tekken5 PRIVATE ps2game ps2runtime coregs SDL3::SDL3-static Threads::Threads)
+    endif()
     target_include_directories(tekken5 PRIVATE "${T5_EXTERNAL}/ps2-web-recomp/runtime/src" "${T5_SRC}")
-    target_link_libraries(tekken5 PRIVATE ps2game ps2runtime coregs SDL3::SDL3-static Threads::Threads)
     # IronCheats in the game: only with code translated with its points, which is checked here.
     option(T5_IRONCHEATS "IronCheats in tekken5 (needs PS2_GENERATED made with --probes data/ironcheats/t5_sces53202.probes)" OFF)
     if(T5_IRONCHEATS)
@@ -202,7 +217,7 @@ if(T5_PLAY)
     get_target_property(T5_RUN_DEFINITIONS t5run COMPILE_DEFINITIONS)
     target_compile_definitions(tekken5 PRIVATE ${T5_RUN_DEFINITIONS})
     target_compile_options(tekken5 PRIVATE -Wall -Wextra)
-    if(T5_ISA_VARIANTS)
+    if(T5_ISA_VARIANTS AND TARGET t5game_sse41)  # x86-64 only: ARM64 has the one (portable) copy
         target_link_libraries(tekken5 PRIVATE t5game_sse41 t5game_avx2)
     endif()
     if(WIN32)
@@ -215,6 +230,16 @@ if(T5_PLAY)
         target_link_libraries(tekken5 PRIVATE avrt pdh powrprof winmm ws2_32 iphlpapi bcrypt ole32 oleaut32)
         target_link_libraries(tekken5 PRIVATE ironnet)
         target_sources(tekken5 PRIVATE play/tekken5.manifest)  # UTF-8 paths, DPI per monitor: CMake gives it to the linker
+    elseif(ANDROID)
+        # Android ARM64: libtekken5pal.so / libtekken5us.so, pages of 16 KiB (Android 15), libc++ inside, map beside it.
+        if(T5_EDITION STREQUAL "us")
+            set_target_properties(tekken5 PROPERTIES OUTPUT_NAME tekken5us)
+            target_link_options(tekken5 PRIVATE "LINKER:-Map=tekken5us.map")
+        else()
+            set_target_properties(tekken5 PROPERTIES OUTPUT_NAME tekken5pal)
+            target_link_options(tekken5 PRIVATE "LINKER:-Map=tekken5pal.map")
+        endif()
+        target_link_options(tekken5 PRIVATE "LINKER:-z,max-page-size=16384" "LINKER:--no-undefined")
     else()
         # Linux x86-64 (and Steam Deck): an ELF that needs only glibc, libstdc++ and what SDL and IronGS open at run time
         # (libvulkan, X11 or Wayland, PulseAudio/PipeWire or ALSA). The same names and the same map as on Windows.

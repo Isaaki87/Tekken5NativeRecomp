@@ -24,6 +24,7 @@ struct RunOptions {
     std::uint64_t mark = 0;  // measure from this frame to the end (0: from the start)
     double pace_hz = 0;      // hold this many VBlanks per second (0: as fast as possible)
     std::function<void(int thread)> on_thread;  // first thing on each thread used; 0 EE, 1 VU1, 2 GS
+    std::function<void()> on_gs_idle;           // the GS thread between two waits for work (Android: lends the window while the game is stopped)
 };
 
 class Runner {
