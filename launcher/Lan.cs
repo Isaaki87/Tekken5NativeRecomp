@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
-// Who is on the local network, as the game tells it (--lan, host/net/nearby.hpp): the launcher has no network code of its own. It looks only
+// Who is on the local network, as the game tells it (--lan, ironnet/directory/nearby.hpp): the launcher has no network code of its own. It looks only
 // while the Online page is open. And the invitations: a link of its own (t5ironnet://join/CODE) that carries the same code as always.
 using System;
 using System.Collections.Generic;

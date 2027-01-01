@@ -201,7 +201,7 @@ net::KeyPair myself(Wishes &want) {
 const char *state_name(const net::DirectoryClient &d) {
     using S = net::DirectoryClient::State;
     switch (d.state()) {
-    case S::in: return d.standing() == net::Standing::wait ? "wait" : d.standing() == net::Standing::no_relay ? "norelay" : "in";
+    case S::in: return d.standing() == net::Standing::wait ? "wait" : d.standing() == net::Standing::no_relay ? "norelay" : d.standing() == net::Standing::other_game ? "other" : "in";
     case S::refused: return d.refusal() == 2 ? "version" : "full";
     case S::unreachable: return "down";
     default: return "calling";

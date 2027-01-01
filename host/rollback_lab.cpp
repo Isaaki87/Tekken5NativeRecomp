@@ -158,8 +158,10 @@ struct Match {
     // RBT_HURT=<n>: every n frames both fighters are left with almost no health, so that several fights fit in a minute. In both consoles and in the
     // same frame, again when it is repeated.
     const std::uint32_t hurt = static_cast<std::uint32_t>(value("RBT_HURT", 0));
+    const std::uint32_t broken = static_cast<std::uint32_t>(value("RBT_BREAK", 0));  // a console that goes wrong in that frame: the session has to notice
     std::uint64_t look(std::uint32_t f) {
         if (hurt && f % hurt == hurt - 1 && word(kFightAt) && word(kRoundAt) == 5) for (const std::uint32_t at : kHealth) { const std::uint32_t v = 0x00010000; std::memcpy(ps2::g_ram + at, &v, 4); }
+        if (broken && f == broken) ps2::g_ram[0x01F00000] ^= 1;
         fight_at[f % 64] = word(kFightAt) != 0;
         whole_at[f % 64] = whole && f % 300 == 0 ? ps2::rewind::hash() : 0;
         constexpr std::size_t kPiece = ps2::kRamSize / 64;
@@ -262,6 +264,7 @@ struct Match {
             auto h = link.hold();
             s = &*h;
             while (h->phase() == Phase::playing && !line.step(source)) h.wait(1), ++waits;
+            if (h->phase() != Phase::playing) done = true, std::fprintf(stderr, "[rbt] end, going back: %s\n", h->bye() == Bye::desync ? "DESYNC" : h->bye() == Bye::left ? "left" : "lost");
             s = nullptr;
         }
         repeating_last = line.repeating();

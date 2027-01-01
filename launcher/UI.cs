@@ -355,7 +355,7 @@ namespace T5Launcher
 
         string People(string state, int players, int seeking)
         {
-            return state == "in" || state == "wait" ? Lang.T("on_people", players, seeking) : Lang.T(state == "norelay" ? "on_srv_norelay" : state == "version" ? "on_srv_version" : state == "full" ? "on_srv_full" : "on_srv_down");
+            return state == "in" || state == "wait" ? Lang.T("on_people", players, seeking) : Lang.T(state == "norelay" ? "on_srv_norelay" : state == "other" ? "on_srv_other" : state == "version" ? "on_srv_version" : state == "full" ? "on_srv_full" : "on_srv_down");
         }
 
         // What nobody needs in order to play.

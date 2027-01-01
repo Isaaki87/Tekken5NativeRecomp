@@ -12,6 +12,11 @@ disc. Finding players on a local network never depends on it.
 3. **Carries, only if it has to.** When two seconds go by without a straight way, or one of the two hides its IP address, their packets go through the
    server. They are closed from end to end with a key the server does not take part in.
 
+## Several games
+
+One server serves every game that uses IronNet, and keeps them apart by title, edition (region) and compatible version: nobody sees rooms of another game or is
+matched with its players. Today only Tekken 5 uses it. With `--titles` a server is only for some of them, and tells the rest so.
+
 ## What it can see
 
 - The IP address, nickname, edition and version of whoever is connected; that two of them play, when it carries them, and for how long.
@@ -25,14 +30,14 @@ disc. Finding players on a local network never depends on it.
 Needed: a compiler with C++20 (GCC 12 or Clang 16, or later), CMake 3.20, OpenSSL 3. In Debian 12 or Ubuntu 24.04:
 
     sudo apt install g++ cmake libssl-dev
-    cmake -S server -B build-server
+    cmake -S ironnet -B build-server
     cmake --build build-server -j --target ironnet-directory tests
     ctest --test-dir build-server          # half a minute, all inside the computer
     sudo install -m 755 build-server/ironnet-directory /usr/local/bin/
 
-As a service that starts by itself, with a user that can write nothing but its key (`server/linux/ironnet-directory.service`, where the name has to be changed):
+As a service that starts by itself, with a user that can write nothing but its key (`ironnet/server/linux/ironnet-directory.service`, where the name has to be changed):
 
-    sudo install -m 644 server/linux/ironnet-directory.service /etc/systemd/system/
+    sudo install -m 644 ironnet/server/linux/ironnet-directory.service /etc/systemd/system/
     sudo systemctl daemon-reload
     sudo systemctl enable --now ironnet-directory
     journalctl -u ironnet-directory        # the line for the players is here
@@ -64,6 +69,7 @@ this server and not with another in its place.
 | `--relays N` | matches carried at once, 200; 0: it only introduces |
 | `--relays-each N` | of them, those of one address, 8 |
 | `--relay-mbit N` | the most going out for all carried matches, 50 Mbit/s |
+| `--titles LIST` | only for these games: 1 Tekken 5, 2 Tekken Tag Tournament, 3 Tekken 4; any, if it is not given |
 | `--words FILE` | nicknames with any of these words are not shown |
 | `--local` | only this computer, to try it |
 

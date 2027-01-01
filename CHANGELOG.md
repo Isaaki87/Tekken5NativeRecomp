@@ -13,14 +13,14 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
   joined from the list of the local network, with an invitation link or with its code. The game's own character and stage selection, handicap and rematch are used.
 - **Quick match**: one button. It looks on the local network and, when there is one, in a meeting server, with every disc the player has checked; near
   opponents first, farther ones if it takes long. The line is measured before the fight, which begins by itself; if it is bad, it goes on looking.
-- **IronNet Directory** (`server/`, `ironnet-directory.exe`): a small meeting server that any community can host; none is needed on a local network. It
+- **IronNet Directory** (`ironnet/server/`, `ironnet-directory.exe`): a small meeting server that any community can host; none is needed on a local network. It
   introduces the players and steps aside: the match goes straight from one PC to the other whenever there is a way, and then goes on if the server stops. It keeps everything in
   memory and writes no names or addresses. Public rooms, private ones by invitation (the server never has their key) and quick matches. See
   `docs/IRONNET_DIRECTORY.md`.
 - **Nobody opens ports.** With a meeting server both routers are opened at once from inside, by IPv4 or IPv6, also behind an operator's shared address
   (CG-NAT). If no straight way opens in two seconds, the server carries the match, closed from end to end. All of it by itself.
 - **Hide my IP address** (Online, More options): the opponent never gets it, nor its player the opponent's; the match goes through the meeting server.
-- The meeting server is also for Linux, with its own build, a systemd service and tests (`server/CMakeLists.txt`).
+- The meeting server is also for Linux, with its own build, a systemd service and tests (`ironnet/CMakeLists.txt`).
 - If another program has the room's usual port, another one is used.
 - Invitations that go by a meeting server do not carry the PC's address. Open and public rooms begin by themselves and stay open for the next player.
 - On the local network, rooms and players show by themselves (nickname, edition, version, ping, free or not) while the Online page is open. An open
