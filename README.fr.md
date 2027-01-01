@@ -164,21 +164,21 @@ Votre image disque doit être complète et non modifiée. Voici le SHA-256 de ch
 > [!WARNING]
 > **Préversion expérimentale, non certifiée.** Elle a été compilée sous Windows (WSL2) et **n'a encore été lancée ni sur un vrai PC Linux ni sur un Steam Deck**. Elle ne remplace pas la version Windows, qui reste la version stable et le téléchargement principal.
 
-Téléchargez `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz` et son `.sha256` depuis la [release v1.0.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). Ce sont des programmes Linux natifs : ni Wine ni Proton.
+Téléchargez `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (recommandé) ou `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz`, chacun avec son `.sha256`, depuis la [release v1.0.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). Ce sont des programmes Linux natifs : ni Wine ni Proton.
 
 | | |
 |---|---|
 | Système | Linux x86-64 avec glibc 2.38 ou plus récent : SteamOS 3.6+, Ubuntu 24.04+, Fedora 39+, Arch |
 | Carte graphique | Vulkan 1.2 avec son pilote (Mesa RADV ou ANV, NVIDIA). Il n'y a pas de DirectX sous Linux |
-| Bibliothèques | `libvulkan.so.1`, `libcrypto.so.3` (OpenSSL 3), X11 ou Wayland, PipeWire, PulseAudio ou ALSA |
+| Bibliothèques | X11 ou Wayland, PipeWire, PulseAudio ou ALSA. `libvulkan.so.1` et `libcrypto.so.3` (OpenSSL 3) viennent du système ; l'AppImage contient les deux seulement en secours. FUSE est facultatif : l'AppImage fonctionne aussi extrait (`--appimage-extract`, ou `APPIMAGE_EXTRACT_AND_RUN=1`) |
 
-1. Extrayez le paquet, par exemple dans `~/Games`, et copiez votre propre image disque dans son dossier `ISO`.
-2. Lancez `./tekken5.sh`. Il reconnaît l'édition du disque et démarre en plein écran à la résolution de l'écran (1280 x 800 sur Steam Deck). Sans disque, le menu du jeu s'ouvre sur la liste des fichiers.
-3. Sur Steam Deck : en mode Bureau, Steam, *Ajouter un jeu non-Steam*, `tekken5.sh`. Ne choisissez pas Proton. Le `STEAM_DECK.md` du paquet donne les détails.
+1. AppImage : rendez-le exécutable (`chmod +x`) et placez votre propre image disque à côté. tar.gz : extrayez-le, par exemple dans `~/Games`, et copiez votre propre image disque dans son dossier `ISO`.
+2. Lancez l'AppImage, ou `./tekken5.sh`. Il reconnaît l'édition du disque et démarre en plein écran à la résolution de l'écran (1280 x 800 sur Steam Deck). Sans disque, le menu du jeu s'ouvre sur la liste des fichiers.
+3. Sur Steam Deck : en mode Bureau, Steam, *Ajouter un jeu non-Steam*, l'AppImage (ou `tekken5.sh`). Ne choisissez pas Proton. Le `STEAM_DECK.md` du paquet donne les détails.
 
 **Absent de cette préversion :** le launcher graphique (le menu du jeu le remplace, à la manette), le salon en ligne, IronNet Rollback, les mises à jour automatiques et le Benchmark. Elle est compilée sans PGO et sa vitesse n'a pas été mesurée.
 
-**Journaux de diagnostic et tests de la communauté :** lancez `./tekken5.sh --diagnostics` dans le dossier du jeu. Il écrit `user/registros/launcher.log` et indique le journal du jeu lui-même, `user/pal/registros/sistema.log` ou `user/ntsc-u/registros/sistema.log`. Ouvrez une [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) avec votre distribution ou version de SteamOS, votre carte graphique, ce qui a marché (démarrage, image, son, manette, combats, sauvegarde et chargement, sortie) et ces deux fichiers. Les retours depuis un **Steam Deck** sont les plus attendus.
+**Journaux de diagnostic et tests de la communauté :** lancez l'AppImage avec `--diagnostics`, ou `./tekken5.sh --diagnostics` dans le dossier du jeu. Il écrit `registros/launcher.log` dans le dossier de données (`~/.local/share/Tekken5NativeRecomp` avec l'AppImage, `user` à côté de `tekken5.sh`) et indique le journal du jeu lui-même, `pal/registros/sistema.log` ou `ntsc-u/registros/sistema.log`. Ouvrez une [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) avec votre distribution ou version de SteamOS, votre carte graphique, le format utilisé, ce qui a marché (démarrage, image, son, manette, combats, sauvegarde et chargement, sortie) et ces deux fichiers. Les retours depuis un **Steam Deck** sont les plus attendus.
 
 ## Installation et réglages
 

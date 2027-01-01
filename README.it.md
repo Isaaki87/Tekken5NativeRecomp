@@ -164,21 +164,21 @@ La tua immagine disco dev'essere completa e non modificata. Questo è lo SHA-256
 > [!WARNING]
 > **Anteprima sperimentale, non certificata.** È stata compilata su Windows (WSL2) e **non è ancora stata avviata su un vero PC Linux né su uno Steam Deck**. Non sostituisce la versione per Windows, che resta quella stabile e il download principale.
 
-Scarica `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz` e il suo `.sha256` dalla [release v1.0.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). Sono programmi Linux nativi: niente Wine e niente Proton.
+Scarica `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (consigliato) o `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz`, ciascuno con il suo `.sha256`, dalla [release v1.0.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). Sono programmi Linux nativi: niente Wine e niente Proton.
 
 | | |
 |---|---|
 | Sistema | Linux x86-64 con glibc 2.38 o successiva: SteamOS 3.6+, Ubuntu 24.04+, Fedora 39+, Arch |
 | Scheda grafica | Vulkan 1.2 con il suo driver (Mesa RADV o ANV, NVIDIA). Su Linux non c'è DirectX |
-| Librerie | `libvulkan.so.1`, `libcrypto.so.3` (OpenSSL 3), X11 o Wayland, PipeWire, PulseAudio o ALSA |
+| Librerie | X11 o Wayland, PipeWire, PulseAudio o ALSA. `libvulkan.so.1` e `libcrypto.so.3` (OpenSSL 3) sono quelle del sistema; l'AppImage le contiene entrambe solo come riserva. FUSE è facoltativo: l'AppImage funziona anche estratto (`--appimage-extract`, o `APPIMAGE_EXTRACT_AND_RUN=1`) |
 
-1. Estrai il pacchetto, per esempio in `~/Games`, e copia la tua immagine del disco nella sua cartella `ISO`.
-2. Avvia `./tekken5.sh`. Riconosce l'edizione del disco e parte a schermo intero alla risoluzione dello schermo (1280 x 800 su Steam Deck). Senza disco, si apre il menu del gioco sull'elenco dei file.
-3. Su Steam Deck: in modalità Desktop, Steam, *Aggiungi un gioco non di Steam*, `tekken5.sh`. Non scegliere Proton. Il file `STEAM_DECK.md` del pacchetto spiega i dettagli.
+1. AppImage: rendilo eseguibile (`chmod +x`) e metti accanto la tua immagine del disco. tar.gz: estrailo, per esempio in `~/Games`, e copia la tua immagine del disco nella sua cartella `ISO`.
+2. Avvia l'AppImage, o `./tekken5.sh`. Riconosce l'edizione del disco e parte a schermo intero alla risoluzione dello schermo (1280 x 800 su Steam Deck). Senza disco, si apre il menu del gioco sull'elenco dei file.
+3. Su Steam Deck: in modalità Desktop, Steam, *Aggiungi un gioco non di Steam*, l'AppImage (o `tekken5.sh`). Non scegliere Proton. Il file `STEAM_DECK.md` del pacchetto spiega i dettagli.
 
 **Non inclusi in questa anteprima:** il launcher grafico (lo sostituisce il menu del gioco, con il controller), la stanza online, IronNet Rollback, gli aggiornamenti automatici e il Benchmark. È compilata senza PGO e la sua velocità non è stata misurata.
 
-**Log di diagnostica e prove della community:** esegui `./tekken5.sh --diagnostics` nella cartella del gioco. Scrive `user/registros/launcher.log` e indica il log del gioco stesso, `user/pal/registros/sistema.log` o `user/ntsc-u/registros/sistema.log`. Apri una [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) con la tua distribuzione o versione di SteamOS, la tua scheda grafica, cosa ha funzionato (avvio, immagine, audio, controller, combattimenti, salvataggio e caricamento, uscita) e quei due file. Le segnalazioni da uno **Steam Deck** sono le più necessarie.
+**Log di diagnostica e prove della community:** avvia l'AppImage con `--diagnostics`, o esegui `./tekken5.sh --diagnostics` nella cartella del gioco. Scrive `registros/launcher.log` nella cartella dei dati (`~/.local/share/Tekken5NativeRecomp` con l'AppImage, `user` accanto a `tekken5.sh`) e indica il log del gioco stesso, `pal/registros/sistema.log` o `ntsc-u/registros/sistema.log`. Apri una [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) con la tua distribuzione o versione di SteamOS, la tua scheda grafica, il formato usato, cosa ha funzionato (avvio, immagine, audio, controller, combattimenti, salvataggio e caricamento, uscita) e quei due file. Le segnalazioni da uno **Steam Deck** sono le più necessarie.
 
 ## Installazione e configurazione
 

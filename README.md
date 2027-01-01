@@ -164,21 +164,21 @@ Your disc image has to be complete and unmodified. This is the SHA-256 of each e
 > [!WARNING]
 > **Experimental preview, not certified.** It was built on Windows (WSL2) and has **not been run yet on a real Linux PC or a Steam Deck**. It does not replace the Windows version, which is still the stable one and the main download.
 
-Download `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz` and its `.sha256` from the [v1.0.0 release](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). These are native Linux programs: no Wine and no Proton.
+Download `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (recommended) or `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz`, each with its `.sha256`, from the [v1.0.0 release](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). These are native Linux programs: no Wine and no Proton.
 
 | | |
 |---|---|
 | System | Linux x86-64 with glibc 2.38 or later: SteamOS 3.6+, Ubuntu 24.04+, Fedora 39+, Arch |
 | Graphics card | Vulkan 1.2 with its driver (Mesa RADV or ANV, NVIDIA). There is no DirectX on Linux |
-| Libraries | `libvulkan.so.1`, `libcrypto.so.3` (OpenSSL 3), X11 or Wayland, PipeWire, PulseAudio or ALSA |
+| Libraries | X11 or Wayland, PipeWire, PulseAudio or ALSA. `libvulkan.so.1` and `libcrypto.so.3` (OpenSSL 3) come from the system; the AppImage carries both only as a fallback. FUSE is optional: the AppImage also runs extracted (`--appimage-extract`, or `APPIMAGE_EXTRACT_AND_RUN=1`) |
 
-1. Extract the package, for example into `~/Games`, and copy your own disc image into its `ISO` folder.
-2. Run `./tekken5.sh`. It recognises the edition of the disc and starts in full screen at the screen's resolution (1280 x 800 on Steam Deck). With no disc, the game's own menu opens on the file list.
-3. On Steam Deck: in Desktop Mode, Steam, *Add a Non-Steam Game*, `tekken5.sh`. Do not choose Proton. The package's `STEAM_DECK.md` has the details.
+1. AppImage: make it executable (`chmod +x`) and put your own disc image next to it. tar.gz: extract it, for example into `~/Games`, and copy your own disc image into its `ISO` folder.
+2. Run the AppImage, or `./tekken5.sh`. It recognises the edition of the disc and starts in full screen at the screen's resolution (1280 x 800 on Steam Deck). With no disc, the game's own menu opens on the file list.
+3. On Steam Deck: in Desktop Mode, Steam, *Add a Non-Steam Game*, the AppImage (or `tekken5.sh`). Do not choose Proton. The package's `STEAM_DECK.md` has the details.
 
 **Not in this preview:** the graphical launcher (the game's own menu takes its place, with a controller), the online room, IronNet Rollback, automatic updates and the benchmark. It is built without PGO and its speed has not been measured.
 
-**Diagnostic logs and community testing:** run `./tekken5.sh --diagnostics` in the game folder. It writes `user/registros/launcher.log` and names the game's own log, `user/pal/registros/sistema.log` or `user/ntsc-u/registros/sistema.log`. Open an [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) with your distribution or SteamOS version, your graphics card, what worked (start-up, picture, sound, controller, fights, save and load, quitting) and those two files. Reports from a **Steam Deck** are the most needed.
+**Diagnostic logs and community testing:** run the AppImage with `--diagnostics`, or `./tekken5.sh --diagnostics` in the game folder. It writes `registros/launcher.log` in the data folder (`~/.local/share/Tekken5NativeRecomp` with the AppImage, `user` next to `tekken5.sh`) and names the game's own log, `pal/registros/sistema.log` or `ntsc-u/registros/sistema.log`. Open an [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) with your distribution or SteamOS version, your graphics card, which format you used, what worked (start-up, picture, sound, controller, fights, save and load, quitting) and those two files. Reports from a **Steam Deck** are the most needed.
 
 ## Installation and setup
 
