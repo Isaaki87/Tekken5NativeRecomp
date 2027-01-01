@@ -46,7 +46,11 @@ bool set(Settings &s, const std::string &key, const std::string &v) {
     if (key == "window_width") return number(s.window_width, v, 320, 16384);
     if (key == "window_height") return number(s.window_height, v, 240, 16384);
     if (key == "scale") return std::find_if(kScales.begin(), kScales.end(), [&](const char *k) { return v == k; }) != kScales.end() && (s.scale = v, true);
+#ifdef _WIN32
     if (key == "api") return choice(s.api, v, {"auto", "vulkan", "d3d12", "d3d11"});
+#else
+    if (key == "api") return choice(s.api, v, {"auto", "vulkan"});  // Linux: Vulkan only (a Windows file's DirectX is refused, auto stays)
+#endif
     if (key == "profile") return flag(s.profile, v);
     if (key == "aspect") return choice(s.aspect, v, {"4:3", "16:9", "fill"});
     if (key == "filter") return true;  // of the first playable build: it had no effect

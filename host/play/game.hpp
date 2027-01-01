@@ -135,6 +135,9 @@ private:
 #endif
     SDL_Window *window_ = nullptr;
     void *native_ = nullptr;
+#ifndef _WIN32
+    coregs::LinuxWindow linux_window_;  // what native_ points to outside Windows (X11 or Wayland)
+#endif
     std::thread gs_, shots_;
     std::unique_ptr<Runner> runner_;
     IsaChoice isa_;

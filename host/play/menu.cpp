@@ -246,7 +246,11 @@ void Menu::build_image() {
     items_.push_back(pick("Resolución de salida", s_.output, {{"720", "1280 x 720"}, {"900", "1600 x 900"}, {"1080", "1920 x 1080"}, {"native", "La de la pantalla"}}, "La de la pantalla o la ventana. Si la pantalla no tiene ese modo, se usa el suyo."));
     items_.push_back(pick("Resolución interna", s_.scale, {{"1", "1x"}, {"1.25", "1,25x"}, {"1.5", "1,5x"}, {"1.75", "1,75x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"5", "5x"}, {"6", "6x"}, {"7", "7x"}, {"8", "8x"}},
                           "Más alta: más nitidez y más trabajo para la gráfica. No cambia la de salida. Necesita reiniciar el juego."));
+#ifdef _WIN32
     items_.push_back(pick("Tecnología gráfica", s_.api, {{"auto", "Automática"}, {"vulkan", "Vulkan"}, {"d3d12", "DirectX 12"}, {"d3d11", "DirectX 11"}},
+#else
+    items_.push_back(pick("Tecnología gráfica", s_.api, {{"auto", "Automática"}, {"vulkan", "Vulkan"}},
+#endif
                           "Automática elige la adecuada para tu gráfica. Las tres dan la misma imagen. Necesita reiniciar el juego."));
     items_.push_back(pick("Escalado a la pantalla", s_.upscale, {{"bilinear", "Bilineal"}, {"fsr", "FSR 1"}, {"lanczos", "Lanczos"}}, "Bilineal: el más ligero. FSR 1 y Lanczos: bordes más definidos, más trabajo para la gráfica. Necesita reiniciar el juego."));
     items_.push_back(pick("Nitidez", s_.sharpness, {{"off", "No"}, {"soft", "Suave"}, {"medium", "Media"}, {"strong", "Fuerte"}}, "Realza los detalles. No actúa con el escalado bilineal. Necesita reiniciar el juego."));

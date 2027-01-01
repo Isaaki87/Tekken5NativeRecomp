@@ -24,6 +24,12 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#else
+#include <csignal>
+#include <dlfcn.h>
+#include <spawn.h>
+#include <unistd.h>
+extern char **environ;
 #endif
 
 #include <algorithm>
@@ -237,7 +243,20 @@ void start_again(int argc, char **argv) {
     next.push_back(nullptr);
     _spawnv(_P_NOWAIT, argv[0], next.data());
 #else
-    (void)argc, (void)argv;
+    std::vector<std::string> kept{argv[0]};
+    for (int i = 1; i < argc; ++i) {
+        const std::string s = argv[i];
+        if (s == "--iso" || s == "--pad-script") ++i;  // the disc in the configuration now
+        else if (s != "--setup") kept.push_back(s);
+    }
+    forget_renderer_options();
+    std::vector<char *> next;
+    for (std::string &k : kept) next.push_back(k.data());
+    next.push_back(nullptr);
+    std::error_code ec;
+    const fs::path self = fs::read_symlink("/proc/self/exe", ec);
+    pid_t child = 0;
+    if (posix_spawn(&child, ec ? argv[0] : self.c_str(), nullptr, nullptr, next.data(), environ) != 0) std::fprintf(stderr, "[play] cannot start again\n");
 #endif
 }
 
@@ -507,6 +526,15 @@ std::string Session::header() {
     cpu.erase(cpu.find_last_not_of(' ') + 1);
     SYSTEM_POWER_STATUS power{};
     GetSystemPowerStatus(&power);
+#else
+    {
+        std::ifstream info("/proc/cpuinfo");
+        for (std::string line; std::getline(info, line);)
+            if (line.rfind("model name", 0) == 0 && line.find(':') != std::string::npos) {
+                cpu = line.substr(line.find(':') + 2);
+                break;
+            }
+    }
 #endif
     char b[640];
     std::snprintf(b, sizeof b, "%s\nCPU: %s, %d hilos\nGPU: %s\npantalla: %dx%d a %.2f Hz\najustes: vídeo %s, interna %sx, API %s, salida %s, pantalla %s, escalado %s, nitidez %s, FXAA %d, presentación %s, ISA %s, hilos %s\nen uso: %s", when, cpu.c_str(),
@@ -515,6 +543,10 @@ std::string Session::header() {
     std::string text = b;
 #ifdef _WIN32
     text += power.ACLineStatus == 0 ? "\nalimentación: batería" : power.ACLineStatus == 1 ? "\nalimentación: corriente" : "";
+#else
+    const SDL_PowerState power = SDL_GetPowerInfo(nullptr, nullptr);
+    text += power == SDL_POWERSTATE_ON_BATTERY ? "\nalimentación: batería" : (power == SDL_POWERSTATE_CHARGING || power == SDL_POWERSTATE_CHARGED || power == SDL_POWERSTATE_NO_BATTERY) ? "\nalimentación: corriente" : "";
+    text += "\nsistema: Linux";
 #endif
     return text;
 }
@@ -600,7 +632,12 @@ void keep_messages(const fs::path &folder) {
     fs::rename(folder / "sistema.log", folder / "sistema_anterior.log", ec);
     if (std::freopen((folder / "sistema.log").string().c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
 #else
-    (void)folder;
+    // Started from Steam or the desktop, not from a terminal: the messages go to the same file, the last run's kept beside it.
+    if (isatty(STDERR_FILENO) || std::getenv("T5_LOG_TO_STDERR")) return;
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    fs::rename(folder / "sistema.log", folder / "sistema_anterior.log", ec);
+    if (std::freopen((folder / "sistema.log").string().c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
 #endif
 }
 
@@ -618,6 +655,21 @@ LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
         std::fprintf(stderr, "[play] in %ls + 0x%llX, thread %lu\n", name ? name + 1 : path, static_cast<unsigned long long>(at - reinterpret_cast<std::uintptr_t>(module)), GetCurrentThreadId());
     }
     return EXCEPTION_CONTINUE_SEARCH;
+}
+#else
+// The same report on Linux: signal, address, whose file it was and the frame; then the default action (core dump if allowed).
+void crashed(int sig, siginfo_t *info, void *context) {
+    (void)context;
+    char line[512];
+    Dl_info where{};
+    const void *at = info ? info->si_addr : nullptr;
+    const bool known = at && dladdr(at, &where) && where.dli_fname;
+    const int n = std::snprintf(line, sizeof line, "[play] crash signal %d at %p (%s + 0x%llX), frame %llu\n", sig, at, known ? where.dli_fname : "?",
+                                known ? static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(at) - reinterpret_cast<std::uintptr_t>(where.dli_fbase)) : 0ull,
+                                static_cast<unsigned long long>(ps2::frame_count()));
+    if (n > 0) [[maybe_unused]] auto w = write(STDERR_FILENO, line, static_cast<std::size_t>(n < static_cast<int>(sizeof line) ? n : static_cast<int>(sizeof line) - 1));
+    std::signal(sig, SIG_DFL);
+    std::raise(sig);
 }
 #endif
 
@@ -730,6 +782,11 @@ int main(int argc, char **argv) {
     }
 #ifdef _WIN32
     SetUnhandledExceptionFilter(crashed);
+#else
+    struct sigaction on_crash{};
+    on_crash.sa_sigaction = crashed;
+    on_crash.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    for (const int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT}) sigaction(sig, &on_crash, nullptr);
 #endif
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");  // the menu and the monitor are windows over the game
     SDL_SetAppMetadata(kTitle, "0.1.0-dev", "org.tekken5nativerecomp");

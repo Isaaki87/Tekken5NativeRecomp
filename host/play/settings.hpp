@@ -25,7 +25,11 @@ struct Bindings {
 struct Settings {
     std::string iso;
     std::string window = "fullscreen";   // window, borderless (the desktop as it is), fullscreen (at `output`)
+#ifdef _WIN32
     std::string output = "1080";         // 720, 900, 1080 (16:9) or native: size of the screen mode, or of the window
+#else
+    std::string output = "native";       // Linux: the screen's own mode (1280 x 800 on Steam Deck); 720, 900 and 1080 as on Windows
+#endif
     int window_width = 1280, window_height = 960;
     std::string scale = "2";             // internal resolution, times the PS2's: kScales (v0.1.0: 1.25 to 1.75 too)
     std::string api = "auto";            // auto (Vulkan, then Direct3D 12, then 11, by what the card has), vulkan, d3d12, d3d11

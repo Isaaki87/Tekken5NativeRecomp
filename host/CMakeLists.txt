@@ -215,6 +215,17 @@ if(T5_PLAY)
         target_link_libraries(tekken5 PRIVATE avrt pdh powrprof winmm ws2_32 iphlpapi bcrypt ole32 oleaut32)
         target_link_libraries(tekken5 PRIVATE ironnet)
         target_sources(tekken5 PRIVATE play/tekken5.manifest)  # UTF-8 paths, DPI per monitor: CMake gives it to the linker
+    else()
+        # Linux x86-64 (and Steam Deck): an ELF that needs only glibc, libstdc++ and what SDL and IronGS open at run time
+        # (libvulkan, X11 or Wayland, PulseAudio/PipeWire or ALSA). The same names and the same map as on Windows.
+        if(T5_EDITION STREQUAL "us")
+            set_target_properties(tekken5 PROPERTIES OUTPUT_NAME tekken5us)
+            target_link_options(tekken5 PRIVATE "LINKER:-Map=tekken5us.map")
+        else()
+            target_link_options(tekken5 PRIVATE "LINKER:-Map=tekken5.map")
+        endif()
+        target_link_options(tekken5 PRIVATE "LINKER:--build-id=none" -static-libstdc++ -static-libgcc)
+        target_link_libraries(tekken5 PRIVATE ironnet ${CMAKE_DL_LIBS})
     endif()
 endif()
 # The laboratory of IronNet Rollback: matches with buttons that come late, in t5run (rollback_lab.cpp). Never in the players' program.

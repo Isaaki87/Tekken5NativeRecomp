@@ -266,6 +266,22 @@ bool Game::prepare(std::string &error) {
     }
 #ifdef _WIN32
     native_ = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+#else
+    {  // Linux: IronGS makes its Vulkan surface on the Wayland surface or the X11 window SDL made
+        const SDL_PropertiesID props = SDL_GetWindowProperties(window_);
+        const char *driver = SDL_GetCurrentVideoDriver();
+        if (driver && std::strcmp(driver, "wayland") == 0) {
+            linux_window_.system = coregs::LinuxWindow::System::wayland;
+            linux_window_.display = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr);
+            linux_window_.window = reinterpret_cast<std::uintptr_t>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr));
+        } else if (driver && std::strcmp(driver, "x11") == 0) {
+            linux_window_.system = coregs::LinuxWindow::System::xlib;
+            linux_window_.display = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr);
+            linux_window_.window = static_cast<std::uint64_t>(SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+        }
+        std::fprintf(stderr, "[play] video driver %s\n", driver ? driver : "?");
+        if (linux_window_.display && linux_window_.window) native_ = &linux_window_;
+    }
 #endif
     if (s_.window != "window") set_window_mode(s_.window);
     SDL_SyncWindow(window_);

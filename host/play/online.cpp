@@ -19,9 +19,19 @@
 #include <ctime>
 #include <map>
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#else
+#include <chrono>
+#include <fcntl.h>
+#include <fstream>
+#include <iterator>
+#include <poll.h>
+#include <thread>
+#include <unistd.h>
+#endif
 
 namespace t5::play {
 namespace {
@@ -80,6 +90,7 @@ void say(const std::string &line) {
 
 // What the launcher writes. It is only read when there is something: a read left waiting on this pipe would stop any process that inherits it
 // (the renderer starts one to compile its shaders) at its very first step.
+#ifdef _WIN32
 class Orders {
 public:
     Orders() : in_(GetStdHandle(STD_INPUT_HANDLE)) {
@@ -112,6 +123,47 @@ private:
     std::string text_;
     bool end_ = false;
 };
+#else
+// The same on Linux: the launcher's pipe is moved away from descriptor 0 (closed in any program started from here) and read only when poll says so.
+class Orders {
+public:
+    Orders() : in_(fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 3)) {
+        const int null = open("/dev/null", O_RDONLY);
+        if (null >= 0) dup2(null, STDIN_FILENO), close(null);
+        if (in_ < 0) end_ = true;
+    }
+    ~Orders() {
+        if (in_ >= 0) close(in_);
+    }
+    bool next(std::string &line) {
+        fill();
+        const auto e = text_.find('\n');
+        if (e == std::string::npos) return false;
+        line = text_.substr(0, e);
+        text_.erase(0, e + 1);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        return true;
+    }
+    bool gone() const { return end_ && text_.find('\n') == std::string::npos; }
+
+private:
+    void fill() {
+        char b[512];
+        while (!end_ && text_.size() < 65536) {
+            pollfd p{in_, POLLIN, 0};
+            if (poll(&p, 1, 0) <= 0) return;  // nothing yet
+            const ssize_t n = read(in_, b, sizeof b);
+            if (n <= 0) end_ = true;
+            else text_.append(b, static_cast<std::size_t>(n));
+        }
+    }
+    int in_;
+    std::string text_;
+    bool end_ = false;
+};
+void Sleep(unsigned ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+std::uint64_t GetTickCount64() { return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); }
+#endif
 
 int number(const std::string &s, int least, int most, int otherwise) {
     if (s.empty() || s.size() > 6 || !std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c); })) return otherwise;
@@ -120,12 +172,23 @@ int number(const std::string &s, int least, int most, int otherwise) {
 
 // This program, whole: two computers play together only with the same one.
 std::uint64_t engine() {
+#ifdef _WIN32
     std::wstring self(32768, L'\0');
     self.resize(GetModuleFileNameW(nullptr, self.data(), static_cast<DWORD>(self.size())));
     net::Block h;
     std::uint64_t v = 0;
     if (net::sha256_file(self, h)) std::memcpy(&v, h.data(), 8);
     return v;
+#else
+    std::ifstream in("/proc/self/exe", std::ios::binary);
+    const std::string self((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::uint64_t v = 0;
+    if (!self.empty()) {
+        const net::Block h = net::sha256(net::view(self));
+        std::memcpy(&v, h.data(), 8);
+    }
+    return v;
+#endif
 }
 std::uint64_t game() {  // the disc this program was made from; check_disc() has looked at the player's
     const net::Block h = net::sha256(net::view(std::string(region::kDisc.boot_sha) + region::kDisc.main_sha + region::kDisc.second_sha));
