@@ -24,6 +24,8 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
   screen. Both editions, the three graphics APIs; no other stage changes.
 
 ### Speed
+- Both programs are compiled with a profile of the game itself (`docs/PGO.md`): about a tenth less work for the main thread, with the same pictures,
+  sound and state. The programs are larger for it.
 - PAL: five more graphics microprograms of Tekken 5 run as native code instead of being interpreted, with the same result bit for bit. Two rare ones
   stay in the interpreter.
 
