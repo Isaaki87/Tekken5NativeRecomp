@@ -22,6 +22,33 @@
 namespace t5::play {
 namespace {
 
+// What a room of Tekken 5 plays with, inside the bytes that IronNet carries without reading them.
+struct Rules {
+    std::uint8_t language = 1;  // the console's: 1 en, 2 fr, 3 es, 4 de, 5 it
+    std::uint8_t wide = 0;      // 16:9
+    std::uint8_t roster = 1;    // every fighter open from the beginning
+    std::int64_t clock = 0;     // the console's date, seconds since 1970
+};
+net::Terms pack(const Rules &r) {
+    net::Terms t{r.language, r.wide, r.roster};
+    std::memcpy(t.data() + 8, &r.clock, 8);
+    return t;
+}
+std::optional<Rules> unpack(const net::Terms &t) {
+    Rules r{t[0], t[1], t[2], 0};
+    std::memcpy(&r.clock, t.data() + 8, 8);
+    const bool good = r.language >= 1 && r.language <= 5 && r.wide <= 1 && r.roster <= 1 && r.clock >= 0 && r.clock < 4102444800 && !t[3] && !t[4] && !t[5] && !t[6] && !t[7];
+    return good ? std::optional(r) : std::nullopt;
+}
+// Two who have found each other by chance: their language if it is the same, English if not; and the wide picture if both want it.
+net::Terms agree(const net::Terms &host, const net::Terms &guest) {
+    Rules r = unpack(host).value_or(Rules{});
+    const Rules g = unpack(guest).value_or(Rules{});
+    if (g.language != r.language) r.language = 1;
+    if (!g.wide) r.wide = 0;
+    return pack(r);
+}
+
 // The mode being played (3: VS BATTLE) and the count that opens the hidden fighters, in the game's memory. Found by comparing the memory in
 // each of the modes; seen to hold from the selection to the end of a fight, in the pause and in the selection after it.
 constexpr std::uint32_t kModeAt = region::kPal ? 0x003F8A9C : 0x00154A70, kVersus = 3;
@@ -145,6 +172,7 @@ bool listen(Orders &orders, Wishes &want) {
 
 net::Identity identity() {
     net::Identity id;
+    id.title = net::kTekken5;
     id.edition = region::kPal ? 1 : 2;
     id.engine = engine();
     id.game = game();
@@ -248,8 +276,9 @@ std::unique_ptr<Online> Online::lobby() {
     set.host = o->host_;
     set.id = identity();
     set.name = net::clean_name(want["name"]);
-    set.fixed_delay = quick ? 0 : number(want["delay"], 0, net::kMaxDelay, 0);
-    set.least_delay = o->host_ ? 1 : std::max(1, set.fixed_delay);  // the guest's own number is the least it wants
+    const int asked = quick ? 0 : number(want["delay"], 0, net::kMaxDelay, 0);  // 0: the line decides
+    set.fixed_delay = asked ? asked : -1;
+    set.least_delay = o->host_ ? 1 : std::max(1, asked);  // the guest's own number is the least it wants
     if (!set.id.engine) return o->over("program"), nullptr;
     net::Invite room;
     std::string error;
@@ -259,17 +288,21 @@ std::unique_ptr<Online> Online::lobby() {
     {
         static const std::map<std::string, std::uint8_t> kLanguages = {{"en", 1}, {"fr", 2}, {"es", 3}, {"de", 4}, {"it", 5}};
         const auto l = kLanguages.find(want["language"]);
-        set.terms.language = l == kLanguages.end() ? 1 : l->second;
-        set.terms.wide = want["aspect"] == "16:9";
-        set.terms.roster = 1;  // always, whatever each player has opened offline
-        set.terms.clock = std::time(nullptr);
+        Rules r;
+        r.language = l == kLanguages.end() ? std::uint8_t{1} : l->second;
+        r.wide = want["aspect"] == "16:9";
+        r.roster = 1;  // always, whatever each player has opened offline
+        r.clock = std::time(nullptr);
+        set.terms = pack(r);
+        set.fits = [](const net::Terms &t) { return unpack(t).has_value(); };
+        set.agree = agree;
     }
     const auto mine_at = [&](std::uint16_t port) { if (scope != "local") for (const std::uint32_t ip : net::local_addresses()) if (wish.local.size() < 3) wish.local.push_back({ip, port}); };
     std::string later;  // the invitation that goes straight here, for when the meeting server does not answer
     net::Invite through;
     if (quick) {
         net::Card c;
-        c.place = net::Place::seeking, c.id = set.id, c.wide = set.terms.wide, c.version = wish.version, c.name = set.name;
+        c.place = net::Place::seeking, c.id = set.id, c.version = wish.version, c.name = set.name;
         if (!net::random_bytes(c.secret)) return o->over("crypto"), nullptr;
         const std::uint16_t first = room_port(want);
         std::vector<std::uint16_t> ports;
@@ -288,7 +321,7 @@ std::unique_ptr<Online> Online::lobby() {
                 if ((open = u.open(bind, static_cast<std::uint16_t>(port + i), error))) port = static_cast<std::uint16_t>(port + i);
             }
         }
-        room.edition = set.id.edition;
+        room.title = set.id.title, room.edition = set.id.edition;
         if (!net::random_bytes(room.secret)) return o->over("crypto"), nullptr;
         if (scope == "local") room.at = {{bind, port}};
         else {
@@ -315,12 +348,12 @@ std::unique_ptr<Online> Online::lobby() {
             wish.place = want["listed"] == "1" ? net::Place::open : net::Place::closed;
             mine_at(port);
             o->link_.reach(server, me, wish);
-            through.way = net::Way::meeting, through.edition = set.id.edition, through.server = net::server_mark(server.key), through.secret = room.secret;
+            through.way = net::Way::meeting, through.title = set.id.title, through.edition = set.id.edition, through.server = net::server_mark(server.key), through.secret = room.secret;
         }
         if (scope != "internet") {  // seen on this network; a room for Internet is only for who has the invitation
             net::Card c;
             c.place = want["open"] == "1" ? net::Place::open : net::Place::closed;
-            c.id = set.id, c.wide = set.terms.wide, c.secret = room.secret, c.version = wish.version, c.name = set.name;
+            c.id = set.id, c.secret = room.secret, c.version = wish.version, c.name = set.name;
             o->link_.announce(c);
         }
         if (!o->link_.host(room, set, bind, port, error)) return o->over(error), nullptr;
@@ -328,6 +361,7 @@ std::unique_ptr<Online> Online::lobby() {
         else say("code " + net::write(room));
     } else {
         if (!net::read(want["code"], room, error)) return o->over(error), nullptr;
+        if (room.title != set.id.title) return o->over("refused title"), nullptr;
         if (room.edition != set.id.edition) return o->over("refused edition"), nullptr;
         if (room.way != net::Way::direct) {
             if (!served || net::server_mark(server.key) != room.server) return o->over("server"), nullptr;
@@ -356,7 +390,7 @@ std::unique_ptr<Online> Online::lobby() {
             if (l == "start" && o->host_) o->link_.hold()->start();
             if (l.rfind("delay=", 0) == 0) {
                 const int d = number(l.substr(6), 0, net::kMaxDelay, 0);
-                o->link_.hold()->set_delay(d, o->host_ ? 1 : std::max(1, d));
+                o->link_.hold()->set_delay(d ? d : -1, o->host_ ? 1 : std::max(1, d));
             }
         }
         if (orders.gone()) { o->leave(); return o->over("cancelled"), nullptr; }  // the launcher is not there any more
@@ -391,7 +425,8 @@ std::unique_ptr<Online> Online::lobby() {
         auto s = o->link_.hold();
         if (s->phase() == net::Phase::playing) {
             o->host_ = s->hosting();
-            o->terms_ = s->terms();
+            const Rules r = *unpack(s->terms());
+            o->language_ = r.language, o->wide_ = r.wide, o->roster_ = r.roster, o->clock_ = r.clock;
             session(o->link_.secret(s));
             say("begin " + std::to_string(s->decision().delay));
             return o;
@@ -455,16 +490,17 @@ int Online::look_around() {
         std::vector<std::uint64_t> here_too;
         for (const net::Found &f : near_by.found()) {
             const net::Card &c = f.card;
+            if (c.id.title != me.id.title) continue;  // the players of another game
             const bool here = net::is_loopback(f.at) || std::find(own.begin(), own.end(), f.at.ip) != own.end();
             std::string code = "-";
-            if (c.place == net::Place::open) code = net::write({net::Way::direct, c.id.edition, {f.at}, c.secret}), here_too.push_back(net::room_of(c.secret));
+            if (c.place == net::Place::open) code = net::write({net::Way::direct, c.id.title, c.id.edition, {f.at}, c.secret}), here_too.push_back(net::room_of(c.secret));
             line(f.who, kPlaces[static_cast<int>(c.place)], c.id.edition, net::compare(me.id, c.id), f.ping, here ? "here" : "near", code, c.version, c.name, 0);
         }
         if (far_) {
             for (const net::Listed &l : far_->rooms()) {
                 if (std::find(here_too.begin(), here_too.end(), l.room) != here_too.end()) continue;  // the same room, seen by both ways
                 net::Invite i;
-                i.way = net::Way::listed, i.edition = l.edition, i.server = far_->server(), i.room = l.room;
+                i.way = net::Way::listed, i.title = me.id.title, i.edition = l.edition, i.server = far_->server(), i.room = l.room;
                 line(l.room, "open", l.edition, l.match, l.ping, "far", net::write(i), l.version, l.name, l.mark);
             }
             out += "@" + server_text(*far_) + "\n";
@@ -484,7 +520,7 @@ bool Online::prepare(std::uint64_t frame) {
     for (const Step &s : kWay) if (frame >= s.at && frame < s.at + 4) in.buttons |= static_cast<std::uint16_t>(1u << s.button);
     give(0, in);
     give(1, {});
-    if (terms_.roster && frame == 900) {  // in both, or in neither; only in the memory of this console, which has no card
+    if (roster_ && frame == 900) {  // in both, or in neither; only in the memory of this console, which has no card
         std::memcpy(ps2::g_ram + kRosterAt, &kWholeRoster, 4);
         std::memcpy(ps2::g_ram + kDevilAt, &kDevilOpen, 4);
     }
@@ -514,7 +550,7 @@ bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
         calm_ = frame_;
     }
     if (host_ && !fight && (frame_ - calm_) % 180 == 60)  // in the selection, every three seconds: nobody may be measured in a hurry
-        if (auto s = link_.hold(); const auto d = s->better_delay()) s->order_delay(*d);
+        if (auto s = link_.hold(); const auto d = s->better()) s->order(*d);
     if (frame_ == break_at) ps2::g_ram[0x01F00000] ^= 1;
     const std::uint64_t h = machine_hash(frame_);
     chain_ = (chain_ ^ h) * 0x9E3779B97F4A7C15ull + frame_;
@@ -529,6 +565,10 @@ bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
     {
         auto s = link_.hold();
         s->state_hash(frame_, h);
+        if (const int was = s->decision().delay; s->settle(frame_, !fight)) {
+            std::fprintf(stderr, "[net] frame %u: delay %d, was %d\n", frame_, s->decision().delay, was);
+            changed_at_ = GetTickCount64();
+        }
         s->put(t0, frame_, in);
         while (!s->ready(frame_) && s->phase() == net::Phase::playing) {
             s.wait(1);
@@ -537,10 +577,6 @@ bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
         }
         if (s->phase() == net::Phase::playing) {
             both = s->take(frame_);
-            if (const int was = s->decision().delay; s->settle(frame_, !fight)) {
-                std::fprintf(stderr, "[net] frame %u: delay %d, was %d\n", frame_, s->decision().delay, was);
-                changed_at_ = GetTickCount64();
-            }
         }
     }
     // Neither player can stop a fight, and so neither can leave the mode from its pause.

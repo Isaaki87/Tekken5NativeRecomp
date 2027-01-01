@@ -166,7 +166,7 @@ bool Game::prepare(std::string &error) {
     if constexpr (!region::kPal) o.pal = false;  // until the game sets its mode
     if (!extract_boot(s_.iso, user_ / "cache", boot_, error)) return false;
     // Online the console's own width and language are the room's: the game reads both. How the picture fills the window stays this player's.
-    const std::string console_width = !a_.online ? s_.aspect : a_.online->terms().wide ? "16:9" : "4:3";
+    const std::string console_width = !a_.online ? s_.aspect : a_.online->wide() ? "16:9" : "4:3";
     if (a_.online && s_.aspect != "fill") s_.aspect = console_width;
     if (!configure_video(o, video_, console_width, s_.video)) {
         error = "Unsupported aspect ratio or video mode";
@@ -179,7 +179,7 @@ bool Game::prepare(std::string &error) {
     static constexpr std::pair<const char *, int> kLanguages[] = {{"en", 1}, {"fr", 2}, {"es", 3}, {"de", 4}, {"it", 5}};
     for (const auto &[name, code] : kLanguages)
         if (s_.language == name) o.osd_language = code;
-    if (a_.online) o.osd_language = a_.online->terms().language;
+    if (a_.online) o.osd_language = a_.online->language();
     if (s_.memory_card) {
         const fs::path card = user_ / "memcard1.ps2";
         std::string note;

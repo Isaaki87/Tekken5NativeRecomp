@@ -10,7 +10,8 @@
 #pragma once
 
 #include "input.hpp"
-#include "net/link.hpp"
+#include "ironnet/link/link.hpp"
+#include "ironnet/transport/router.hpp"
 
 #include "ps2/system.hpp"
 
@@ -19,6 +20,9 @@
 #include <string>
 #include <vector>
 
+namespace t5 {
+namespace net = ironnet;
+}
 namespace t5::play {
 
 class Online {
@@ -30,7 +34,9 @@ public:
     // The launcher looks for rooms and players on this local network: no console, no disc and no window. Until the launcher closes its side.
     static int look_around();
 
-    const net::Terms &terms() const { return terms_; }
+    int language() const { return language_; }  // what the room plays with
+    bool wide() const { return wide_; }
+    std::int64_t clock() const { return clock_; }
     std::vector<ps2::Press> presses;       // tests: this player's buttons, by frame of the match
     std::uint64_t break_at = ~0ull;        // test: one bit of this console goes wrong at that frame
 
@@ -55,7 +61,9 @@ private:
     void closed();
     net::Link link_;
     net::RouterPort router_;
-    net::Terms terms_;
+    int language_ = 1;
+    bool wide_ = false, roster_ = true;
+    std::int64_t clock_ = 0;
     bool host_ = false, ended_ = false;
     std::atomic<bool> playing_{false}, full_{true}, waiting_{false};
     std::atomic<std::uint64_t> asked_at_{0}, changed_at_{0};

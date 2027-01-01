@@ -29,6 +29,9 @@
 #include <map>
 #include <string>
 
+#ifdef T5_ROLLBACK
+namespace t5::rollback_lab { void install(); void report(); }
+#endif
 namespace {
 
 int usage() {
@@ -225,7 +228,13 @@ int main(int argc, char **argv) {
     };
     t5::watch::install_from_env();  // IronCheats research
     const auto start = std::chrono::steady_clock::now();
+#ifdef T5_ROLLBACK
+    t5::rollback_lab::install();
+#endif
     runner.run();
+#ifdef T5_ROLLBACK
+    t5::rollback_lab::report();
+#endif
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 #ifdef T5_PROFILE
     if (!profile.empty()) t5::profile::write(profile);
