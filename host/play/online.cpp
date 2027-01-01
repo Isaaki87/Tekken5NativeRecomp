@@ -2,9 +2,13 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 #include "online.hpp"
 #include "menu_text.hpp"
+#include "rollback.hpp"
 
 #include "../modes.hpp"
+#include "../threads.hpp"
 #include "region/edition.hpp"
+
+#include "ironnet/sync/meter.hpp"
 
 #include "ps2/memory.hpp"
 #include "ps2/state_request.hpp"
@@ -218,6 +222,8 @@ std::vector<net::Address> everybody(bool local, std::uint16_t room) {
     return all;
 }
 
+std::string method_text(const net::Decision &d) { return (d.method == net::Method::rollback ? "method rollback " : "method delay ") + std::to_string(d.delay) + " " + std::to_string(d.rollback); }
+
 std::string line_text(const net::Session &s) {
     const net::LinkStats &l = s.line();
     const auto plan = s.phase() == net::Phase::playing ? std::optional(s.decision()) : s.plan();
@@ -228,7 +234,66 @@ std::string line_text(const net::Session &s) {
 
 }
 
+// A match in which frames may be repeated. What is decided by looking at the console is noted for each frame, again when it is repeated, and counts
+// once its buttons are sure: that is the same in both computers.
+struct Online::Roll : Rewinder {
+    struct Seen { bool fight = false, round = false, versus = false; };
+    struct Tick { std::atomic<double> at{0}; std::atomic<int> repeated{0}; std::atomic<bool> fair{false}, fight{false}; };
+    Roll(std::uint64_t first, std::uint64_t break_at) : Rewinder(first, {}), break_at(break_at) { begin(kMostBack); }
+    std::uint64_t hash(std::uint32_t f) override {
+        seen[f % 64] = {guest(kFightAt) != 0, in_round(), guest(kModeAt) == kVersus && !*mode_running()};
+        if (f == break_at) ps2::g_ram[0x01F00000] ^= 1;
+        return machine_hash(f);
+    }
+    // Neither player can stop a fight, and so neither can leave the mode from its pause.
+    net::Both masked(std::uint32_t f, net::Both b) const {
+        if (seen[f % 64].round) for (net::Input &i : b) i.buttons &= static_cast<std::uint16_t>(~kStartBit);
+        return b;
+    }
+    void give(std::uint32_t f, const net::Both &in) override {
+        const net::Both b = masked(f, in);
+        for (int p = 0; p < 2; ++p) play::give(p, b[static_cast<std::size_t>(p)]);
+        Rewinder::give(f, b);
+    }
+    void amend(std::uint32_t f, const net::Both &was, const net::Both &now) override { Rewinder::amend(f, masked(f, was), masked(f, now)); }
+    bool unread(std::uint32_t f) override {
+        const bool yes = Rewinder::unread(f);
+        if (seen[f % 64].round) meter.asked(!yes);
+        return yes;
+    }
+    void back(std::uint32_t f) override {
+        const double t = net::now_ms();
+        Rewinder::back(f);
+        meter.back(net::now_ms() - t);
+    }
+
+    static constexpr int kMostBack = 2, kDrills = 8;
+    std::uint64_t break_at;
+    std::array<Seen, 64> seen{};
+    net::Meter meter;
+    net::Timeline line{*this, 0};
+    net::Session *s = nullptr;  // while it is held
+    const net::Timeline::Source source{[this] { return s->known(); }, [this](std::uint32_t f) { return s->guess(f); }};
+    std::uint32_t told = 0, drilled = 0;
+    double mark = 0, tick = 0, waited = 0;
+    double cpu[2] = {};
+    std::uint64_t again = 0;  // repeated up to the last tick
+    std::array<Tick, 64> ticks;
+    std::uint64_t shown = 0;  // the thread that shows
+    double shown_at = 0;
+    std::uint64_t all() const { return line.counters().repeated + line.counters().drills; }
+};
+
+Online::Online() = default;
+
 Online::~Online() {
+    if (roll_) {
+        const auto &c = roll_->line.counters();
+        const net::Capability k = roll_->meter.get();
+        const auto u = [](std::uint64_t v) { return static_cast<unsigned long long>(v); };
+        std::fprintf(stderr, "[net] late buttons put right %llu times without repeating and %llu repeating: %llu frames; %llu had been looked at; %llu measures\n", u(c.amended), u(c.backs), u(c.repeated), u(c.looked), u(c.drills));
+        std::fprintf(stderr, "[net] this computer: frame %u us, repeated %u, going back %u, picture later %u; pictures late %u and buttons looked at too soon %u in 1000\n", k.frame_us, k.resim_us, k.restore_us, k.picture_us, k.late_pm, k.looked_pm);
+    }
     if (frames_) std::fprintf(stderr, "[net] %llu frames; waited %.2f ms on average, %.1f at most, %llu frames over 4 ms; %llu packets sent, %.1f KB/s, %llu received, %llu dropped; chain %016llx\n",
                               static_cast<unsigned long long>(frames_), waited_ / static_cast<double>(frames_), longest_, static_cast<unsigned long long>(waits_), static_cast<unsigned long long>(link_.counters().sent),
                               static_cast<double>(link_.counters().bytes) / 1024 / (static_cast<double>(frames_) / 60), static_cast<unsigned long long>(link_.counters().received),
@@ -279,6 +344,10 @@ std::unique_ptr<Online> Online::lobby() {
     const int asked = quick ? 0 : number(want["delay"], 0, net::kMaxDelay, 0);  // 0: the line decides
     set.fixed_delay = asked ? asked : -1;
     set.least_delay = o->host_ ? 1 : std::max(1, asked);  // the guest's own number is the least it wants
+    if (Rewinder::known_places() && Rewinder::possible()) {
+        set.wish = want["method"] == "rollback" ? net::Wish::rollback : want["method"] == "adaptive" ? net::Wish::adaptive : net::Wish::delay;
+        set.grace = 1, set.most_back = Roll::kMostBack;
+    }
     if (!set.id.engine) return o->over("program"), nullptr;
     net::Invite room;
     std::string error;
@@ -416,7 +485,11 @@ std::unique_ptr<Online> Online::lobby() {
             if (!s->peer_name().empty()) say("name " + s->peer_name());
             say(std::string("joined ") + (o->link_.same_computer(s) ? "here" : o->link_.local_peer(s) ? "near" : o->link_.relayed(s) ? "relay" : "far"));
         }
-        if (known && now - told > 300 && s->line().samples >= 5) told = now, say(line_text(*s));
+        if (known && now - told > 300 && s->line().samples >= 5) {
+            told = now;
+            say(line_text(*s));
+            if (const auto d = s->plan(); d && *d != o->told_) o->told_ = *d, say(method_text(*d));
+        }
         if (!o->host_ && !quick && p == net::Phase::greeting && now - called > 12000) break;  // the room is not there any more, or somebody is in it
         s.wait(20);
     }
@@ -429,6 +502,8 @@ std::unique_ptr<Online> Online::lobby() {
             o->language_ = r.language, o->wide_ = r.wide, o->roster_ = r.roster, o->clock_ = r.clock;
             session(o->link_.secret(s));
             say("begin " + std::to_string(s->decision().delay));
+            o->told_ = s->decision();
+            say(method_text(o->told_));
             return o;
         }
     }
@@ -527,6 +602,7 @@ bool Online::prepare(std::uint64_t frame) {
     if (frame < kBegin) return true;
     if (guest(kModeAt) != kVersus) { leave(); over("script"); return false; }
     say("ready");
+    if (link_.hold()->can_roll_back()) roll_ = std::make_unique<Roll>(frame, break_at), roll_->line.allow(link_.hold()->decision().rollback);
     playing_ = true;
     waiting_ = true;
     second_at_ = net::now_ms();
@@ -555,11 +631,7 @@ bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
     const std::uint64_t h = machine_hash(frame_);
     chain_ = (chain_ ^ h) * 0x9E3779B97F4A7C15ull + frame_;
     if (frame_ % 300 == 0) std::fprintf(stderr, "[net] mark %u %016llx\n", frame_, static_cast<unsigned long long>(chain_));
-    net::Input in{mine.buttons, mine.axes};
-    if (!presses.empty()) {
-        in = {};
-        for (const ps2::Press &p : presses) if (frame_ >= p.frame && frame_ < p.frame + p.frames) in.buttons |= p.buttons;
-    }
+    const net::Input in = pressed(mine);
     const double t0 = net::now_ms();
     std::array<net::Input, 2> both;
     {
@@ -568,6 +640,8 @@ bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
         if (const int was = s->decision().delay; s->settle(frame_, !fight)) {
             std::fprintf(stderr, "[net] frame %u: delay %d, was %d\n", frame_, s->decision().delay, was);
             changed_at_ = GetTickCount64();
+            told_ = s->decision();
+            say(method_text(told_));
         }
         s->put(t0, frame_, in);
         while (!s->ready(frame_) && s->phase() == net::Phase::playing) {
@@ -585,7 +659,20 @@ bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
     waiting_ = false;
     give(0, both[0]);
     give(1, both[1]);
-    const double now = net::now_ms(), w = now - t0;
+    tally(t0, net::now_ms() - t0);
+    return true;
+}
+
+net::Input Online::pressed(const PadState &mine) const {
+    if (presses.empty()) return {mine.buttons, mine.axes};
+    net::Input in;
+    for (const ps2::Press &p : presses) if (frame_ >= p.frame && frame_ < p.frame + p.frames) in.buttons |= p.buttons;
+    return in;
+}
+
+// A new frame has its buttons, after waiting w for them.
+void Online::tally(double t0, double w) {
+    const double now = t0 + w;
     last_wait_ = w;
     if (frame_++) {
         ++frames_, waited_ += w, longest_ = std::max(longest_, w);
@@ -598,7 +685,100 @@ bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
         say("play " + line.substr(5) + " " + std::to_string(late_));
         late_ = 0;
     }
+}
+
+bool Online::repeating() const { return roll_ && roll_->line.repeating(); }
+
+void Online::ended() {
+    Roll &r = *roll_;
+    const double now = net::now_ms();
+    double most = now - r.mark;
+    const double frames = static_cast<double>(1 + r.all() - r.again);
+    for (int i = 0; i < 2; ++i) {  // the VU1 and the GS; with what was repeated, of which each frame is a part
+        const double c = Runner::cpu_ms(i + 1);
+        if (r.cpu[i] > 0) most = std::max(most, (c - r.cpu[i]) / frames);
+        r.cpu[i] = c;
+    }
+    r.again = r.all();
+    if (frame_ && fight_ && r.seen[(frame_ - 1) % 64].round) r.meter.frame(most);
+}
+
+bool Online::turn(const std::atomic<bool> &quit) {
+    Roll &r = *roll_;
+    const double t0 = net::now_ms();
+    const bool fresh = !r.line.repeating();
+    bool on = false;
+    {
+        auto s = link_.hold();
+        r.s = &*s;
+        if (fresh) {
+            r.tick = t0, r.waited = 0;
+            if (quit) s->leave(t0);
+            std::uint32_t to; std::uint64_t unused;
+            if (r.line.settled(r.source, to, unused))
+                for (; r.told <= to && s->phase() == net::Phase::playing; ++r.told) {  // one by one: both computers then see the same in the same order
+                    const std::uint32_t f = r.told;
+                    const Roll::Seen &at = r.seen[f % 64];
+                    const std::uint64_t h = r.line.hash_of(f);
+                    chain_ = (chain_ ^ h) * 0x9E3779B97F4A7C15ull + f;
+                    if (f % 300 == 0) std::fprintf(stderr, "[net] mark %u %016llx\n", f, static_cast<unsigned long long>(chain_));
+                    s->state_hash(f, h);
+                    if (!at.versus) { s->leave(t0, net::Bye::mode); break; }
+                    if (at.fight != fight_) {
+                        fight_ = at.fight, fights_ += at.fight, calm_ = f, r.drilled = 0;
+                        std::fprintf(stderr, "[net] frame %u: fight %d %s\n", f, fights_, fight_ ? "begins" : "ends");
+                    }
+                    if (const net::Decision was = s->decision(); s->settle(f, !at.fight)) {
+                        told_ = s->decision();
+                        std::fprintf(stderr, "[net] frame %u: %s, was %s\n", f, method_text(told_).c_str(), method_text(was).c_str());
+                        say(method_text(told_));
+                        r.line.allow(told_.rollback);
+                        changed_at_ = GetTickCount64();
+                    }
+                }
+            if (!fight_ && frame_ > calm_ + 60) {  // the selection
+                // Measures what it costs to repeat a frame, the same one: only the time it takes can be noticed, and here it is not.
+                if (r.drilled < (fights_ ? 3u : static_cast<std::uint32_t>(Roll::kDrills)) && frame_ % 45 == 0) ++r.drilled, r.line.drill();
+                if (frame_ % 180 == 90) {
+                    s->set_capability(r.meter.get());
+                    if (const auto d = host_ ? s->better() : std::nullopt) s->order(*d);
+                }
+            }
+            s->put(t0, frame_, pressed(mine_));
+        } else r.meter.repeated(t0 - r.mark);
+        while (s->phase() == net::Phase::playing && !((!fresh || s->decision().method == net::Method::rollback || s->ready(frame_)) && r.line.step(r.source))) {
+            const double w = net::now_ms();
+            s.wait(1);
+            r.waited += net::now_ms() - w;
+            if (r.waited > 250) waiting_ = true;
+            if (quit) s->leave(net::now_ms());
+        }
+        on = s->phase() == net::Phase::playing;
+        r.s = nullptr;
+        if (!r.line.repeating()) {  // the new frame is the one that runs now
+            Roll::Tick &t = r.ticks[(ps2::frame_count() + 1) % 64];
+            t.repeated = static_cast<int>(r.all() - r.again), t.fair = r.waited < 1, t.fight = fight_ && r.seen[frame_ % 64].round, t.at = r.tick + r.waited;
+        }
+        r.mark = net::now_ms();
+    }
+    if (!on) return closed(), false;
+    if (fresh) {
+        waiting_ = false;
+        tally(t0, r.waited);
+    }
     return true;
+}
+
+bool Online::first_time(std::uint64_t frame) { return !roll_ || frame > roll_->shown; }
+
+void Online::shown(std::uint64_t frame, double card) {
+    if (!roll_) return;
+    Roll &r = *roll_;
+    const Roll::Tick &t = r.ticks[frame % 64];
+    const double now = net::now_ms();
+    if (card > 0) r.meter.card(card);
+    if (t.at > 0) r.meter.picture(now - t.at, t.repeated, now - r.shown_at, t.fair && frame == r.shown + 1, t.fight);
+    r.shown = frame, r.shown_at = now;
 }
 
 void Online::ask_to_leave() { asked_at_ = GetTickCount64(); }
@@ -615,7 +795,8 @@ std::vector<std::string> Online::badge(const std::string &language) {
     char b[96];
     static constexpr const char *kQuality[] = {"ESTABLE", "IRREGULAR", "MALA"};
     std::snprintf(b, sizeof b, "%.0f MS  ", s->line().rtt_ms);
-    return {std::string("PING ") + b + t(kQuality[quality_]), t("RETARDO ") + std::to_string(s->decision().delay)};
+    const net::Decision &d = s->decision();
+    return {std::string("PING ") + b + t(kQuality[quality_]), d.method == net::Method::rollback ? "ROLLBACK " + std::to_string(d.delay) + "+" + std::to_string(d.rollback) : t("RETARDO ") + std::to_string(d.delay)};
 }
 
 }

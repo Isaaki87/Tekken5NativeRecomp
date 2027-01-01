@@ -116,6 +116,8 @@ private:
     void vblank();
     void give_input();
     bool online_vblank(std::uint64_t frame);
+    void online_turn();
+    void follow_the_other();
     bool boot_step(std::uint64_t frame);
     bool wait_while_paused();
     void measure(std::uint64_t frame, Clock::time_point arrived, Clock::time_point released, float late);
@@ -140,6 +142,7 @@ private:
     bool measure_ = false;
     std::atomic<bool> watched_{false};
     std::atomic<double> hz_{50};
+    std::uint64_t card_ns_ = 0, card_frame_ = 0;  // GS thread: the graphics card up to then
     VideoMode video_;
 
     std::atomic<std::uint64_t> size_{0};  // new window size for the GS thread: width << 32 | height

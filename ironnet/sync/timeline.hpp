@@ -51,6 +51,7 @@ public:
     bool step(const Source &s);
     // The newest frame whose console will never change again, with its hash. false: the same as the last time.
     bool settled(const Source &s, std::uint32_t &frame, std::uint64_t &hash);
+    std::uint64_t hash_of(std::uint32_t frame) const { return hash_[frame % kRing]; }  // of the last 64
     bool sure(const Source &s) const;  // what the console is now does not depend on a guess
 
     struct Counters { std::uint64_t amended = 0, backs = 0, repeated = 0, kept = 0, looked = 0, drills = 0;  // looked: wrong buttons that the game had seen in their own frame

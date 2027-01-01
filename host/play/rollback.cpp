@@ -19,7 +19,12 @@ bool same(const ironnet::Input &a, const ironnet::Input &b) { return a.buttons =
 }
 
 bool Rewinder::known_places() { return kPads[0].game && kPads[1].game; }
-void Rewinder::begin() { for (int p = 0; p < 2; ++p) if (kPads[p].game) ps2::rewind::watch(p, kPads[p]); }
+bool Rewinder::possible() { return ps2::rewind::possible(); }
+// One more when the game had looked at the buttons in their own frame.
+void Rewinder::begin(int most) {
+    ps2::rewind::begin(static_cast<std::uint32_t>(most) + 1);
+    for (int p = 0; p < 2; ++p) if (kPads[p].game) ps2::rewind::watch(p, kPads[p]);
+}
 void Rewinder::give(std::uint32_t, const ironnet::Both &in) { for (int p = 0; p < 2; ++p) ps2::rewind::give(p, of(in[static_cast<std::size_t>(p)])); }
 bool Rewinder::unread(std::uint32_t) { return ps2::rewind::unread(0) && ps2::rewind::unread(1); }
 void Rewinder::amend(std::uint32_t, const ironnet::Both &was, const ironnet::Both &now) {
@@ -27,7 +32,5 @@ void Rewinder::amend(std::uint32_t, const ironnet::Both &was, const ironnet::Bot
 }
 void Rewinder::keep(std::uint32_t) { ps2::rewind::keep(); }
 void Rewinder::back(std::uint32_t frame) { ps2::rewind::back(first_ + frame); }
-// The last two are drawn: what a frame shows was drawn in the one before.
-void Rewinder::repeat(std::uint32_t frame, std::uint32_t until) { ps2::rewind::silence(until - frame > 2); }
 
 }

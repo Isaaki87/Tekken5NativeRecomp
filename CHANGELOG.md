@@ -38,6 +38,17 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
   two consoles are compared every frame; a difference, another version, another edition or a lost line end it with its reason.
 - IronNet is now one library for any game (`ironnet/`, with its own guide and tests). One meeting server can serve several games and keeps them apart.
 - This version does not play with earlier development ones: what travels has changed.
+
+### Online: IronNet Rollback and Adaptive (test)
+- Delay is still the way of playing unless **both** players choose another one in Online, More options.
+- **Rollback**: less delay. Buttons that come a frame late are usually put in their place before the game looks at them, without running anything again. When the
+  game had already looked, or they come later, up to two frames (three, if the first had been looked at) run again: then the picture comes later and may be seen to jerk.
+  Repeated frames are not heard or shown, and both consoles are compared with sure buttons only.
+- **Automatic**: begins by delay and measures the whole way to the screen on both computers: processor, drawing, graphics card, late pictures and how often the
+  game looks too soon. It changes, between two fights, only if no more than two jerks a minute would be seen on the slower one. If not, it stays with delay.
+
+### Engine
+- The four VU0 programs of the game are compiled, in SSE2, SSE4.1 and AVX2, exact as the interpreter, which stays for anything else.
 - Playing offline does not run any of this.
 
 ### Speed

@@ -6,11 +6,14 @@
 
 void register_generated_code();
 void register_generated_vu();
+void register_generated_vu0();  // does nothing when the VU0 programs were not translated
 #ifdef T5_ISA_VARIANTS
 void register_generated_code_sse41();
 void register_generated_vu_sse41();
+__attribute__((weak)) void register_generated_vu0_sse41() {}
 void register_generated_code_avx2();
 void register_generated_vu_avx2();
+__attribute__((weak)) void register_generated_vu0_avx2() {}
 #endif
 
 namespace t5 {
@@ -73,12 +76,17 @@ void register_translated(const IsaChoice &choice) {
     if (choice.ee == simd::Isa::Avx2) register_generated_code_avx2();
     else if (choice.ee == simd::Isa::Sse41) register_generated_code_sse41();
     else register_generated_code();
+    // VU0 is a part of the EE: it runs on its thread, called by its code.
+    if (choice.ee == simd::Isa::Avx2) register_generated_vu0_avx2();
+    else if (choice.ee == simd::Isa::Sse41) register_generated_vu0_sse41();
+    else register_generated_vu0();
     if (choice.vu1 == simd::Isa::Avx2) register_generated_vu_avx2();
     else if (choice.vu1 == simd::Isa::Sse41) register_generated_vu_sse41();
     else register_generated_vu();
 #else
     (void)choice;
     register_generated_code();
+    register_generated_vu0();
     register_generated_vu();
 #endif
 }

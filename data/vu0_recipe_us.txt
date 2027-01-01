@@ -1,0 +1,10 @@
+# Tekken 5 Native Recomp VU0 recipe 1: program <key>_<entry> <sha256 of the 4096 bytes put back> 4096,
+# then run <offset in VU0 code memory> <file written by t5disc extract> <offset> <length>. No game data.
+program 1DC555B3507E6B0D_0D40 aaf14425b495b485d3401347c47b68a3d4cf2592f163572efa0723e8463c9be9 4096
+run 3072 main_image.elf 2150856 1024
+program 208DAC72F8FBB476_0C00 aaf14425b495b485d3401347c47b68a3d4cf2592f163572efa0723e8463c9be9 4096
+run 3072 main_image.elf 2150856 1024
+program 32DD8BC221D13FF5_0C80 aaf14425b495b485d3401347c47b68a3d4cf2592f163572efa0723e8463c9be9 4096
+run 3072 main_image.elf 2150856 1024
+program 621FC65491D8167D_0D00 aaf14425b495b485d3401347c47b68a3d4cf2592f163572efa0723e8463c9be9 4096
+run 3072 main_image.elf 2150856 1024

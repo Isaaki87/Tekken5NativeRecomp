@@ -40,7 +40,7 @@ else()
     endif()
 endif()
 # What a game needs besides: the session, how it is kept together (delay or rollback) and the line.
-set(IRONNET_GAME session/protocol.cpp session/session.cpp sync/plan.cpp sync/timeline.cpp link/link.cpp)
+set(IRONNET_GAME session/protocol.cpp session/session.cpp sync/plan.cpp sync/timeline.cpp sync/meter.cpp link/link.cpp)
 if(WIN32)
     list(APPEND IRONNET_GAME transport/router.cpp)
 endif()

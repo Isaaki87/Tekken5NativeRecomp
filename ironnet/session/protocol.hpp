@@ -26,7 +26,7 @@ struct Packet {
     Identity id;
     Capability cap;
     Terms terms;             // the host's; the guest's are only what it would like
-    bool rollback = false;   // this player allows it
+    Wish wish = Wish::delay;
     std::uint8_t least = 0;  // frames of delay this player wants at least
     std::array<char, 60> name{};  // what this player wants to be called; net::clean_name() before showing it
     Decision plan{Method::delay, kUnknown, 0};           // the host's: how it would be played now; delay kUnknown, not known yet

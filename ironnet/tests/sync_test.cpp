@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 // The timeline of a rollback against a console of paper, which like the real one receives the buttons during a frame and looks at them at the
 // beginning of the next, but now and then in the same one. Whatever comes late, and however late, it has to end like the one that had everything in time.
+#include "ironnet/sync/meter.hpp"
 #include "ironnet/sync/plan.hpp"
 #include "ironnet/sync/timeline.hpp"
 
@@ -82,6 +83,29 @@ int main() {
         if (!every) CHECK(!t.counters().depth[static_cast<std::size_t>(most) + 1] && !t.counters().looked);
         CHECK(m.runs == kFrames + t.counters().repeated + t.counters().drills && t.counters().drills > 5);
         repeated += t.counters().repeated, amended += t.counters().amended, looked += t.counters().looked;
+    }
+    {   // what a computer says of itself: nothing until it knows, and the whole way to the picture when it does
+        const auto one = [](double work, double card, double later, int soon, int late, bool drills = true) {
+            Meter m;
+            for (int i = 0; i < 1000; ++i) {
+                m.frame(work + (i % 25 ? 0 : 1)), m.asked(i % 1000 < soon);
+                const bool again = drills && i % 100 == 50;
+                if (again) m.repeated(work - 1), m.back(.8);
+                m.picture(again ? 12 + later : 12, again, i % 1000 < late ? 34 : 16.7, true, true);
+            }
+            m.card(card);
+            return m.get();
+        };
+        CHECK(!Meter().get().known() && !one(5, 2, 7, 0, 0, false).known());
+        const Capability c = one(5, 2, 9, 30, 0);
+        CHECK(c.known() && c.frame_us == 5000 && c.resim_us == 5000 && c.restore_us == 800 && c.picture_us == 11000 && !c.late_pm && c.looked_pm == 30);
+        CHECK(one(5, 2, 0, 0, 0).picture_us == 7800);  // a picture cannot come sooner than what was repeated for it
+        CHECK(one(5, 2, 9, 0, 40).late_pm >= 39);
+        CHECK(one(5, 9, 9, 0, 0).picture_us == 18000);  // a slow graphics card counts, with the same processor
+        const Allowed a{Wish::adaptive, 1};
+        const LinkStats far{100, 8, 0, 40};
+        CHECK(decide(far, one(1.5, .4, 2.4, 30, 0), one(1.5, .4, 2.4, 30, 0), 1, a)->method == Method::rollback);
+        CHECK(decide(far, one(1.5, .4, 2.4, 30, 0), one(1.5, 6, 2.4, 30, 0), 1, a)->method == Method::delay);  // the slower of the two
     }
     std::printf("repeated %llu, amended %llu, looked at in their frame %llu\n%d checks, %d failed\n", static_cast<unsigned long long>(repeated), static_cast<unsigned long long>(amended), static_cast<unsigned long long>(looked), checks, failures);
     return failures != 0;

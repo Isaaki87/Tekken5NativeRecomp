@@ -654,6 +654,7 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
         s.video = "525p";
         s.fast_boot = true;
         s.memory_card = false;
+        if (online->may_repeat()) s.threads = "ee-vu-gs";  // what can go back
         ps2::g_options.rtc = online->clock();
         online->presses.swap(ps2::g_options.presses);
         online->break_at = a.net_break;

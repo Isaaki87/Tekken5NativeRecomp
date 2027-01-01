@@ -60,7 +60,7 @@ python tools/reference_run.py compare private/ref1 private/ref2
 
 `cmake --build build/host --target tekken5` compila la versión jugable. Solo se ofrece en Windows (`T5_PLAY`) y necesita IronGS y VU1 compilado (`T5_VU1_GENERATED`).
 
-`-DT5_IRONGS=OFF` deja solo el GS por software, que sirve de diagnóstico. `-DT5_VU1_GENERATED=<carpeta de vurecomp>` usa VU1 compilado; sin ella, VU1 va en el intérprete de referencia. `-DT5_ISA_VARIANTS=OFF` deja solo la variante SSE2. `-DT5_COP2=reference|check` usa la aritmética COP2 escalar o compara las dos.
+`-DT5_IRONGS=OFF` deja solo el GS por software, que sirve de diagnóstico. `-DT5_VU1_GENERATED=<carpeta de vurecomp>` usa VU1 compilado; sin ella, VU1 va en el intérprete de referencia. `-DT5_VU0_GENERATED=<carpeta de vurecomp --vu0>` hace lo mismo con los cuatro de VU0 (`data/vu0_recipe*.txt`); `PS2_VU0_CHECK=1` los compara con el intérprete en cada llamada. `-DT5_ISA_VARIANTS=OFF` deja solo la variante SSE2. `-DT5_COP2=reference|check` usa la aritmética COP2 escalar o compara las dos.
 
 | Opción de `t5run` | Efecto |
 |---|---|

@@ -25,6 +25,8 @@ namespace T5Launcher
         public string Where = "";  // here (the same PC), near (a local or virtual network), far
         public double Ping = -1, Jitter, Loss;
         public int Answers, Delay, Late;  // Delay: as it would be played now, or is being played
+        public bool Rollback;  // it would be played, or is being played, with corrections and not only waiting
+        public static readonly string[] Methods = { "delay", "adaptive", "rollback" };
         public int Exit;
         public event Action Changed, Ended;
         Process game;
@@ -104,6 +106,7 @@ namespace T5Launcher
                 case "router": case "router_ok": case "router_no": case "waiting": case "calling": case "seeking": case "found": case "loading": case "ready": State = w[0]; if (w[0] == "seeking" || w[0] == "waiting") { Rival = ""; Ping = -1; Delay = Answers = 0; } return true;
                 case "server": Meeting.Hear(w, out Server, out Players, out Seeking); return true;
                 case "end": End = string.Join("_", w, 1, w.Length - 1); return true;
+                case "method": Rollback = w.Length > 1 && w[1] == "rollback"; if (w.Length > 2) Delay = (int)Number(w[2]); return true;
                 case "line": case "play":
                     if (w.Length < 6) return false;
                     Ping = Number(w[1]); Jitter = Number(w[2]); Loss = Number(w[3]); Answers = (int)Number(w[4]); Delay = (int)Number(w[5]);

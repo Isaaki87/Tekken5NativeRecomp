@@ -1046,26 +1046,39 @@ int main(int c, char **) {
         w.run(1000);
         CHECK(w.p[0].s->phase() == Phase::playing);
     }
-    // IronNet Adaptive: the line and the slower computer decide
-    const Capability fast{6200, 3000, 700}, slow{15000, 9000, 2000}, none{9000, 0, 0};
-    struct Case { const char *name; LinkStats l; Capability a, b; bool rb; };
-    for (const Case &c : {Case{"LAN", {1, .3, 0, 40}, fast, fast, true}, {"40 ms, two fast ones", {40, 4, 0, 40}, fast, fast, true}, {"100 ms, two fast ones", {100, 8, 0, 40}, fast, fast, true},
-                          {"100 ms, one slow", {100, 8, 0, 40}, fast, slow, true}, {"100 ms, no rollback", {100, 8, 0, 40}, fast, none, true}, {"150 ms with losses", {150, 15, .04, 40}, fast, fast, true}, {"300 ms", {300, 30, 0, 40}, fast, slow, true}}) {
-        const auto d = decide(c.l, c.a, c.b, 1, c.rb), e = decide(c.l, c.b, c.a, 1, c.rb);
-        CHECK(d == e);
-        std::printf("  %-24s %s", c.name, d ? "" : "refused\n");
-        if (d) std::printf("%s, delay %d, back %d\n", d->method == Method::delay ? "delay" : "rollback", d->delay, d->rollback);
-    }
-    CHECK(decide({1, .3, 0, 40}, fast, fast)->delay == 1 && decide({1, .3, 0, 40}, fast, fast)->method == Method::delay);
-    CHECK(decide({100, 8, 0, 40}, fast, fast)->method == Method::rollback);
-    CHECK(decide({100, 8, 0, 40}, fast, slow)->method == Method::delay);
-    CHECK(decide({100, 8, 0, 40}, fast, fast, 1, false)->method == Method::delay);
-    CHECK(!decide({300, 30, 0, 40}, fast, slow));
-    for (int rtt = 0; rtt < 300; rtt += 5) for (const int grace : {0, 1}) {  // it always covers the line, never asks for more than the computers can, and rollback is never for nothing
-        const LinkStats l{static_cast<double>(rtt), rtt / 10., 0, 40};
-        const auto with = decide(l, fast, fast, 0, true, grace), without = decide(l, fast, fast, 0, false, grace);
-        if (with && without) CHECK(with->delay <= without->delay && with->delay + with->rollback + (with->method == Method::rollback ? grace : 0) >= without->delay);
-        if (with && with->method == Method::rollback) CHECK(with->rollback + grace >= 1 && with->delay < without->delay && fast.frame_us + fast.restore_us + with->rollback * fast.resim_us <= kFrameMs * 1000);
+    // IronNet Adaptive: the line, the slower computer and how it would be seen decide
+    {
+        const Capability fast{6200, 3000, 700, 2000, 0, 30}, slow{15000, 9000, 2000, 2000, 0, 30}, none{9000, 0, 0};
+        const Capability seen_late{6200, 3000, 700, 9000, 0, 30}, never_looks{6200, 3000, 700, 9000, 0, 0}, tired{6200, 3000, 700, 2000, 40, 0};
+        const Allowed delay{Wish::delay, 1}, adaptive{Wish::adaptive, 1}, asked{Wish::rollback, 1};
+        const LinkStats lan{1, .3, 0, 40}, far{100, 8, 0, 40}, lossy{150, 15, .04, 40}, awful{300, 30, 0, 40};
+        struct Case { const char *name; LinkStats l; Capability a, b; Allowed w; };
+        for (const Case &c : {Case{"LAN", lan, fast, fast, adaptive}, {"40 ms", {40, 4, 0, 40}, fast, fast, adaptive}, {"100 ms, two fast ones", far, fast, fast, adaptive}, {"100 ms, one slow", far, fast, slow, adaptive},
+                              {"100 ms, one not measured", far, fast, none, adaptive}, {"100 ms, pictures late", far, fast, seen_late, adaptive}, {"100 ms, late but for free", far, never_looks, never_looks, adaptive},
+                              {"100 ms, late already", far, fast, tired, adaptive}, {"100 ms, asked for", far, seen_late, seen_late, asked}, {"100 ms, asked, unknown", far, none, none, asked},
+                              {"150 ms with losses", lossy, fast, fast, adaptive}, {"300 ms", awful, fast, slow, adaptive}}) {
+            const auto d = decide(c.l, c.a, c.b, 1, c.w), e = decide(c.l, c.b, c.a, 1, c.w);
+            CHECK(d == e);
+            std::printf("  %-28s %s", c.name, d ? "" : "refused\n");
+            if (d) std::printf("%s, delay %d, back %d, %.1f jerks a minute\n", d->method == Method::delay ? "delay" : "rollback", d->delay, d->rollback, jerks(c.a, c.b, *d, c.w.changes));
+        }
+        CHECK(decide(lan, fast, fast, 1, adaptive) == (Decision{Method::delay, 1, 0}));
+        CHECK(decide(far, fast, fast, 1, adaptive)->method == Method::rollback);
+        for (const Capability &c : {slow, none, tired, seen_late}) CHECK(decide(far, fast, c, 1, adaptive)->method == Method::delay);  // seen_late: nine jerks a minute
+        CHECK(decide(far, never_looks, never_looks, 1, adaptive) == (Decision{Method::rollback, 3, 0}));    // one frame less and nothing to see
+        CHECK(decide(far, seen_late, seen_late, 1, Allowed{Wish::adaptive, 1, 2, 40})->method == Method::rollback);  // somebody who hardly presses
+        CHECK(decide(far, seen_late, seen_late, 1, asked)->method == Method::rollback && decide(far, none, none, 1, asked)->rollback == 1);
+        CHECK(decide(far, fast, fast, 1, delay)->method == Method::delay);
+        CHECK(!decide(awful, fast, slow, 1, adaptive));
+        for (const Wish a : {Wish::delay, Wish::adaptive, Wish::rollback}) for (const Wish b : {Wish::delay, Wish::adaptive, Wish::rollback}) CHECK(together(a, b) == std::min(a, b));
+        for (int rtt = 0; rtt < 300; rtt += 5) for (const int grace : {0, 1}) for (const Capability &c : {fast, seen_late, never_looks}) for (const Wish w : {Wish::adaptive, Wish::rollback}) {
+            // It always covers the line, never asks for more than the computers can, rollback is never for nothing, and adaptive never jerks.
+            const LinkStats l{static_cast<double>(rtt), rtt / 10., 0, 40};
+            const auto with = decide(l, fast, c, 0, {w, grace}), without = decide(l, fast, c, 0, {Wish::delay, grace});
+            if (with && without) CHECK(with->delay <= without->delay && with->delay + with->rollback + (with->method == Method::rollback ? grace : 0) >= without->delay);
+            if (with && with->method == Method::rollback) CHECK(with->rollback <= 2 && with->rollback + grace >= 1 && (!without || with->delay < without->delay) && c.frame_us + c.restore_us + with->rollback * c.resim_us <= kFrameMs * 1000);
+            if (with && w == Wish::adaptive) CHECK(jerks(fast, c, *with, 300) <= kJerks);
+        }
     }
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

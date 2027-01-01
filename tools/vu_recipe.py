@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Tekken 5 Native Recomp contributors
-"""Describes recorded VU1 programs as pieces of the disc: vu_recipe.py <recorded dir> <extracted image dir> <recipe>
+"""Describes recorded VU1 or VU0 programs as pieces of the disc: vu_recipe.py <recorded dir> <extracted image dir> <recipe>
 
 Maintainer tool. The recipe holds only where each piece of a recorded program lies in the files `t5disc extract`
 writes (file, offset, length) and the SHA-256 of every program put back together: no byte of the game. On the
@@ -50,8 +50,10 @@ def main():
         sys.exit(__doc__)
     recorded, image, out = map(pathlib.Path, sys.argv[1:])
     src = {name: (image / name).read_bytes() for name in SOURCES}
-    lines = ["# Tekken 5 Native Recomp VU1 recipe 1: program <key>_<entry> <sha256 of the 16384 bytes put back>,",
-             "# then run <offset in VU1 code memory> <file written by t5disc extract> <offset> <length>. No game data."]
+    zero = all(f.stat().st_size == 4096 for f in recorded.glob("*.bin"))
+    lines = ["# Tekken 5 Native Recomp VU0 recipe 1: program <key>_<entry> <sha256 of the 4096 bytes put back> 4096," if zero else
+             "# Tekken 5 Native Recomp VU1 recipe 1: program <key>_<entry> <sha256 of the 16384 bytes put back>,",
+             f"# then run <offset in VU{0 if zero else 1} code memory> <file written by t5disc extract> <offset> <length>. No game data."]
     total = 0
     for f in sorted(recorded.glob("*.bin")):
         code = f.read_bytes()
@@ -60,7 +62,7 @@ def main():
         for dest, name, off, n in runs:
             rebuilt[dest:dest + n] = src[name][off:off + n]
         total += zeroed
-        lines.append(f"program {f.stem} {hashlib.sha256(rebuilt).hexdigest()}")
+        lines.append(f"program {f.stem} {hashlib.sha256(rebuilt).hexdigest()}" + (" 4096" if len(code) == 4096 else ""))
         lines += [f"run {dest} {name} {off} {n}" for dest, name, off, n in runs]
         if zeroed:
             print(f"{f.name}: {zeroed} bytes not on the disc, left as zeros")

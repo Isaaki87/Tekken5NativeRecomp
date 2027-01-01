@@ -12,7 +12,7 @@ The profile is a private build input, like the translated code, and is neither i
 if the generated code or the runtime changes, record it again and certify the new one before changing `data/pgo.json`. Each edition needs its own,
 with runs of SSE2, SSE4.1 and AVX2: each instruction set has its own copy of the functions.
 
-The VU1 microprograms are left out: with a profile their compilation does not finish in reasonable time.
+The VU1 microprograms are left out: with a profile their compilation does not finish in reasonable time. The four of VU0 are in.
 
 What is not allowed: promising the compiler that the register file is not reached by any other way (`__restrict` on `Cpu &`). It is false. `now()`
 reads the cycle budget, and `request_iop_sync()` writes it, through the global while translated code is running.

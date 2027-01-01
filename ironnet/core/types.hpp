@@ -9,7 +9,7 @@
 
 namespace ironnet {
 
-inline constexpr std::uint16_t kProtocol = 6;
+inline constexpr std::uint16_t kProtocol = 7;
 
 // The games with a number of their own, so that one meeting server can serve all of them and never mix them. A number is never used again.
 enum Title : std::uint8_t { kTekken5 = 1, kTekkenTag = 2, kTekken4 = 3 };
@@ -35,14 +35,22 @@ enum class Refusal : std::uint8_t { none, protocol, title, edition, engine, game
 Refusal compare(const Identity &a, const Identity &b);
 const char *name(Refusal r);  // one word, for the launcher to put into the player's language
 
-// What a computer can do, in microseconds; measured on it before the match.
+// What a computer can do, measured on it while it plays. All 0: not known yet, or it cannot go back.
 struct Capability {
-    std::uint16_t frame_us = 0;    // a normal frame, 95 of 100 below it
-    std::uint16_t resim_us = 0;    // one repeated frame (0: this computer cannot go back)
-    std::uint16_t restore_us = 0;  // going back
+    std::uint16_t frame_us = 0;    // the processor, for a normal frame: 95 of 100 below it
+    std::uint16_t resim_us = 0;    // and for one repeated frame
+    std::uint16_t restore_us = 0;  // and for going back
+    std::uint16_t picture_us = 0;  // how much later than usual the player sees a picture when one frame was repeated for it: 95 of 100 below it.
+                                   // It is the whole way: the processor, the drawing, the graphics card and the screen
+    std::uint16_t late_pm = 0;     // pictures of each thousand that come a whole refresh late without repeating anything
+    std::uint16_t looked_pm = 0;   // frames of each thousand in which the game looks at the buttons too soon to put them right without repeating
+    bool known() const { return frame_us && resim_us && picture_us; }
 };
 
 enum class Method : std::uint8_t { delay = 0, rollback = 1 };
+// What a player wants. Going back needs that both allow it: with one of the two on delay, the match is by delay. rollback, only if both ask for it, is
+// played without looking at how it will be seen; adaptive, only when it will be seen well.
+enum class Wish : std::uint8_t { delay = 0, adaptive = 1, rollback = 2 };
 struct Decision {
     Method method = Method::delay;
     std::uint8_t delay = 0, rollback = 0;  // frames: that the buttons wait; that the console can repeat

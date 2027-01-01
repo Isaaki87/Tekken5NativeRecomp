@@ -22,8 +22,8 @@ struct Settings {
     Terms terms;                  // the host's
     int least_delay = 0;          // what this player asks for at least; the larger of the two counts
     int fixed_delay = -1;         // below 0: decided by the line
-    bool allow_rollback = false;  // both have to allow it
-    int grace = 0;                // of this game: see decide(). The same in every copy of it
+    Wish wish = Wish::delay;      // how this player wants to play; together() says what comes of both
+    int grace = 0, most_back = 2; // of this game and its program: see Allowed. The same in every copy of it
     int pings = 40;               // answers wanted before the line is known
     double lost_after_ms = 8000;
     std::string name;             // what this player wants to be called
@@ -61,11 +61,13 @@ public:
     // it is read in the same frame of both consoles and no answer can be lost. settle(), before put(), looks at what was ordered in the frames
     // already sure, and puts it in force, or not if this is not the moment: "allowed" has to come from the console as it was with sure buttons.
     std::optional<Decision> better() const;  // the host: what the line and the computers ask for now, if it is not what is being played
-    void order(const Decision &d) { if (s_.host && d.delay <= kMaxDelay && (d.method == Method::delay || (s_.allow_rollback && peer_allows_))) order_ = order_of(d); }
+    void order(const Decision &d) { if (s_.host && d.delay <= kMaxDelay && (d.method == Method::delay || can_roll_back())) order_ = order_of(d); }
     bool settle(std::uint32_t sure, bool allowed);  // sure: every frame before it has run with the real buttons. true: something changes from here on
     void set_capability(const Capability &c) { s_.cap = c; }  // measured again while playing; the other is told
     const Capability &peer_capability() const { return peer_cap_; }
-    bool can_roll_back() const { return s_.allow_rollback && peer_allows_; }
+    bool can_roll_back() const { return wish() != Wish::delay; }
+    Wish wish() const { return together(s_.wish, peer_wish_); }
+    double changes() const { return busiest_ * 60000 / (kBusy * kFrameMs); }  // times a minute that the busier player presses or lets go
     void state_hash(std::uint32_t frame, std::uint64_t hash);  // of the machine before that frame; both must be equal
 
     // Frames this computer is ahead of the other (below 0: behind), for the one ahead to slow down a little instead of waiting in jerks.
@@ -97,6 +99,7 @@ private:
     void propose(double now, int match);
     void measure();
     void check(std::uint32_t frame);
+    void count(std::uint32_t known);
 
     Settings s_;
     Send send_;
@@ -104,7 +107,14 @@ private:
     bool known_ = false, start_ = false;  // known_: the other has said who it is
     Capability peer_cap_;
     std::string peer_name_;
-    bool peer_allows_ = false;
+    Wish peer_wish_ = Wish::delay;
+    bool tried_ = false;  // adaptive: it was played by rollback and left. Not again in this match, or it would come and go
+    // The changes of each player in the last kBusy frames, and the most there have been.
+    static constexpr std::uint32_t kBusy = 240;
+    std::array<std::uint32_t, 2> changes_{};
+    std::uint32_t counted_ = 0;
+    double busiest_ = 0;
+    Allowed allowed() const { return {wish() == Wish::adaptive && tried_ ? Wish::delay : wish(), s_.grace, s_.most_back, busiest_ ? changes() : 300}; }
     int peer_least_ = 0;
     Decision host_plan_{Method::delay, kUnknown, 0};
     double last_heard_ = -1, last_sent_ = -1e9;

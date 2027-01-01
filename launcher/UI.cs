@@ -358,6 +358,8 @@ namespace T5Launcher
             return state == "in" || state == "wait" ? Lang.T("on_people", players, seeking) : Lang.T(state == "norelay" ? "on_srv_norelay" : state == "other" ? "on_srv_other" : state == "version" ? "on_srv_version" : state == "full" ? "on_srv_full" : "on_srv_down");
         }
 
+        string Method { get { string m = Net("method", "delay"); return Array.IndexOf(OnlineRoom.Methods, m) < 0 ? "delay" : m; } }
+
         // What nobody needs in order to play.
         void OnlineMore(StackPanel p)
         {
@@ -376,6 +378,7 @@ namespace T5Launcher
                     () => Net("public", "") == "" ? "—" : Net("public", ""), () => Lang.T("on_public_help"));
                 Shell.Toggle(p, "on_upnp", Lang.T("on_upnp"), () => Net("upnp", "0") == "1", v => app.SetSetting("online_upnp", v ? "1" : "0"), () => Lang.T("on_upnp_help"));
             }
+            Shell.Choice(p, "on_method", Lang.T("on_method"), OnlineRoom.Methods, () => Method, v => app.SetSetting("online_method", v), v => Lang.T("on_method_" + v), () => Lang.T("on_method_" + Method + "_help"), () => room == null);
             Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => app.SetSetting("online_delay", v), DelayName, () => Lang.T("on_delay_help"));
             Shell.Toggle(p, "on_links", Lang.T("on_links"), () => Invitation.Registered(App.Self), Links, () => Lang.T("on_links_help"));
             Shell.Act(p, "on_logs", Lang.T("on_logs"), () => { Directory.CreateDirectory(app.OnlineLogs); Shell.OpenPath(app.OnlineLogs); }, () => Lang.T("on_open_folder"), () => Lang.T("on_logs_help"));
@@ -452,7 +455,7 @@ namespace T5Launcher
                 app.Iso = iso;
                 near.Stop();
             }
-            WhenReady(() => Enter(code), () => Open(new OnlineRoom(false) { Of = app.Edition }, app.OnlineGame, new Dictionary<string, string> { { "code", code }, { "delay", Net("delay", "0") }, { "name", Nick }, { "version", app.S.Current }, { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") } }));
+            WhenReady(() => Enter(code), () => Open(new OnlineRoom(false) { Of = app.Edition }, app.OnlineGame, new Dictionary<string, string> { { "code", code }, { "delay", Net("delay", "0") }, { "name", Nick }, { "version", app.S.Current }, { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") }, { "method", Method } }));
         }
 
         // The first time: what is going to be seen on the network, and whether the links open here. Nothing is sent before.
@@ -494,7 +497,7 @@ namespace T5Launcher
             {
                 Shell.Act(p, "on_ping", Lang.T("on_ping"), null, () => !r.Known ? "—" : r.Ping < 1 ? "< 1 ms" : r.Ping.ToString("0", CultureInfo.InvariantCulture) + " ms");
                 Shell.Act(p, "on_quality", Lang.T("on_quality"), null, () => !r.Known ? "—" : Lang.T("on_q" + r.Quality), () => !r.Known ? "" : Lang.T("on_quality_help", r.Jitter.ToString("0", CultureInfo.InvariantCulture), r.Loss.ToString("0.0", CultureInfo.InvariantCulture)));
-                Shell.Act(p, "on_agreed", Lang.T("on_agreed"), null, () => r.Delay == 0 ? "—" : DelayName(r.Delay.ToString(CultureInfo.InvariantCulture)), () => Lang.T("on_agreed_help"));
+                Shell.Act(p, "on_agreed", Lang.T("on_agreed"), null, () => r.Delay == 0 ? "—" : (r.Rollback ? "Rollback · " : "") + DelayName(r.Delay.ToString(CultureInfo.InvariantCulture)), () => Lang.T("on_agreed_help"));
                 if (!r.Playing) Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => { app.SetSetting("online_delay", v); r.SetDelay(int.Parse(v, CultureInfo.InvariantCulture)); }, DelayName, () => Lang.T("on_delay_help"));
             }
             if (r.Auto) Shell.Paragraph(p, Lang.T("on_start_alone"));
@@ -529,7 +532,7 @@ namespace T5Launcher
             Func<Edition, Dictionary<string, string>> want = e => new Dictionary<string, string>
             {
                 { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "port", Net("port", "5305") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
-                { "name", Nick }, { "version", app.S.Current }, { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") },
+                { "name", Nick }, { "version", app.S.Current }, { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") }, { "method", Method },
             };
             var mine = app.Edition;
             Open(new OnlineRoom(false) { Quick = true, Of = mine }, app.OnlineGame, want(mine));
@@ -562,7 +565,7 @@ namespace T5Launcher
                 { "scope", way }, { "public", way == "internet" ? Net("public", "") : "" }, { "upnp", way == "internet" ? Net("upnp", "0") : "0" }, { "port", Net("port", "5305") },
                 { "delay", Net("delay", "0") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
                 { "open", who == "0" ? "0" : "1" }, { "listed", who == "2" ? "1" : "0" }, { "auto", who == "0" ? "0" : "1" }, { "name", Nick }, { "version", app.S.Current },
-                { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") },
+                { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") }, { "method", Method },
             });
         }
 
@@ -634,7 +637,7 @@ namespace T5Launcher
         {
             var d = new Dictionary<string, string>();
             foreach (var k in new[] { "api", "scale", "output", "window", "aspect", "isa", "present", "profile" }) d[k] = set[k];
-            foreach (var k in new[] { "scope", "open", "listed", "delay", "language" }) if (want.ContainsKey(k)) d["room_" + k] = want[k];
+            foreach (var k in new[] { "scope", "open", "listed", "delay", "method", "language" }) if (want.ContainsKey(k)) d["room_" + k] = want[k];
             return d;
         }
 

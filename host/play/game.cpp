@@ -17,6 +17,7 @@
 #endif
 
 #include "ps2/memory.hpp"
+#include "ps2/rewind.hpp"
 #include "ipu/ipu.hpp"
 #include "ps2/system.hpp"
 
@@ -273,6 +274,9 @@ bool Game::prepare(std::string &error) {
     if (!a_.mute) {
         std::string why;
         if (!sound_.open(s_.audio_ms, s_.volume, why)) std::fprintf(stderr, "[play] no sound: %s\n", why.c_str());
+        else if (a_.online) ps2::set_audio_sink([this](const std::int16_t *samples, std::size_t frames) {  // a repeated frame has already been heard
+            if (first_output_.load() != UINT64_MAX && !a_.online->repeating()) sound_.push(samples, frames);
+        });
         else ps2::set_audio_sink([this](const std::int16_t *samples, std::size_t frames) {
             if (first_output_.load() != UINT64_MAX) sound_.push(samples, frames);
         });
@@ -436,6 +440,7 @@ void Game::gs_thread() {
 
 // GS thread, after the drawing of each VBlank.
 void Game::show(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase phase) {
+    if (a_.online && !a_.online->first_time(frame)) return;
     if (memory_ && frame % 32 == 0) {
         const coregs::RenderCounters c = r.render_counters();
         memory_->renderer({frame, c.textures_cached, c.gpu_scaled_image_bytes, c.gpu_chunks, c.gpu_submissions, c.gpu_upload_bytes, c.textures, c.scaled_refreshes});
@@ -451,6 +456,15 @@ void Game::show(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase p
     const auto from = Clock::now();
     r.present(phase);
     const auto now = Clock::now();
+    if (a_.online && a_.online->rolling()) {
+        double card = 0;
+        if (frame % 60 == 0) {
+            const coregs::RenderCounters c = r.render_counters();
+            if (card_frame_ && c.gpu_busy_ns > card_ns_) card = static_cast<double>(c.gpu_busy_ns - card_ns_) / 1e6 / static_cast<double>(frame - card_frame_);
+            card_ns_ = c.gpu_busy_ns, card_frame_ = frame;
+        }
+        a_.online->shown(frame, card);
+    }
     if (shown_ != Clock::time_point{} && frame > a_.mark) {
         DrawSample s;
         s.frame = static_cast<std::uint32_t>(frame);
@@ -542,6 +556,22 @@ bool Game::online_vblank(std::uint64_t frame) {
     return true;
 }
 
+// Between two frames, with IronNet Rollback.
+void Game::online_turn() {
+    const bool fresh = !a_.online->repeating();
+    if (!a_.online->turn(quit_)) {
+        quit_ = true;
+        sound_.pause(true);
+        ps2::halt("window closed");
+    } else if (fresh) follow_the_other();
+}
+
+// Whoever waits is ahead: a quarter of the wait goes into its clock, so that two computers whose frames begin at bad moments for
+// each other are in step again in a few frames, and a single late packet hardly moves it.
+void Game::follow_the_other() {
+    if (const double w = a_.online->waited(); w > 0.3 && w < 100) due_ += std::chrono::nanoseconds(static_cast<std::int64_t>(w * 0.25e6));
+}
+
 bool Game::wait_while_paused() {
     std::unique_lock lock(m_);
     if (!paused_) return false;
@@ -556,6 +586,10 @@ bool Game::wait_while_paused() {
 
 // Emulation thread: the only place where the host touches the guest, at a point fixed in guest time.
 void Game::vblank() {
+    if (a_.online && a_.online->rolling()) {
+        if (a_.online->repeating()) return;
+        a_.online->ended();
+    }
     const std::uint64_t frame = ps2::frame_count();
     const auto arrived = Clock::now();
     video_.step(frame);
@@ -584,6 +618,7 @@ void Game::vblank() {
     if (a_.online && !quit_ && !a_.online->playing() && booted_) {
         if (!online_vblank(frame)) quit_ = true;
         fresh = a_.online->playing();
+        if (a_.online->rolling()) ps2::rewind::at_frame = [this] { online_turn(); };
     }
     runner_->count_vblank();
     if (!a_.rams.empty() && std::find(a_.rams.begin(), a_.rams.end(), frame) != a_.rams.end())
@@ -619,15 +654,14 @@ void Game::vblank() {
     if (a_.online && a_.online->playing()) {
         const PadState mine = input_.take(0);
         input_.set_rumble(0, ps2::pad_rumble(a_.online->player()));
-        if (!a_.online->step(mine, quit_)) {
+        if (a_.online->rolling()) a_.online->hand(mine);
+        else if (!a_.online->step(mine, quit_)) {
             quit_ = true;
             sound_.pause(true);
             ps2::halt("window closed");
             return;
         }
-        // Whoever waits is ahead: a quarter of the wait goes into its clock, so that two computers whose frames begin at bad moments for
-        // each other are in step again in a few frames, and a single late packet hardly moves it.
-        if (const double w = a_.online->waited(); w > 0.3 && w < 100) due_ += std::chrono::nanoseconds(static_cast<std::int64_t>(w * 0.25e6));
+        else follow_the_other();
     }
     const auto released = Clock::now();
     stamp_[frame % kStamps].store(released.time_since_epoch().count(), std::memory_order_release);
@@ -662,6 +696,7 @@ int Game::join() {
     if (gs_.joinable()) gs_.join();
     if (shots_.joinable()) shots_.join();
     ps2::set_audio_sink(nullptr);
+    ps2::rewind::at_frame = nullptr;
     const SoundStats sound = sound_.stats();
     sound_.close();
     card_.close();

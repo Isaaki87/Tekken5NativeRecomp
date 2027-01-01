@@ -1,0 +1,469 @@
+From b8b5222b7fda1d433ad82ea46a1a828424aabe4e Mon Sep 17 00:00:00 2001
+From: Isaaki87 <isaacblancomar@gmail.com>
+Date: Fri, 1 Jan 2027 14:17:25 +0100
+Subject: [PATCH] keep_frame and back_to_frame: the drawing side a few frames
+ back without leaving the GPU
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ include/coregs/coregs.h           |   4 +
+ src/core2/core2_gpu.cpp           |  14 +++
+ src/core2/core2_gpu.hpp           |   1 +
+ src/core2/core2_gpu_dx11.cpp      |  14 ++-
+ src/core2/core2_gpu_dx11.hpp      |   1 +
+ src/core2/core2_gpu_dx12.cpp      |  14 ++-
+ src/core2/core2_gpu_dx12.hpp      |   1 +
+ src/core2/core2_renderer.cpp      | 187 ++++++++++++++++++++++++++++++
+ src/core2/core2_renderer.hpp      |   2 +
+ src/core2/gs_device.hpp           |   2 +
+ src/hw_gs_backend.cpp             |  14 +++
+ src/writeback/hw_gs_writeback.cpp |   2 +
+ src/writeback/hw_gs_writeback.hpp |   2 +
+ 13 files changed, 255 insertions(+), 3 deletions(-)
+
+diff --git a/include/coregs/coregs.h b/include/coregs/coregs.h
+index 28892d5..4994327 100644
+--- a/include/coregs/coregs.h
++++ b/include/coregs/coregs.h
+@@ -209,6 +209,10 @@ public:
+   // build that wrote them; load_state answers false for any other size.
+   std::vector<std::uint8_t> save_state();
+   bool load_state(const std::uint8_t *data, std::size_t size);
++  // The whole drawing side at the end of a frame, kept in place and at its scale, to go back a few frames.
++  // Only memory pages and pictures that changed are copied; the pictures never leave the GPU.
++  void keep_frame(std::uint32_t slot);
++  bool back_to_frame(std::uint32_t slot);
+ 
+   // Copies up to `byte_count` bytes of the pending LOCAL->HOST transfer (a multiple of 16, one GIF
+   // qword) and zero-fills the rest of the buffer. Returns the number of real bytes copied, at most
+diff --git a/src/core2/core2_gpu.cpp b/src/core2/core2_gpu.cpp
+index 607832a..04ecded 100644
+--- a/src/core2/core2_gpu.cpp
++++ b/src/core2/core2_gpu.cpp
+@@ -472,6 +472,7 @@ struct Gpu::Impl {
+   Buffer glmTables;
+   // IN-408: the GPU CLUT (512 halfwords, device local), the CT32 inverse in-page table, the target CLUT kernel.
+   VkBuffer clut = VK_NULL_HANDLE;
++  Buffer keptClut;  // KeepClut
+   VkDeviceMemory clutMemory = VK_NULL_HANDLE;
+   Buffer inverseCt32;
+   VkShaderModule clutTargetModule = VK_NULL_HANDLE, materializeModule = VK_NULL_HANDLE;
+@@ -4621,6 +4622,19 @@ bool Gpu::WriteClut(std::uint32_t first, std::uint32_t count, const std::uint16_
+   return true;
+ }
+ 
++bool Gpu::KeepClut(std::uint32_t slot, bool back, std::string &error) {
++  Impl &s = *impl_;
++  if (!s.keptClut.buffer && !s.make_buffer(s.keptClut, 16 * 512 * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0, error)) return false;
++  if (!s.begin_recording(error)) return false;
++  s.flush_draws();
++  s.end_render_pass();
++  s.full_barrier();
++  const VkBufferCopy copy{back ? slot * 2048u : 0u, back ? 0u : slot * 2048u, 2048};
++  coregs_hwd_vkCmdCopyBuffer(s.cmd, back ? s.keptClut.buffer : s.clut, back ? s.clut : s.keptClut.buffer, 1, &copy);
++  s.full_barrier();
++  return true;
++}
++
+ bool Gpu::ReadClut(std::uint16_t halfwords[512], std::string &error) {
+   Impl &s = *impl_;
+   if (!s.begin_recording(error)) return false;
+diff --git a/src/core2/core2_gpu.hpp b/src/core2/core2_gpu.hpp
+index 72599a9..5daacda 100644
+--- a/src/core2/core2_gpu.hpp
++++ b/src/core2/core2_gpu.hpp
+@@ -109,6 +109,7 @@ public:
+                                std::string &error) override;
+     bool WriteClut(std::uint32_t first, std::uint32_t count, const std::uint16_t *halfwords, std::string &error) override;
+     bool ReadClut(std::uint16_t halfwords[512], std::string &error) override;
++  bool KeepClut(std::uint32_t slot, bool back, std::string &error) override;
+     // IN-408: writes the native rectangle (inclusive) of 32-bit colour target `id` into the GLM at the target's own
+     // CT32 addresses (base `tbp` in blocks, width `tbw` in pages); `fullWord` false keeps the GLM's top bytes.
+     bool MaterializeTarget(ImageId id, std::uint32_t psm, std::uint32_t tbp, std::uint32_t tbw, std::int32_t x0, std::int32_t y0,
+diff --git a/src/core2/core2_gpu_dx11.cpp b/src/core2/core2_gpu_dx11.cpp
+index 77ae0d3..ab05d39 100644
+--- a/src/core2/core2_gpu_dx11.cpp
++++ b/src/core2/core2_gpu_dx11.cpp
+@@ -154,7 +154,7 @@ struct GpuDx11::Impl {
+   std::uint32_t vertexBytes = 0, vertexUsed = 0;
+   ComPtr<ID3D11Buffer> stateConstants, pushConstants, kernelConstants;
+   std::map<std::uint32_t, WordBuffer> uploads;  // dynamic buffers of words by size: each use discards
+-  WordBuffer glm, glmTables, clut, inverseCt32, reduced;
++  WordBuffer glm, glmTables, clut, inverseCt32, reduced, keptClut;
+   std::uint32_t reducedBytes = 0;
+   ComPtr<ID3D11Buffer> readback;
+   std::uint32_t readbackSize = 0;
+@@ -1556,6 +1556,18 @@ bool GpuDx11::WriteClut(std::uint32_t first, std::uint32_t count, const std::uin
+   return true;
+ }
+ 
++bool GpuDx11::KeepClut(std::uint32_t slot, bool back, std::string &error) {
++  Impl &s = *impl_;
++  if (!s.begin_recording(error)) return false;
++  if (!s.keptClut.buffer) {
++    const std::vector<std::uint32_t> zero(16 * 512);
++    if (!s.make_words(s.keptClut, 16 * 512 * 4, zero.data(), true, error)) return false;
++  }
++  const D3D11_BOX box{back ? slot * 2048u : 0u, 0, 0, (back ? slot * 2048u : 0u) + 2048u, 1, 1};
++  s.context->CopySubresourceRegion((back ? s.clut : s.keptClut).buffer.Get(), 0, back ? 0u : slot * 2048u, 0, 0, (back ? s.keptClut : s.clut).buffer.Get(), 0, &box);
++  return true;
++}
++
+ bool GpuDx11::ReadClut(std::uint16_t halfwords[512], std::string &error) {
+   Impl &s = *impl_;
+   if (!s.begin_recording(error) || !s.staging_bytes(512 * 4, error)) return false;
+diff --git a/src/core2/core2_gpu_dx11.hpp b/src/core2/core2_gpu_dx11.hpp
+index c48d531..8016271 100644
+--- a/src/core2/core2_gpu_dx11.hpp
++++ b/src/core2/core2_gpu_dx11.hpp
+@@ -53,6 +53,7 @@ public:
+   bool PaletteRowFromGpuClut(ImageId palettes, std::uint32_t row, std::uint32_t psm, const GpuPalette &palette, std::string &error) override;
+   bool WriteClut(std::uint32_t first, std::uint32_t count, const std::uint16_t *halfwords, std::string &error) override;
+   bool ReadClut(std::uint16_t halfwords[512], std::string &error) override;
++  bool KeepClut(std::uint32_t slot, bool back, std::string &error) override;
+   bool MaterializeTarget(ImageId id, std::uint32_t psm, std::uint32_t tbp, std::uint32_t tbw, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, bool fullWord, std::string &error) override;
+   bool Patch(ImageId id, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, const std::vector<std::uint32_t> &words, std::uint32_t mask, std::string &error) override;
+   bool PatchFromGlm(ImageId id, std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::uint32_t mask, std::string &error) override;
+diff --git a/src/core2/core2_gpu_dx12.cpp b/src/core2/core2_gpu_dx12.cpp
+index 531d5ed..874e760 100644
+--- a/src/core2/core2_gpu_dx12.cpp
++++ b/src/core2/core2_gpu_dx12.cpp
+@@ -172,7 +172,7 @@ struct GpuDx12::Impl {
+   double timestampNs = 0;
+ 
+   // ---- Memory -----------------------------------------------------------------------------------------------------------
+-  Buffer staging, vertices, uniforms, readback, later, storeLater, glm, glmTables, clut, inverseCt32;
++  Buffer staging, vertices, uniforms, readback, later, storeLater, glm, glmTables, clut, inverseCt32, keptClut;
+   Buffer *const rings[3] = {&staging, &vertices, &uniforms};
+   std::uint64_t readbackBytes = 64 * kMiB;
+   static constexpr std::uint32_t kLaterSlots = 64, kLaterWords = 1024;
+@@ -1402,7 +1402,7 @@ struct GpuDx12::Impl {
+     selfCopies.clear();
+     for (Image &image : deinterlaceHistory) release(image);
+     for (Image *image : {&atlas, &display, &fxaa, &deinterlaceWoven, &deinterlaceOutput, &presentA, &presentB, &presentOut}) release(*image);
+-    for (Buffer *buffer : {&staging, &vertices, &uniforms, &readback, &later, &storeLater, &glm, &glmTables, &clut, &inverseCt32, &timestampResults, &profileResults}) {
++    for (Buffer *buffer : {&staging, &vertices, &uniforms, &readback, &later, &storeLater, &glm, &glmTables, &clut, &inverseCt32, &keptClut, &timestampResults, &profileResults}) {
+       if (buffer->buffer) buffer->buffer->Release();
+       *buffer = Buffer{};
+     }
+@@ -2168,6 +2168,16 @@ bool GpuDx12::WriteClut(std::uint32_t first, std::uint32_t count, const std::uin
+   return true;
+ }
+ 
++bool GpuDx12::KeepClut(std::uint32_t slot, bool back, std::string &error) {
++  Impl &s = *impl_;
++  if (!s.keptClut.buffer && !s.make_buffer(s.keptClut, 16 * 512 * 4, kDefaultHeap, true, false, error)) return false;
++  if (!s.begin_recording(error)) return false;
++  s.drain_for("keep clut");
++  s.cmd->CopyBufferRegion(back ? s.clut.buffer : s.keptClut.buffer, back ? 0u : slot * 2048u, back ? s.keptClut.buffer : s.clut.buffer, back ? slot * 2048u : 0u, 2048);
++  s.drain_for("keep clut");
++  return true;
++}
++
+ bool GpuDx12::ReadClut(std::uint16_t halfwords[512], std::string &error) {
+   Impl &s = *impl_;
+   if (!s.begin_recording(error)) return false;
+diff --git a/src/core2/core2_gpu_dx12.hpp b/src/core2/core2_gpu_dx12.hpp
+index f5a0d47..2f57dae 100644
+--- a/src/core2/core2_gpu_dx12.hpp
++++ b/src/core2/core2_gpu_dx12.hpp
+@@ -55,6 +55,7 @@ public:
+   bool PaletteRowFromGpuClut(ImageId palettes, std::uint32_t row, std::uint32_t psm, const GpuPalette &palette, std::string &error) override;
+   bool WriteClut(std::uint32_t first, std::uint32_t count, const std::uint16_t *halfwords, std::string &error) override;
+   bool ReadClut(std::uint16_t halfwords[512], std::string &error) override;
++  bool KeepClut(std::uint32_t slot, bool back, std::string &error) override;
+   bool MaterializeTarget(ImageId id, std::uint32_t psm, std::uint32_t tbp, std::uint32_t tbw, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, bool fullWord, std::string &error) override;
+   bool Patch(ImageId id, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, const std::vector<std::uint32_t> &words, std::uint32_t mask, std::string &error) override;
+   bool PatchFromGlm(ImageId id, std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::uint32_t mask, std::string &error) override;
+diff --git a/src/core2/core2_renderer.cpp b/src/core2/core2_renderer.cpp
+index 5a92c5a..4116f14 100644
+--- a/src/core2/core2_renderer.cpp
++++ b/src/core2/core2_renderer.cpp
+@@ -2162,6 +2162,43 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
+                      static_cast<unsigned long long>(overPersistHits_), static_cast<unsigned long long>(logs),
+                      static_cast<unsigned long long>(lost), static_cast<unsigned long long>(overEvicted_));
+     }
++    // keep_frame(): one kept frame. A picture is shared by the frames in which it did not change.
++    struct KeptImage {
++        GsDevice *gpu = nullptr;
++        ImageId image = kNoImage;
++        ImageId of = kNoImage;
++        std::uint64_t lastDraw = 0, imageChanges = 0;
++        std::uint32_t width = 0, height = 0;
++        std::vector<std::pair<std::uint64_t, ImageId>> *pool = nullptr;
++        ~KeptImage() { if (image != kNoImage && pool) pool->push_back({(static_cast<std::uint64_t>(width) << 32) | height, image}); }
++    };
++    struct KeptFrame {
++        bool used = false;
++        RegisterFile registers;
++        std::array<std::uint16_t, 512> clut{};
++        std::vector<std::uint8_t> memory;
++        std::array<std::uint64_t, memory::kPagesTotal> pageWrites{};
++        std::vector<std::uint64_t> blockIds;
++        std::vector<Target> targets;
++        std::vector<std::shared_ptr<KeptImage>> images;
++        std::deque<RecentUpload> uploads;
++        display::DisplayRegisters display;
++        std::array<std::uint32_t, 2> previousDby{};
++        std::array<std::uint8_t, 3> background{};
++        bool oddField = false;
++        std::uint64_t vblanks = 0;
++        bool clutOnGpu = false;
++        std::array<std::uint64_t, 512> clutSource{};
++        std::uint32_t clutGpuHalfwords = 0;
++        std::array<bool, 512> clutPending{};
++        bool clutAnyPending = false;
++    };
++    std::vector<std::pair<std::uint64_t, ImageId>> keptPool_;
++    std::vector<KeptFrame> kept_;
++    std::vector<std::shared_ptr<KeptImage>> keptLast_;
++    std::uint64_t keptSerial_ = 0;
++    bool ScaledTarget(std::uint32_t width) const { return !(profile_.effect_targets_at_1x && width <= 256u); }
++
+     void ClearOverPersist() {
+         for (const auto &[h, e] : overPersist_) uncachedTextures_.push_back({e.image, e.size});
+         overPersist_.clear();
+@@ -7565,6 +7602,156 @@ bool Renderer::LoadState(const std::uint8_t *data, std::size_t size) {
+     return true;
+ }
+ 
++void Renderer::KeepFrame(std::uint32_t slot) { impl_->FlushPairs();
++    Impl &s = *impl_;
++    s.frontEnd_.FlushBatch(FlushReason::VBlank);
++    s.Settle("instantanea");
++    if (s.kept_.size() <= slot) s.kept_.resize(slot + 1u);
++    Impl::KeptFrame &k = s.kept_[slot];
++    k.registers = s.frontEnd_.Registers();
++    std::memcpy(k.clut.data(), s.frontEnd_.Clut().Halfwords(), 1024u);
++    k.clutOnGpu = s.gpuClutMirror_;
++    if (s.gpuClutMirror_) {  // part of the palette is only on the GPU
++        k.clutSource = s.clutSource_, k.clutGpuHalfwords = s.clutGpuHalfwords_, k.clutPending = s.clutMirrorPending_, k.clutAnyPending = s.clutMirrorAnyPending_;
++        std::string error;
++        if (!s.gpu_->KeepClut(slot, false, error)) s.Fail(error);
++    }
++    const std::uint8_t *bytes = s.memory_.Local().bytes().data();
++    constexpr std::size_t kPage = static_cast<std::size_t>(memory::kBlocksPerPage) * memory::kBlockBytes;
++    const bool first = k.memory.empty();
++    if (first) k.memory.resize(kPage * memory::kPagesTotal);
++    for (std::size_t p = 0; p < memory::kPagesTotal; ++p) {
++        if (!first && k.pageWrites[p] == s.pageWrites_[p]) continue;
++        std::memcpy(k.memory.data() + p * kPage, bytes + p * kPage, kPage);
++    }
++    k.pageWrites = s.pageWrites_;
++    k.blockIds.assign(std::begin(s.blockIds_), std::end(s.blockIds_));
++    k.targets = s.targets_;
++    k.images.assign(k.targets.size(), nullptr);
++    s.keptLast_.resize(std::max(s.keptLast_.size(), k.targets.size()));
++    for (std::size_t i = 0; i < k.targets.size(); ++i) {
++        const Target &t = k.targets[i];
++        if (!t.alive) { s.keptLast_[i] = nullptr; continue; }
++        const auto &last = s.keptLast_[i];
++        if (last && last->of == t.image && last->lastDraw == t.lastDraw && last->imageChanges == t.imageChanges && last->width == t.width && last->height == t.height) {
++            k.images[i] = last;
++            continue;
++        }
++        auto copy = std::make_shared<Impl::KeptImage>();
++        copy->of = t.image, copy->lastDraw = t.lastDraw, copy->imageChanges = t.imageChanges, copy->width = t.width, copy->height = t.height, copy->pool = &s.keptPool_;
++        const std::uint64_t size = (static_cast<std::uint64_t>(t.width) << 32) | t.height;
++        for (std::size_t j = 0; j < s.keptPool_.size(); ++j) {
++            if (s.keptPool_[j].first != size) continue;
++            copy->image = s.keptPool_[j].second;
++            s.keptPool_.erase(s.keptPool_.begin() + static_cast<std::ptrdiff_t>(j));
++            break;
++        }
++        std::string error;
++        if (copy->image == kNoImage) copy->image = s.gpu_->CreateImage(t.width, t.height, s.ScaledTarget(t.width), error);
++        if (copy->image == kNoImage || !s.gpu_->CopyImage(t.image, copy->image, 0, 0, static_cast<std::int32_t>(t.width) - 1, static_cast<std::int32_t>(t.height) - 1, error)) {
++            s.Fail(error);
++            return;
++        }
++        k.images[i] = s.keptLast_[i] = std::move(copy);
++    }
++    k.uploads = s.recentUploads_;
++    k.display = s.displayRegs_;
++    k.previousDby = s.previousDby_;
++    k.background = s.background_;
++    k.oddField = s.oddField_;
++    k.vblanks = s.vblanks_;
++    k.used = true;
++}
++
++bool Renderer::BackToFrame(std::uint32_t slot) { impl_->FlushPairs(); impl_->ClearOverPersist();
++    Impl &s = *impl_;
++    if (slot >= s.kept_.size() || !s.kept_[slot].used) return false;
++    Impl::KeptFrame &k = s.kept_[slot];
++    s.Settle("vuelta atras");
++    s.DropOwed();
++    s.frontEnd_.ResetGs();
++    s.frontEnd_.GifReset(7u);
++    s.ClearClutSource();
++    s.gpuClutMirror_ = false;
++    s.clutFromTargetPending_ = false;
++    s.clutMirrorPending_.fill(false);
++    s.clutMirrorAnyPending_ = false;
++    s.memory_.ResetRead();
++    s.pendingRead_.reset();
++    s.delayed_.clear();
++    s.zeroRead_ = false;
++    s.toneActive_ = false;
++    s.frontEnd_.SetRegisters(k.registers);
++    s.frontEnd_.MutableClut().SetHalfwords(k.clut.data());
++    if (k.clutOnGpu) {
++        s.gpuClutMirror_ = true;
++        s.clutSource_ = k.clutSource, s.clutGpuHalfwords_ = k.clutGpuHalfwords, s.clutMirrorPending_ = k.clutPending, s.clutMirrorAnyPending_ = k.clutAnyPending;
++        std::string error;
++        if (!s.gpu_->KeepClut(slot, true, error)) s.Fail(error);
++    }
++    // Memory: the pages written since. Their blocks get back the names of their contents, so the textures decoded from them stay.
++    std::uint8_t *bytes = s.memory_.Local().bytes().data();
++    constexpr std::size_t kPage = static_cast<std::size_t>(memory::kBlocksPerPage) * memory::kBlockBytes;
++    ++s.writeSequence_;
++    for (std::size_t p = 0; p < memory::kPagesTotal; ++p) {
++        if (k.pageWrites[p] == s.pageWrites_[p]) continue;
++        std::memcpy(bytes + p * kPage, k.memory.data() + p * kPage, kPage);
++        for (std::size_t b = p * memory::kBlocksPerPage; b < (p + 1) * memory::kBlocksPerPage; ++b) s.blockIds_[b] = k.blockIds[b];
++        s.pageWrites_[p] = s.writeSequence_;
++        s.pageWriter_[p] = Impl::kWriteWhole;
++    }
++    s.glmUploaded_.fill(false);
++    s.glmSequence_.fill(0);
++    s.glmPageWrong_.fill(++s.glmWriteSequence_);
++    s.glmPageNewest_.fill(0);
++    s.overMemo_.clear();
++    // Pictures: the target that had it, or a new one when it is gone.
++    std::string error;
++    ++s.keptSerial_;
++    std::unordered_map<std::uint64_t, ImageId> renamed;
++    std::vector<ImageId> live;
++    for (const Target &t : s.targets_) if (t.alive) live.push_back(t.image);
++    std::vector<Target> targets = k.targets;
++    for (std::size_t i = 0; i < targets.size(); ++i) {
++        Target &t = targets[i];
++        if (!t.alive) continue;
++        const auto now = std::find_if(s.targets_.begin(), s.targets_.end(), [&](const Target &o) { return o.alive && o.image == t.image; });
++        const auto held = std::find(live.begin(), live.end(), t.image);
++        const bool same = held != live.end() && now->width == t.width && now->height == t.height;
++        if (same && now->lastDraw == t.lastDraw && now->imageChanges == t.imageChanges) {  // not touched since
++            live.erase(held);
++        } else {
++            if (same) live.erase(held);
++            else {
++                const ImageId fresh = s.gpu_->CreateImage(t.width, t.height, s.ScaledTarget(t.width), error);
++                if (fresh == kNoImage) { s.Fail(error); return false; }
++                renamed[static_cast<std::uint64_t>(t.image)] = fresh;
++                t.image = fresh;
++            }
++            if (!s.gpu_->CopyImage(k.images[i]->image, t.image, 0, 0, static_cast<std::int32_t>(t.width) - 1, static_cast<std::int32_t>(t.height) - 1, error)) { s.Fail(error); return false; }
++            t.imageChanges += s.keptSerial_ << 32;  // a name no other content of this picture has
++        }
++        t.glmRowWritten.fill(0);
++        t.glmHeldDraw = t.glmHeldChanges = 0;
++        t.lastDrawVblank += s.vblanks_ - k.vblanks;
++    }
++    for (Target &t : targets)
++        for (Dirty &d : t.dirty)
++            if (const auto it = renamed.find(static_cast<std::uint64_t>(d.from)); d.from != kNoImage && it != renamed.end()) d.from = it->second;
++    for (const ImageId gone : live) s.gpu_->DestroyImage(gone);
++    s.targets_ = std::move(targets);
++    std::fill(s.keptLast_.begin(), s.keptLast_.end(), nullptr);
++    s.recentUploads_ = k.uploads;
++    s.displayRegs_ = k.display;
++    s.previousDby_ = k.previousDby;
++    s.background_ = k.background;
++    s.oddField_ = k.oddField;
++    s.composedVblank_ = ~std::uint64_t{0};
++    s.textureHit_ = kNoImage;
++    s.textureTarget_ = -1;
++    return true;
++}
++
+ std::size_t Renderer::ReadFifo(void *destination, std::size_t byteCount) { impl_->FlushPairs();
+     Impl &s = *impl_;
+     if (byteCount == 0) return 0;
+diff --git a/src/core2/core2_renderer.hpp b/src/core2/core2_renderer.hpp
+index bf6ba66..8e59f40 100644
+--- a/src/core2/core2_renderer.hpp
++++ b/src/core2/core2_renderer.hpp
+@@ -176,6 +176,8 @@ public:
+     void ClearVram();
+     void SaveState(std::vector<std::uint8_t> &out);
+     bool LoadState(const std::uint8_t *data, std::size_t size);
++    void KeepFrame(std::uint32_t slot);
++    bool BackToFrame(std::uint32_t slot);
+     std::size_t ReadFifo(void *destination, std::size_t byteCount);
+     void Flush();
+ 
+diff --git a/src/core2/gs_device.hpp b/src/core2/gs_device.hpp
+index a9088fe..de4ca6e 100644
+--- a/src/core2/gs_device.hpp
++++ b/src/core2/gs_device.hpp
+@@ -217,6 +217,8 @@ public:
+     virtual bool PaletteRowFromGpuClut(ImageId palettes, std::uint32_t row, std::uint32_t psm, const GpuPalette &palette, std::string &error) = 0;
+     virtual bool WriteClut(std::uint32_t first, std::uint32_t count, const std::uint16_t *halfwords, std::string &error) = 0;
+     virtual bool ReadClut(std::uint16_t halfwords[512], std::string &error) = 0;
++    // The GPU CLUT to or from one of 16 places on the GPU.
++    virtual bool KeepClut(std::uint32_t slot, bool back, std::string &error) = 0;
+     virtual bool MaterializeTarget(ImageId id, std::uint32_t psm, std::uint32_t tbp, std::uint32_t tbw, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, bool fullWord, std::string &error) = 0;
+     virtual bool Patch(ImageId id, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, const std::vector<std::uint32_t> &words, std::uint32_t mask, std::string &error) = 0;
+     virtual bool PatchFromGlm(ImageId id, std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, std::uint32_t mask, std::string &error) = 0;
+diff --git a/src/hw_gs_backend.cpp b/src/hw_gs_backend.cpp
+index 02aafb4..854a506 100644
+--- a/src/hw_gs_backend.cpp
++++ b/src/hw_gs_backend.cpp
+@@ -93,6 +93,7 @@ struct Renderer::Impl {
+   StreamEventHandler stream_handler = nullptr;
+   void *stream_context = nullptr;
+   std::array<std::uint64_t, privileged_slots> privileged{};
++  std::vector<std::vector<std::uint64_t>> kept_privileged;  // keep_frame
+   int gif_path_state[4] = {0, 0, 0, 0};
+ 
+   // G4, G5: with COREGS_HW_API=d3d12 or d3d11 a device of that API and the DXGI presentation take the place of everything
+@@ -2162,6 +2163,19 @@ bool Renderer::load_state(const std::uint8_t *data, std::size_t size) {
+   return true;
+ }
+ 
++void Renderer::keep_frame(std::uint32_t slot) {
++  if (!impl_->renderer) return;
++  if (impl_->kept_privileged.size() <= slot) impl_->kept_privileged.resize(slot + 1u);
++  impl_->kept_privileged[slot].assign(std::begin(impl_->privileged), std::end(impl_->privileged));
++  impl_->renderer->KeepFrame(slot);
++}
++
++bool Renderer::back_to_frame(std::uint32_t slot) {
++  if (!impl_->renderer || slot >= impl_->kept_privileged.size() || !impl_->renderer->BackToFrame(slot)) return false;
++  std::copy(impl_->kept_privileged[slot].begin(), impl_->kept_privileged[slot].end(), std::begin(impl_->privileged));
++  return true;
++}
++
+ std::size_t Renderer::read_transfer_fifo(void *destination, std::size_t byte_count) {
+   // LOCAL->HOST data of the most recent TRXDIR = 1 transfer (chapter 10.2); zeros beyond it. A GIF
+   // qword is 16 bytes, so the caller asks for whole qwords.
+diff --git a/src/writeback/hw_gs_writeback.cpp b/src/writeback/hw_gs_writeback.cpp
+index 41e167e..57b422e 100644
+--- a/src/writeback/hw_gs_writeback.cpp
++++ b/src/writeback/hw_gs_writeback.cpp
+@@ -3327,6 +3327,8 @@ std::uint64_t Renderer::TimedFrames() const { return impl_->timedFrames_; }
+ 
+ void Renderer::SaveState(std::vector<std::uint8_t> &out) { if (core2_) core2_->SaveState(out); }
+ bool Renderer::LoadState(const std::uint8_t *data, std::size_t size) { return core2_ && core2_->LoadState(data, size); }
++void Renderer::KeepFrame(std::uint32_t slot) { if (core2_) core2_->KeepFrame(slot); }
++bool Renderer::BackToFrame(std::uint32_t slot) { return core2_ && core2_->BackToFrame(slot); }
+ 
+ void Renderer::ClearVram() {
+     if (core2_) return core2_->ClearVram();
+diff --git a/src/writeback/hw_gs_writeback.hpp b/src/writeback/hw_gs_writeback.hpp
+index 645e3b2..9941914 100644
+--- a/src/writeback/hw_gs_writeback.hpp
++++ b/src/writeback/hw_gs_writeback.hpp
+@@ -333,6 +333,8 @@ public:
+     void ResetGs();
+     void SaveState(std::vector<std::uint8_t> &out);  // core 2 only: empty otherwise
+     bool LoadState(const std::uint8_t *data, std::size_t size);
++    void KeepFrame(std::uint32_t slot);
++    bool BackToFrame(std::uint32_t slot);
+     void ClearVram();              // zeroes the SLM (drops nothing: write-back mode has no caches)
+     // LOCAL->HOST data of the pending read (10.2): the batch is flushed first so the read observes every
+     // earlier draw, the data is consumed sequentially across calls, and TRXDIR becomes 3 once it is
+-- 
+2.47.1.windows.1
+

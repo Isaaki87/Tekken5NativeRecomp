@@ -82,7 +82,7 @@ int vu(Iso &iso, const std::filesystem::path &recipe, const std::filesystem::pat
     int programs = 0;
     auto finish = [&] {
         if (name.empty()) return;
-        if (sha256(code) != hash) throw std::runtime_error("VU1 program " + name + ": not the expected bytes (different disc?)");
+        if (sha256(code) != hash) throw std::runtime_error("VU program " + name + ": not the expected bytes (different disc?)");
         save(dir / (name + ".bin"), code);
         ++programs;
     };
@@ -92,8 +92,11 @@ int vu(Iso &iso, const std::filesystem::path &recipe, const std::filesystem::pat
         words >> kind;
         if (kind == "program") {
             finish();
+            std::size_t size = 16384;
             words >> name >> hash;
-            code.assign(16384, 0);
+            if (!(words >> size)) size = 16384;  // VU1's; VU0's are written with 4096
+            if (size != 16384 && size != 4096) throw std::runtime_error("recipe: bad line: " + line);
+            code.assign(size, 0);
         } else if (kind == "run") {
             std::size_t dest = 0, offset = 0, length = 0;
             std::string file;
@@ -107,7 +110,7 @@ int vu(Iso &iso, const std::filesystem::path &recipe, const std::filesystem::pat
         }
     }
     finish();
-    std::printf("%d VU1 programs put back together\n", programs);
+    std::printf("%d VU programs put back together\n", programs);
     return programs ? 0 : 1;
 }
 

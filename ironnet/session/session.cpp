@@ -17,7 +17,7 @@ std::optional<Decision> Session::plan() const {
     if (!s_.host) return host_plan_.delay != kUnknown ? std::optional(host_plan_) : std::nullopt;
     const int least = std::max(s_.least_delay, peer_least_);
     if (s_.fixed_delay >= 0) return Decision{Method::delay, static_cast<std::uint8_t>(std::clamp(std::max(s_.fixed_delay, least), 0, kMaxDelay)), 0};
-    return decide(line_, s_.cap, peer_cap_, least, s_.allow_rollback && peer_allows_, s_.grace);
+    return decide(line_, s_.cap, peer_cap_, least, allowed());
 }
 
 void Session::hello(double now) {
@@ -29,7 +29,7 @@ void Session::hello(double now) {
     p.cap = s_.cap;
     p.terms = s_.terms;
     std::copy_n(s_.name.begin(), std::min(s_.name.size(), p.name.size()), p.name.begin());
-    p.rollback = s_.allow_rollback;
+    p.wish = s_.wish;
     p.least = static_cast<std::uint8_t>(std::clamp(s_.least_delay, 0, kMaxDelay));
     if (s_.host && known_ && measured()) p.plan = plan().value_or(Decision{Method::delay, kUnknown, 0});
     send(p);
@@ -119,6 +119,8 @@ void Session::begin(int match, const Decision &d) {
     want_ = other_wants_ = false;
     order_ = 0;
     settled_ = 0;
+    tried_ = false;
+    changes_ = {}, counted_ = 0, busiest_ = 0;
     top_ = -1;
     my_lead_ = their_lead_ = 0;
     phase_ = Phase::playing;
@@ -190,7 +192,7 @@ std::optional<Decision> Session::better() const {
     const int least = std::max(s_.least_delay, peer_least_);
     const Decision now = decision_;
     const auto asks = [&](const LinkStats &l) {
-        const auto d = decide(l, s_.cap, peer_cap_, least, can_roll_back(), s_.grace);
+        const auto d = decide(l, s_.cap, peer_cap_, least, allowed());
         return d ? *d : l.loss > 0.25 ? now : Decision{Method::delay, kMaxDelay, 0};  // a bad moment is not a reason to end the session
     };
     Decision want = asks(line_);
@@ -206,14 +208,28 @@ std::optional<Decision> Session::better() const {
     return want;
 }
 
+// Of the frames whose buttons are known from both.
+void Session::count(std::uint32_t known) {
+    for (; counted_ + 1 < known; ++counted_) {
+        for (int p = 0; p < 2; ++p) {
+            const auto &in = p ? their_ : my_;
+            const Input &a = in[counted_ % kRing], &b = in[(counted_ + 1) % kRing];
+            changes_[static_cast<std::size_t>(p)] += a.buttons != b.buttons || a.axes != b.axes;
+        }
+        if (counted_ % kBusy == kBusy - 1) busiest_ = std::max<double>({busiest_, static_cast<double>(changes_[0]), static_cast<double>(changes_[1])}), changes_ = {};
+    }
+}
+
 bool Session::settle(std::uint32_t sure, bool allowed) {
     if (phase_ != Phase::playing) return false;
+    count(std::min({sure, mine_, theirs_}));
     Decision d = decision_;
     for (; settled_ < sure && settled_ < (s_.host ? mine_ : theirs_); ++settled_) {
         Decision o;
         if (read_order((s_.host ? my_ : their_)[settled_ % kRing].order, o) && allowed && o.delay <= kMaxDelay) d = o;
     }
     if (d == decision_ || (d.method == Method::rollback && !can_roll_back())) return false;
+    tried_ |= decision_.method == Method::rollback && d.method == Method::delay;
     decision_ = d;
     top_ = -1;
     my_lead_ = their_lead_ = 0;
@@ -274,7 +290,7 @@ void Session::receive(double now, std::span<const std::uint8_t> data) {
             else if (s_.neutral && s_.agree) s_.terms = s_.agree(s_.terms, p.terms);
             hello(now);
         }
-        peer_allows_ = p.rollback;
+        peer_wish_ = p.wish;
         peer_least_ = std::clamp<int>(p.least, 0, kMaxDelay);
         if (!s_.host) host_plan_ = p.plan;
         if (p.heard && phase_ == Phase::greeting) phase_ = Phase::lobby;
@@ -303,7 +319,7 @@ void Session::receive(double now, std::span<const std::uint8_t> data) {
         break;
     case Type::propose:
         if (s_.host || p.decision.delay > kMaxDelay || p.decision.rollback > 7) { ++rejected_; break; }
-        if (p.decision.method == Method::rollback && !s_.allow_rollback) { refuse(Refusal::connection); break; }
+        if (p.decision.method == Method::rollback && !can_roll_back()) { refuse(Refusal::connection); break; }
         if (p.match == static_cast<std::uint8_t>(match_ + 1) && (phase_ != Phase::playing || want_)) {
             begin(match_ + 1, p.decision);
         }

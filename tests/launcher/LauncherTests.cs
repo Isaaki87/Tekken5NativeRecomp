@@ -186,6 +186,8 @@ namespace T5Launcher
             Check(r.Hear("@code ABCDE-12345") && r.Code == "ABCDE-12345", "the code");
             Check(r.Hear("@waiting") && r.State == "waiting" && !r.Joined && !r.Known, "waiting");
             Check(r.Hear("@joined far") && r.Joined && r.Where == "far" && Lang.Has("on_here") && Lang.Has("on_near") && Lang.Has("on_far"), "joined");
+            Check(r.Hear("@method rollback 2 1") && r.Rollback && r.Delay == 2 && r.Hear("@method delay 3 0") && !r.Rollback && r.Delay == 3, "the method being played");
+            Check(OnlineRoom.Methods[0] == "delay" && OnlineRoom.Methods.All(m => Lang.Has("on_method_" + m) && Lang.Has("on_method_" + m + "_help")), "delay is the first and each method is explained");
             Check(r.Hear("@line 48.5 3.2 0.0 30 4") && r.Ping == 48.5 && r.Jitter == 3.2 && r.Answers == 30 && r.Delay == 4 && r.Quality == 0, "the line, with a dot in any language");
             Check(r.Hear("@line 48.5 12 0.0 30 4") && r.Quality == 1 && r.Hear("@line 48.5 12 9 30 4") && r.Quality == 2, "its quality");
             Check(r.Hear("@begin 4") && r.Playing && r.Hear("@loading") && r.Playing && r.Hear("@ready") && r.Playing, "playing");

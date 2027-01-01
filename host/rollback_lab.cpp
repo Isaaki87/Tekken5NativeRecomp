@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
-// LABORATORY (t5run with T5_ROLLBACK): a match whose second player's buttons come late, on one console. RBT_LAG=a[-b]: between a and b frames late,
+// LABORATORY (t5run with T5_ROLLBACK_LAB): a match whose second player's buttons come late, on one console. RBT_LAG=a[-b]: between a and b frames late,
 // by chance (0: in time, which is the reference); RBT_MOST: frames it may repeat; RBT_SEED: the buttons of both; RBT_STOP: from that frame nothing
 // comes late; RBT_HZ: in real time; RBT_HASH=1: the whole console every 50 frames; RBT_FIND=<frame>: where the packets of the pads are.
 //
@@ -11,7 +11,7 @@
 #include "ps2/memory.hpp"
 #include "ps2/rewind.hpp"
 #include "ps2/system.hpp"
-#include "gs/gs.hpp"
+#include "threads.hpp"
 #include "ironnet/link/link.hpp"
 
 #include <algorithm>
@@ -51,12 +51,12 @@ struct Lab {
     Clock::time_point tick{};
     std::uint64_t backs = 0, ticks = 0, late = 0, waits = 0;
     std::uint64_t repeated = 0;
-    struct Row { double ee; std::uint64_t repeated; std::uint32_t present; Clock::time_point tick; };
+    struct Row { double ee; std::uint64_t repeated; std::uint64_t picture; Clock::time_point tick; };
     std::vector<Row> rows;
 
     Lab() {
         if (const char *v = std::getenv("RBT_LAG")) { low = high = std::atoi(v); if (const char *d = std::strchr(v, '-')) high = std::atoi(d + 1); }
-        machine.begin();
+        machine.begin(most);
         std::fprintf(stderr, "[rbt] from frame %llu, %d to %d late, at most %d repeated\n", static_cast<unsigned long long>(first), low, high, most);
     }
     // Somebody who plays: a direction and an attack held for a few frames each, never START or SELECT.
@@ -75,7 +75,7 @@ struct Lab {
         for (std::size_t p = 0; p < 2; ++p) {
             const Input &last = at(p, line.frame() - 1);
             std::fprintf(stderr, "[find] pad %zu, buttons %04X:", p, last.buttons);
-            const std::uint8_t *base = ps2::g_ram;
+            const std::uint8_t *base = ps2::g_ram;  // the IOP's comes right after
             for (std::size_t i = 2; i + 4 <= 36u << 20; ++i)
                 if (!std::memcmp(base + i, last.axes.data(), 4)) std::fprintf(stderr, " %zX=%02X%02X/%02X", i - 2, base[i - 2], base[i - 1], base[i - 3]);
             std::fputc('\n', stderr);
@@ -84,7 +84,7 @@ struct Lab {
     void frame() {
         if (!line.repeating()) {
             const auto now = Clock::now();
-            if (line.frame()) rows.push_back({ms(now - tick), line.counters().repeated - repeated, ps2::gs::posted_presents() - 1u, tick});
+            if (line.frame()) rows.push_back({ms(now - tick), line.counters().repeated - repeated, ps2::frame_count(), tick});
             repeated = line.counters().repeated;
             if (find && ps2::frame_count() == find) look();
             if (hz > 0) {
@@ -114,7 +114,7 @@ struct Lab {
         std::fputc('\n', stderr);
         for (std::uint64_t n = 0; n < 9; ++n) {
             std::vector<double> ee, done;
-            for (const Row &r : rows) if (r.repeated == n) { ee.push_back(r.ee); if (const std::int64_t t = ps2::gs::present_at(r.present)) done.push_back(ms(Clock::duration(t) - r.tick.time_since_epoch())); }
+            for (const Row &r : rows) if (r.repeated == n) { ee.push_back(r.ee); if (const std::int64_t t = Runner::drawn_at(r.picture)) done.push_back(ms(Clock::duration(t) - r.tick.time_since_epoch())); }
             print(("repeating " + std::to_string(n) + ": game").c_str(), ee);
             print(("repeating " + std::to_string(n) + ": picture done").c_str(), done);
         }
@@ -181,10 +181,10 @@ struct Match {
         const std::string method = std::getenv("RBT_METHOD") ? std::getenv("RBT_METHOD") : "adaptive";
         Settings set;
         set.host = host, set.id.title = kTekken5, set.id.edition = 1, set.id.engine = set.id.game = 1, set.name = host ? "Lab A" : "Lab B";
-        set.allow_rollback = method != "delay", set.grace = play::Rewinder::known_places(), set.least_delay = 1;
+        set.wish = method == "delay" ? Wish::delay : method == "rollback" ? Wish::rollback : Wish::adaptive, set.grace = play::Rewinder::known_places(), set.least_delay = 1;
         adaptive = method == "adaptive";
-        if (const char *c = std::getenv("RBT_CAP")) { int f = 0, r = 0, b = 0; fixed_cap = std::sscanf(c, "%d,%d,%d", &f, &r, &b) == 3; cap = {static_cast<std::uint16_t>(f), static_cast<std::uint16_t>(r), static_cast<std::uint16_t>(b)}; }
-        if (method == "rollback" && !fixed_cap) cap = {6500, 5000, 900}, fixed_cap = true;
+        if (const char *c = std::getenv("RBT_CAP")) { int f = 0, r = 0, b = 0; fixed_cap = std::sscanf(c, "%d,%d,%d", &f, &r, &b) == 3; cap = {static_cast<std::uint16_t>(f), static_cast<std::uint16_t>(r), static_cast<std::uint16_t>(b), 1000, 0, 0}; }
+        if (method == "rollback" && !fixed_cap) cap = {6500, 5000, 900, 1000, 0, 0}, fixed_cap = true;
         if (!adaptive || fixed_cap) set.cap = cap;
         if (adaptive) set.cap = {};
         Invite room;
@@ -199,7 +199,7 @@ struct Match {
             if (h->phase() == Phase::closed || ms(Clock::now() - t0) > 20000) { std::fprintf(stderr, "[rbt] no match: %s\n", name(h->refusal())); return false; }
             h.wait(5);
         }
-        machine.begin();
+        machine.begin(7);
         return true;
     }
     Input press(std::uint32_t f) {
@@ -219,7 +219,7 @@ struct Match {
         std::sort(v.begin(), v.end());
         if (!repeated_n) return;
         const auto us = [](double x) { return static_cast<std::uint16_t>(std::clamp(x * 1000, 1.0, 60000.0)); };
-        cap = {us(v[v.size() * 95 / 100]), us(std::max(repeated_ms / static_cast<double>(repeated_n), v[v.size() / 2] * .9)), 1000};
+        cap = {us(v[v.size() * 95 / 100]), us(std::max(repeated_ms / static_cast<double>(repeated_n), v[v.size() / 2] * .9)), 1000, 1000, 0, 0};  // as if it were never noticed: here the changes between methods are what is tried
     }
     void frame() {
         if (done) return;

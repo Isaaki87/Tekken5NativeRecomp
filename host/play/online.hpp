@@ -50,16 +50,34 @@ public:
     int player() const { return host_ ? 0 : 1; }
 
     // Window thread.
+    // IronNet Rollback, when both players allow it. The match then goes on in turn(), between two frames, and not in step(). With it some frames
+    // run twice: of a repeated one nothing is heard or shown.
+    bool may_repeat() { return link_.hold()->can_roll_back(); }  // from the lobby on
+    bool rolling() const { return roll_ != nullptr; }
+    bool repeating() const;                // emulation thread: the frame running now, or the one that has just ended, is a repeated one
+    void ended();                          // a new frame has ended
+    void hand(const PadState &mine) { mine_ = mine; }
+    bool turn(const std::atomic<bool> &quit);  // false: the match is over
+    bool first_time(std::uint64_t frame);  // the thread that shows: this picture has not been shown before
+    void shown(std::uint64_t frame, double card_ms);  // and now it has; card_ms: what the graphics card needs for one, 0: not known
+
     std::vector<std::string> badge(const std::string &language);  // what is shown over the game
     void toggle() { full_ = !full_; }
     void ask_to_leave();                   // shows how
     bool asked() const;                    // a moment ago
 
 private:
-    Online() = default;
+    Online();
+    struct Roll;
+    void tally(double t0, double waited);
+    net::Input pressed(const PadState &mine) const;
+    void told_method();
     void over(const std::string &why);
     void closed();
     net::Link link_;
+    std::unique_ptr<Roll> roll_;
+    PadState mine_;
+    net::Decision told_{net::Method::delay, net::kUnknown, 0};
     net::RouterPort router_;
     int language_ = 1;
     bool wide_ = false, roster_ = true;

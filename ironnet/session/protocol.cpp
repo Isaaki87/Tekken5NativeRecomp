@@ -27,6 +27,7 @@ struct Reader {
 
 // The same list of fields both ways, so that they can never disagree. Fields are written one by one: no padding, no pointers.
 template <typename S, typename P> void decision(S &&s, P &d) { s(d.method); s(d.delay); s(d.rollback); }
+template <typename S, typename P> void capability(S &&s, P &c) { s(c.frame_us); s(c.resim_us); s(c.restore_us); s(c.picture_us); s(c.late_pm); s(c.looked_pm); }
 
 template <typename S, typename P>
 void fields(S &&s, P &p) {
@@ -34,11 +35,11 @@ void fields(S &&s, P &p) {
     case Type::hello:
         s(p.id.protocol);  // first, and where it will always be: another version says at least which one it is
         s(p.host); s(p.heard); s(p.id.title); s(p.id.edition); s(p.id.cheats); s(p.id.engine); s(p.id.game);
-        s(p.cap.frame_us); s(p.cap.resim_us); s(p.cap.restore_us);
-        s(p.terms); s(p.rollback); s(p.least); s(p.name); decision(s, p.plan);
+        capability(s, p.cap);
+        s(p.terms); s(p.wish); s(p.least); s(p.name); decision(s, p.plan);
         break;
     case Type::refuse: case Type::bye: s(p.reason); break;
-    case Type::ping: s(p.seq); s(p.cap.frame_us); s(p.cap.resim_us); s(p.cap.restore_us); break;
+    case Type::ping: s(p.seq); capability(s, p.cap); break;
     case Type::pong: s(p.seq); break;
     case Type::propose: case Type::accept: s(p.match); decision(s, p.decision); break;
     case Type::want_rematch: s(p.match); break;
@@ -80,7 +81,7 @@ bool decode(std::span<const std::uint8_t> d, Packet &p) {
         if constexpr (std::is_same_v<T, bool>) v = r.get<std::uint8_t>() != 0;
         else if constexpr (std::is_enum_v<T>) {
             const auto raw = r.get<std::uint8_t>();
-            if (raw > static_cast<std::uint8_t>(Method::rollback)) r.ok = false;
+            if (raw > static_cast<std::uint8_t>(std::is_same_v<T, Wish> ? static_cast<std::uint8_t>(Wish::rollback) : static_cast<std::uint8_t>(Method::rollback))) r.ok = false;
             v = static_cast<T>(raw);
         } else v = r.get<T>();
     }, p);
