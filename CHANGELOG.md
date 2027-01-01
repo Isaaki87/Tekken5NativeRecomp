@@ -36,6 +36,8 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
   game itself reads (its language, 4:3 or 16:9) is the room's.
 - The memory card is not read or written, cheats are off and their file is not read, and any mode other than VS battle ends the match for both. The
   two consoles are compared every frame; a difference, another version, another edition or a lost line end it with its reason.
+- IronNet is now one library for any game (`ironnet/`, with its own guide and tests). One meeting server can serve several games and keeps them apart.
+- This version does not play with earlier development ones: what travels has changed.
 - Playing offline does not run any of this.
 
 ### Speed

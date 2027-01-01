@@ -233,6 +233,7 @@ namespace T5Launcher
             n.Hear("@server in 12 3");
             var carried = new OnlineRoom(false);
             Check(carried.Hear("@joined relay") && carried.Where == "relay" && Lang.Has("on_" + carried.Where) && carried.Hear("@server norelay 3 1") && carried.Server == "norelay" && Lang.Has("on_srv_norelay") && carried.Hear("@end norelay") && Lang.Has("on_e_" + carried.End), "a match through the meeting service, and when it cannot carry");
+            Check(carried.Hear("@server other 0 0") && carried.Server == "other" && Lang.Has("on_srv_other") && carried.Hear("@end refused title") && Lang.Has("on_e_refused_title"), "an invitation and a meeting service of another game");
             n.Stop();
             Check(n.Server == "" && n.Players == 0 && n.All.Count == 0 && !n.Failed && !n.Looking, "stopped");
 
