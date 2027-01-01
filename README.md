@@ -6,15 +6,15 @@
 
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Italiano](README.it.md)
 
-<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, stable version 1.0.0" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Linux x64, Preview 1 (experimental)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Apache License 2.0" height="26">
+<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, stable version 1.0.0" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Linux x64, Preview 1 (experimental)" height="26"> <img src="docs/assets/readme/badge-android.svg" alt="Android ARM64, Preview 1 (experimental)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Apache License 2.0" height="26">
 
 <a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest"><img src="docs/assets/readme/download.svg" alt="Download the stable version 1.0.0 for Windows x64" width="420"></a>
 
 **[Download the latest version](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest)** · [How to install it](#installation-and-setup) · [Release notes](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/CHANGELOG.md)
 
-<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0"><img src="docs/assets/readme/download-linux.svg" alt="Linux x64 Preview 1, experimental: not tested on real hardware yet" width="300"></a>
+<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0"><img src="docs/assets/readme/download-linux.svg" alt="Linux x64 Preview 1, experimental: not tested on real hardware yet" width="300"></a> <a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0"><img src="docs/assets/readme/download-android.svg" alt="Android ARM64 Preview 1, experimental: not run on any Android device yet" width="300"></a>
 
-**Windows x64 is the stable version and the main download.** Linux Preview 1 is experimental and has not been run on real hardware yet: [read this first](#linux-preview-1-experimental).
+**Windows x64 is the stable version and the main download.** Linux Preview 1 is experimental and has not been run on real hardware yet: [read this first](#linux-preview-1-experimental). Android ARM64 Preview 1 is experimental and **has not been run on any Android device yet**: [read this first](#android-arm64-preview-1-experimental).
 
 </div>
 
@@ -30,7 +30,7 @@ It is not an emulator and it is not a remake: the game's own program has been tr
 ## Contents
 
 - **What it offers:** [Dual Edition](#dual-edition-two-versions-one-experience) · [IronCheats](#ironcheats-play-your-way) · [IronNet](#ironnet-a-new-multiplayer-dimension) · [Integrated Launcher](#integrated-launcher-everything-in-one-place) · [Original content](#original-content-preserved) · [What's new](#whats-new-in-100)
-- **Install and play:** [Platforms and requirements](#platforms-and-requirements) · [Linux Preview](#linux-preview-1-experimental) · [Installation](#installation-and-setup) · [Updating](#updating-from-earlier-versions) · [Picture and controls](#picture-settings-and-controls) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations)
+- **Install and play:** [Platforms and requirements](#platforms-and-requirements) · [Linux Preview](#linux-preview-1-experimental) · [Android Preview](#android-arm64-preview-1-experimental) · [Installation](#installation-and-setup) · [Updating](#updating-from-earlier-versions) · [Picture and controls](#picture-settings-and-controls) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations)
 - **How it is made:** [Engineering](#the-engineering-inside) · [Performance](#performance-and-compatibility) · [Building](#building-from-source) · [Licences and legal notice](#licences-credits-and-legal-notice)
 
 ## Dual Edition: two versions, one experience
@@ -139,7 +139,7 @@ Everything is in the [full list of changes](https://github.com/Isaaki87/Tekken5N
 
 ## Platforms and requirements
 
-**Windows x64** is the stable platform. A first [Linux Preview](#linux-preview-1-experimental), experimental, is in the same release.
+**Windows x64** is the stable platform. A first [Linux Preview](#linux-preview-1-experimental) and a first [Android Preview](#android-arm64-preview-1-experimental), both experimental, are in the same release.
 
 | | |
 |---|---|
@@ -179,6 +179,31 @@ Download `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (recommended)
 **Not in this preview:** the graphical launcher (the game's own menu takes its place, with a controller), the online room, IronNet Rollback, automatic updates and the benchmark. It is built without PGO and its speed has not been measured.
 
 **Diagnostic logs and community testing:** run the AppImage with `--diagnostics`, or `./tekken5.sh --diagnostics` in the game folder. It writes `registros/launcher.log` in the data folder (`~/.local/share/Tekken5NativeRecomp` with the AppImage, `user` next to `tekken5.sh`) and names the game's own log, `pal/registros/sistema.log` or `ntsc-u/registros/sistema.log`. Open an [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) with your distribution or SteamOS version, your graphics card, which format you used, what worked (start-up, picture, sound, controller, fights, save and load, quitting) and those two files. Reports from a **Steam Deck** are the most needed.
+
+### Android ARM64 Preview 1 (experimental)
+
+> [!WARNING]
+> **Experimental preview, not certified. It has not been run on any Android device yet.** It was built and checked only statically on Windows (WSL2): architecture, alignment, manifest, signature and archive integrity. It does not replace the Windows version, which is still the stable one and the main download.
+
+Download `Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.1.apk` and its `.sha256` from the [v1.0.0 release](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). It is one app for both editions, PAL and NTSC-U, with the game translated to native ARM64 code: no PS2 emulator, no Wine, no x86 translation.
+
+| | |
+|---|---|
+| System | Android 10 (API 29) or later, 64-bit ARM (arm64-v8a) |
+| Graphics | **Vulkan 1.2** with timeline semaphores and dual-source blending. Devices whose driver offers only Vulkan 1.1 (some older Adreno 6xx, for example) cannot start it yet; the launcher warns if Vulkan 1.2 is missing |
+| Permissions | Vibration only (touch controls). No Internet, no storage permission, no accounts, no ads, no telemetry |
+
+1. Copy the APK to the device and open it; allow *install unknown apps* for your file manager when Android asks.
+2. In the launcher, **Choose disc** and pick the image of your own disc with Android's file picker. It can be in internal storage, on a **microSD card** or on a USB drive; it is read where it is, never copied. The edition is recognised by itself, and each edition keeps its own disc, settings and memory card.
+3. **Play**. *Picture, sound, controllers and cheats* opens the game's own menu (IronGS picture settings, audio, button mapping, IronCheats).
+
+- **Controllers:** USB, Bluetooth and built-in controllers (Xbox, DualShock 4, DualSense, Android handhelds) through SDL3, with reconnection and two players. With a controller the screen never needs to be touched. Game menu: Menu/Guide button, Back, L3 + R3, or Select + Start for a second.
+- **Touch controls (optional):** *Automatic* (default: shown only while no controller is connected), *On* or *Off*. D-pad or analog stick, four buttons, L1/R1, L2/R2, Select, Start and Menu; opacity, size and position can be changed and restored. They are drawn apart from the game's picture and cost nothing when hidden.
+- **Not in this preview:** IronNet (it needs OpenSSL for Android; offline only), a Vulkan 1.1 path, hand-written NEON paths (the exact portable path is used; the x86 SSE4.1 and AVX2 variants do not exist on ARM), and PGO. The VU's EFU instructions use Android's maths library, so their results may differ from Windows in the last bit.
+
+**Please test it and send diagnostics.** In the launcher, **Export diagnostics** saves a zip wherever you choose (device, Android and Vulkan versions, settings, controllers seen, the game's logs and any crash report; never the memory cards, the disc or personal data). Open an [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) with your device model, Android version, which edition, what worked (start-up, picture, sound, controller, touch, fights, save and load) and that zip.
+
+**Source:** the branch [`android-preview.1`](https://github.com/Isaaki87/Tekken5NativeRecomp/tree/android-preview.1) (v1.0.0 plus the Linux and Android ports; how to build it in [docs/ANDROID.md](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/android-preview.1/docs/ANDROID.md)), also as a source zip in the release. The APK is signed with the project's own key, kept private; later Android versions will be signed with the same key and install over this one.
 
 ## Installation and setup
 
@@ -248,7 +273,7 @@ To report a problem, open an [issue](https://github.com/Isaaki87/Tekken5NativeRe
 - Arcade History and Devil Within: not every route has been completed in each edition. StarBlade is not available.
 - There is no progressive 50 Hz mode: the original game does not have one.
 - Changing the aspect ratio needs a restart of the game.
-- Stable only on Windows. Linux Preview 1 has not been run on real hardware yet.
+- Stable only on Windows. Linux Preview 1 has not been run on real hardware yet. Android ARM64 Preview 1 has not been run on any Android device yet.
 
 ## The engineering inside
 
