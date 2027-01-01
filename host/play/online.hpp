@@ -56,7 +56,10 @@ private:
     net::Terms terms_;
     bool host_ = false, ended_ = false;
     std::atomic<bool> playing_{false}, full_{true}, waiting_{false};
-    std::atomic<std::uint64_t> asked_at_{0};
+    std::atomic<std::uint64_t> asked_at_{0}, changed_at_{0};
+    bool fight_ = false;
+    int fights_ = 0;
+    std::uint32_t calm_ = 0;  // the frame the last fight ended or began
     std::uint32_t frame_ = 0;
     std::uint64_t chain_ = 0;
     double second_at_ = 0;

@@ -75,6 +75,7 @@ std::vector<std::uint8_t> encode(const Packet &p) {
         for (const Input &i : p.inputs) {
             w.put(i.buttons);
             for (const std::uint8_t a : i.axes) w.put(a);
+            w.put(i.delay);
         }
     }
     return std::move(w.b);
@@ -99,11 +100,12 @@ bool decode(std::span<const std::uint8_t> d, Packet &p) {
     if (p.type == Type::hello && r.ok && p.id.protocol != kProtocol) return true;  // the rest is written as that version does
     if (p.type == Type::input) {
         const std::size_t n = r.get<std::uint8_t>();
-        if (n > kMaxInputs || r.b.size() != n * 6) return false;
+        if (n > kMaxInputs || r.b.size() != n * 7) return false;
         p.inputs.resize(n);
         for (Input &i : p.inputs) {
             i.buttons = r.get<std::uint16_t>();
             for (std::uint8_t &a : i.axes) a = r.get<std::uint8_t>();
+            i.delay = r.get<std::uint8_t>();
         }
     }
     return r.ok && r.b.empty();

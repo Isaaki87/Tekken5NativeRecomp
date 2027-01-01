@@ -37,7 +37,8 @@ struct World {
     std::multimap<double, std::pair<int, std::vector<std::uint8_t>>> air;
     std::vector<std::vector<std::uint8_t>> seen;
     double now = 0;
-    bool cut = false, begin = true;
+    bool cut = false, begin = true, fights = false;  // fights: 600 frames of fight, 600 of selection, and so on
+    std::vector<std::pair<std::uint32_t, int>> changes[2];  // frame, new delay
     World(const Line &l, int seed = 1) : line(l), rng(static_cast<std::uint64_t>(seed)) {
         for (int i = 0; i < 2; ++i) {
             Settings &s = p[i].set;
@@ -80,6 +81,11 @@ struct World {
         if (!s.ready(q.frame)) { if (now - q.next > .5) ++q.late, q.next = now; return; }
         for (const Input &i : s.take(q.frame)) q.state = (q.state ^ i.buttons ^ (static_cast<std::uint64_t>(i.axes[1]) << 20)) * 0x9E3779B97F4A7C15ull + 1;
         if (q.frame == q.perturb_at) q.state ^= 1;
+        if (fights) {
+            const bool fighting = q.frame / 600 % 2 == 0;
+            if (s.settle(q.frame, !fighting)) changes[&q - p].emplace_back(q.frame, s.decision().delay);
+            if (const auto d = fighting || q.frame % 120 ? std::nullopt : s.better_delay()) s.order_delay(*d);
+        }
         q.history.push_back(q.state);
         ++q.frame;
         q.sent = false;
@@ -268,7 +274,38 @@ void real_line() {
 }
 }
 
+// Another delay between two fights, without stopping: the line gets worse, much worse, and good again.
+void change_of_delay() {
+    for (const double loss : {0.0, 0.03}) for (int seed = 1; seed <= 3; ++seed) {
+        World w({10, 1, loss, loss}, seed);
+        w.fights = true;
+        w.start();
+        w.run(12000);
+        const int first = w.p[0].s->decision().delay;
+        w.line.one_way = 60; w.run(40000);
+        const int worse = w.p[0].s->decision().delay;
+        w.line.one_way = 10; w.run(40000);
+        CHECK(w.p[0].s->phase() == Phase::playing && w.p[1].s->phase() == Phase::playing);
+        CHECK(w.same() && w.p[0].history.size() > 4500);
+        CHECK(worse > first && w.p[0].s->decision().delay < worse);
+        const auto &a = w.changes[0], &b = w.changes[1];
+        CHECK(a.size() >= 2 && a.size() <= 8 && std::equal(a.begin(), a.begin() + static_cast<std::ptrdiff_t>(std::min(a.size(), b.size())), b.begin()));
+        for (const auto &[f, d] : a) CHECK(f / 600 % 2 == 1);  // never in a fight
+        w.p[0].s->order_delay(kMaxDelay + 1); w.p[1].s->order_delay(3);  // out of range, and a guest: nothing
+        w.fights = false; const auto d = w.p[0].s->decision().delay; w.run(2000);
+        CHECK(w.p[0].s->decision().delay == d && w.p[1].s->decision().delay == d);
+    }
+    World f({10, 1, 0, 0});  // a delay chosen by hand stays
+    f.p[0].set.fixed_delay = 2; f.fights = true; f.start(); f.run(8000);
+    f.line.one_way = 60; f.run(30000);
+    CHECK(f.changes[0].empty() && f.p[0].s->decision().delay == 2 && f.same());
+    World g({10, 1, 0, 0});  // what the guest asks for at least is kept too
+    g.p[1].set.least_delay = 4; g.fights = true; g.start(); g.run(40000);
+    CHECK(g.p[0].s->decision().delay == 4 && g.changes[0].empty() && g.same());
+}
+
 int main() {
+    change_of_delay();
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     cryptography();
     invitations();

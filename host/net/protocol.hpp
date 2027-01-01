@@ -13,12 +13,13 @@
 
 namespace t5::net {
 
-inline constexpr std::uint16_t kProtocol = 2;
+inline constexpr std::uint16_t kProtocol = 3;
 inline constexpr std::size_t kMaxPacket = 512, kMaxInputs = 48;
 
 struct Input {
     std::uint16_t buttons = 0;
     std::array<std::uint8_t, 4> axes{0x80, 0x80, 0x80, 0x80};
+    std::uint8_t delay = 0;  // the host's: from the frame it is played in, the delay of both is this one. 0: no change
     bool operator==(const Input &) const = default;
 };
 

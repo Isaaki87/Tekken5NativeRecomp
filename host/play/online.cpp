@@ -26,6 +26,13 @@ namespace {
 // each of the modes; seen to hold from the selection to the end of a fight, in the pause and in the selection after it.
 constexpr std::uint32_t kModeAt = region::kPal ? 0x003F8A9C : 0x00154A70, kVersus = 3;
 constexpr std::uint32_t kRosterAt = region::kPal ? 0x003F8AD0 + 0x24 : 0x003E4530 + 0x24, kWholeRoster = 9;
+// 1 from the presentation of a fight to its last pose, 0 in the selection and while loading; and where a round is: 1 and 2 the presentation,
+// 4 "ready", 5 the fight itself, 8 the knock-out, 9 to 12 the replay and the winner. START only stops the game in 5 (pressed in every one of
+// them, in both editions); in the presentation and the replay it skips them, and in the selection it chooses the clothes.
+constexpr std::uint32_t kFightAt = region::kPal ? 0x001537A0 : 0x00155100, kRoundAt = region::kPal ? 0x00153B34 : 0x0015512C;
+constexpr std::uint16_t kStartBit = 1u << kStart;
+// Devil Jin is not in that count: the game opens him when Devil Within has been completed (bit 1 of a byte of the save, copied here).
+constexpr std::uint32_t kDevilAt = region::kPal ? 0x00179128 : 0x001553C0, kDevilOpen = 2;
 constexpr std::uint64_t kBegin = 1000;  // the selection is there, in both editions
 
 // From the console without a card to the selection: "continue without a memory card", START through the film and the difficulty, VS BATTLE.
@@ -115,6 +122,8 @@ std::uint32_t guest(std::uint32_t at) {
     return v;
 }
 
+bool in_round() { const std::uint32_t r = guest(kRoundAt); return r >= 3 && r <= 8; }
+
 void give(int p, const net::Input &in) {
     ps2::set_pad_connected(p, true);
     ps2::set_pad_buttons(in.buttons, p);
@@ -192,7 +201,7 @@ std::unique_ptr<Online> Online::lobby() {
         const auto l = kLanguages.find(want["language"]);
         set.terms.language = l == kLanguages.end() ? 1 : l->second;
         set.terms.wide = want["aspect"] == "16:9";
-        set.terms.roster = want["roster"] != "0";
+        set.terms.roster = 1;  // always, whatever each player has opened offline
         set.terms.clock = std::time(nullptr);
         const auto port = static_cast<std::uint16_t>(number(want["port"], 1024, 65535, 5305));
         const std::uint32_t bind = scope == "local" ? 0x7F000001u : 0u;
@@ -267,7 +276,10 @@ bool Online::prepare(std::uint64_t frame) {
     for (const Step &s : kWay) if (frame >= s.at && frame < s.at + 4) in.buttons |= static_cast<std::uint16_t>(1u << s.button);
     give(0, in);
     give(1, {});
-    if (terms_.roster && frame == 900) std::memcpy(ps2::g_ram + kRosterAt, &kWholeRoster, 4);  // in both, or in neither
+    if (terms_.roster && frame == 900) {  // in both, or in neither; only in the memory of this console, which has no card
+        std::memcpy(ps2::g_ram + kRosterAt, &kWholeRoster, 4);
+        std::memcpy(ps2::g_ram + kDevilAt, &kDevilOpen, 4);
+    }
     if (frame < kBegin) return true;
     if (guest(kModeAt) != kVersus) { leave(); over("script"); return false; }
     say("ready");
@@ -285,6 +297,16 @@ double Online::ahead() {
 bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
     if (quit) return leave(), false;
     if (guest(kModeAt) != kVersus || *mode_running()) return leave(net::Bye::mode), false;  // another mode, Devil Within and the arcade ones included
+    // What follows reads the memory of the game, which is the same in both consoles: they decide the same.
+    const bool fight = guest(kFightAt) != 0, round = in_round();
+    if (fight != fight_) {
+        fight_ = fight;
+        fights_ += fight;
+        std::fprintf(stderr, "[net] frame %u: fight %d %s\n", frame_, fights_, fight ? "begins" : "ends");
+        calm_ = frame_;
+    }
+    if (host_ && !fight && (frame_ - calm_) % 180 == 60)  // in the selection, every three seconds: nobody may be measured in a hurry
+        if (auto s = link_.hold(); const auto d = s->better_delay()) s->order_delay(*d);
     if (frame_ == break_at) ps2::g_ram[0x01F00000] ^= 1;
     const std::uint64_t h = machine_hash(frame_);
     chain_ = (chain_ ^ h) * 0x9E3779B97F4A7C15ull + frame_;
@@ -305,8 +327,16 @@ bool Online::step(const PadState &mine, const std::atomic<bool> &quit) {
             if (net::now_ms() - t0 > 250) waiting_ = true;
             if (quit) s->leave(net::now_ms());
         }
-        if (s->phase() == net::Phase::playing) both = s->take(frame_);
+        if (s->phase() == net::Phase::playing) {
+            both = s->take(frame_);
+            if (const int was = s->decision().delay; s->settle(frame_, !fight)) {
+                std::fprintf(stderr, "[net] frame %u: delay %d, was %d\n", frame_, s->decision().delay, was);
+                changed_at_ = GetTickCount64();
+            }
+        }
     }
+    // Neither player can stop a fight, and so neither can leave the mode from its pause.
+    if (round) for (net::Input &i : both) i.buttons &= static_cast<std::uint16_t>(~kStartBit);
     if (link_.hold()->phase() != net::Phase::playing) return closed(), false;
     waiting_ = false;
     give(0, both[0]);
@@ -336,7 +366,7 @@ std::vector<std::string> Online::badge(const std::string &language) {
     if (!playing_) return {"IRONNET", t("PREPARANDO EL COMBATE...")};
     if (asked()) return {"IRONNET", t("REPITE PARA SALIR DEL ONLINE")};
     if (waiting_) return {"IRONNET", t("ESPERANDO AL OTRO JUGADOR...")};
-    if (!full_) return out;
+    if (!full_ && GetTickCount64() - changed_at_ > 4000) return out;  // a new delay is always shown
     auto s = link_.hold();
     char b[96];
     static constexpr const char *kQuality[] = {"ESTABLE", "IRREGULAR", "MALA"};

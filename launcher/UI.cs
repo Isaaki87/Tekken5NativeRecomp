@@ -311,7 +311,6 @@ namespace T5Launcher
                 Shell.Toggle(p, "on_upnp", Lang.T("on_upnp"), () => Net("upnp", "0") == "1", v => app.SetSetting("online_upnp", v ? "1" : "0"), () => Lang.T("on_upnp_help"));
             }
             Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => app.SetSetting("online_delay", v), DelayName, () => Lang.T("on_delay_help"));
-            Shell.Toggle(p, "on_roster", Lang.T("on_roster"), () => Net("roster", "1") == "1", v => app.SetSetting("online_roster", v ? "1" : "0"), () => Lang.T("on_roster_help"));
             Shell.Paragraph(p, Lang.T("on_about"));
         }
 
@@ -346,7 +345,7 @@ namespace T5Launcher
             Open(true, new Dictionary<string, string>
             {
                 { "scope", way }, { "public", way == "internet" ? Net("public", "") : "" }, { "upnp", way == "internet" ? Net("upnp", "0") : "0" }, { "port", Net("port", "5305") },
-                { "delay", Net("delay", "0") }, { "roster", Net("roster", "1") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
+                { "delay", Net("delay", "0") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
             });
         }
 

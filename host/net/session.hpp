@@ -60,6 +60,12 @@ public:
 
     bool ready(std::uint32_t frame) const { return phase_ == Phase::playing && frame < theirs_; }
     std::array<Input, 2> take(std::uint32_t frame) const;
+    // Another delay without stopping, for the time between two fights. The order travels inside the host's own buttons, so both consoles read it
+    // in the same frame and no answer can be lost: after take(), settle() puts it in force, or not if this is not the moment for it. Whoever
+    // calls it must give both sides the same "allowed".
+    std::optional<int> better_delay() const;  // the host: what the line asks for now, if it is not what is being played
+    void order_delay(int frames) { if (s_.host && frames >= 1 && frames <= kMaxDelay) order_ = static_cast<std::uint8_t>(frames); }
+    bool settle(std::uint32_t frame, bool allowed);  // true: the delay is another one from here on
     void state_hash(std::uint32_t frame, std::uint64_t hash);  // of the machine before that frame; both must be equal
 
     // Frames this computer is ahead of the other (below 0: behind), for the one ahead to slow down a little instead of waiting in jerks.
@@ -112,6 +118,7 @@ private:
     Decision decision_, proposed_;
     int proposed_match_ = -1;
     std::array<Input, kRing> my_, their_;
+    std::uint8_t order_ = 0;
     std::uint32_t mine_ = 0, theirs_ = 0, acked_ = 0;  // frames known without a gap: of each player, and of mine by the other
     std::array<bool, kRing> have_{};
     std::array<Hash, kRing> my_hash_, their_hash_;

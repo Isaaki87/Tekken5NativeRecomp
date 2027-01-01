@@ -645,14 +645,11 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
     if (s.iso.empty()) s.iso = find_disc(base);
     std::unique_ptr<Online> online;
     if (a.online_wanted) {
-        // The player's settings are only read: nothing of a match is written in them. No card, no cheats, no saved state, and what both
-        // consoles must have in common comes from the room.
+        // The player's settings are only read: nothing of a match is written in them. No card, no cheats, no saved state. What both consoles
+        // must have in common (language, 4:3 or 16:9, date) comes from the room, in Game::prepare(); the rest is each player's own.
         if (s.iso.empty() || !check_disc(s.iso).ok) { std::puts("@end disc"); return std::fflush(stdout), 1; }
         online = Online::lobby();
         if (!online) return 0;
-        static constexpr const char *kLanguages[] = {"en", "en", "fr", "es", "de", "it"};
-        s.language = kLanguages[online->terms().language];
-        s.aspect = online->terms().wide ? "16:9" : "4:3";
         s.video = "525p";
         s.fast_boot = true;
         s.memory_card = false;

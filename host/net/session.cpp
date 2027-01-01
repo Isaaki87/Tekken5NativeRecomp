@@ -134,6 +134,7 @@ void Session::begin(int match, const Decision &d) {
     for (std::uint32_t i = 0; i < d.delay; ++i) have_[i] = true;  // nobody has pressed anything yet
     mine_ = theirs_ = acked_ = d.delay;
     want_ = other_wants_ = false;
+    order_ = 0;
     top_ = -1;
     my_lead_ = their_lead_ = 0;
     phase_ = Phase::playing;
@@ -186,10 +187,43 @@ void Session::send_inputs(double now) {
 }
 
 void Session::put(double now, std::uint32_t frame, const Input &mine) {
-    if (phase_ != Phase::playing || frame + decision_.delay != mine_) return;
-    my_[mine_ % kRing] = mine;
-    ++mine_;
+    // Normally one frame more. After a change of delay, either several (these buttons are held for the new frames) or none, until the frames
+    // already sent have been played.
+    if (phase_ != Phase::playing || frame + decision_.delay < mine_ || frame + decision_.delay - mine_ > kMaxDelay) return;
+    Input in = mine;
+    in.delay = order_;
+    order_ = 0;
+    while (mine_ <= frame + decision_.delay) {
+        my_[mine_ % kRing] = in;
+        ++mine_;
+        in.delay = 0;
+    }
     send_inputs(now);
+}
+
+std::optional<int> Session::better_delay() const {
+    if (!s_.host || phase_ != Phase::playing || s_.fixed_delay || line_.samples < 20) return std::nullopt;
+    const int least = std::max(s_.least_delay, peer_least_), now = decision_.delay;
+    const auto asks = [&](const LinkStats &l) {
+        const auto d = decide(l, {}, {}, least, false);
+        return d ? static_cast<int>(d->delay) : l.loss > 0.25 ? std::max(now, least) : kMaxDelay;  // a bad moment is not a reason to end the session
+    };
+    int want = asks(line_);
+    if (want < now) {  // less only when there is room to spare, or it would go up and down all the time
+        LinkStats l = line_;
+        l.rtt_ms += kFrameMs / 2;
+        want = std::min(now, asks(l));
+    }
+    return want == now ? std::nullopt : std::optional(want);
+}
+
+bool Session::settle(std::uint32_t frame, bool allowed) {
+    const std::uint8_t d = (s_.host ? my_ : their_)[frame % kRing].delay;
+    if (!allowed || phase_ != Phase::playing || d < 1 || d > kMaxDelay || d == decision_.delay) return false;
+    decision_.delay = d;
+    top_ = -1;
+    my_lead_ = their_lead_ = 0;
+    return true;
 }
 
 std::array<Input, 2> Session::take(std::uint32_t f) const {
