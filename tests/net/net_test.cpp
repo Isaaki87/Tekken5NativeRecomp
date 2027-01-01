@@ -218,7 +218,7 @@ void invitations() {
     for (int n = 0; n < 2000; ++n) {
         Invite i, o;
         i.edition = static_cast<std::uint8_t>(1 + r() % 2);
-        for (std::size_t k = 0; k <= r() % kMaxAddresses && k < kMaxAddresses; ++k) i.at.push_back({(r() % 0xDFFFFFFF) + 1, static_cast<std::uint16_t>(1 + r() % 65535)});
+        for (std::size_t k = 0; k <= r() % kMaxAddresses && k < kMaxAddresses; ++k) i.at.push_back({static_cast<std::uint32_t>(r() % 0xDFFFFFFF) + 1, static_cast<std::uint16_t>(1 + r() % 65535)});
         for (auto &b : i.secret) b = static_cast<std::uint8_t>(r());
         std::string t = write(i);
         CHECK(read(t, o, problem) && o.at == i.at && o.secret == i.secret && o.edition == i.edition && o.psk() == i.psk());
@@ -341,10 +341,10 @@ void meetings() {
     ana.c->leave(), ana.here = false;
     beto.c->wish.want = Want::look, beto.c->hurry();
     eva.c->wish.want = Want::look;
-    t.run(1500);
+    t.run(3500);
     CHECK(t.server->stats().rooms == 0 && beto.c->online() == 3);
     beto.here = false;  // without a word
-    t.run(10000);
+    t.run(13500);
     CHECK(eva.c->online() == 2);
 
     // Another program in the place of the server: nobody takes it for it.
@@ -443,7 +443,7 @@ void hostile() {
     for (int n = 0; n < 100000; ++n) {  // greetings with false addresses: less comes out than goes in, and nobody is kept
         Bytes d(n % 3 ? kCallSize : r() % 300);
         for (auto &x : d) x = static_cast<std::uint8_t>(r());
-        if (n % 3 && d.size() > 4) d[0] = 'T', d[1] = '5', d[2] = 'D', d[3] = static_cast<std::uint8_t>(n % 7 ? 1 : 4), d[4] = n % 50 ? 1 : 9;
+        if (n % 3 && d.size() > 4) d[0] = 'T', d[1] = '5', d[2] = 'D', d[3] = static_cast<std::uint8_t>(n % 7 ? 1 : 4), d[4] = n % 50 ? kDirectoryVersion : 9;
         in += d.size();
         s.receive(n * .01, d, {static_cast<std::uint32_t>(r()), static_cast<std::uint16_t>(1 + r() % 60000)});
     }
@@ -499,11 +499,11 @@ void hostile() {
     Report p;
     News n;
     for (int i = 0; i < 200000; ++i) {
-        Bytes d = i % 2 ? encode(Report{}) : encode(News{1, Standing::fine, 1, 1, 0, 1, Meeting{1, true, {}, {{1, 1}}, 1, "x"}, {Listed{1, 1, Refusal::none, 1, 1, "1", "x"}}});
+        Bytes d = i % 2 ? encode(Report{}) : encode(News{1, Standing::fine, 1, 1, 0, 1, true, 5, Meeting{1, true, {}, {{1, 1}}, 7, 1, "x"}, {Listed{1, 1, Refusal::none, 1, 1, "1", "x"}}});
         for (int c = 0; c < 4; ++c) d[r() % d.size()] = static_cast<std::uint8_t>(r());
         if (i % 5 == 0) d.resize(r() % (d.size() + 20));
         if (decode(d, p)) CHECK(p.local.size() <= 3 && p.name.size() <= 60 && p.place <= Place::full);
-        if (decode(d, n)) CHECK(n.rooms.size() <= kMaxListed && (!n.meeting || n.meeting->at.size() <= 4));
+        if (decode(d, n)) CHECK(n.rooms.size() <= kMaxListed && (!n.meeting || n.meeting->at.size() <= 5));
     }
     Town z(l);  // nicknames
     auto &a = z.add(0x51000001, 1, 1, "B4d W0rd"), &b = z.add(0x51000002, 1, 1, "www.x.com"), &c = z.add(0x51000003, 1, 1, "Looker"), &d = z.add(0x51000004, 1, 1, "\xC3\x91o\xC3\xB1o");
@@ -554,6 +554,49 @@ void meeting_on_the_line() {
         auto x = a.hold();
         auto y = b.hold();
         CHECK(x->hosting() != y->hosting() && x->terms() == y->terms() && x->terms().language == 1 && a.secret(x) == b.secret(y) && x->decision() == y->decision());
+    }
+    if (su.has_six()) {  // the same with true IPv6: the server and the other player, only by ::1
+        Link a, b;
+        Address one{0, 42320, {}};
+        one.six[15] = 1;
+        for (Link *l : {&a, &b}) {
+            KeyPair me;
+            make_pair(me);
+            Card c;
+            c.place = Place::seeking, c.id.edition = 1;
+            random_bytes(c.secret);
+            Report w;
+            w.want = Want::quick, w.id = c.id;
+            l->reach(Lookup(Address{}, one), key.open, me, w);
+            CHECK(l->seek(settings("Six", 3), c, {}, kHere, {42331, 42332, 42333}, why));
+        }
+        CHECK(until([&] { return playing(a) && playing(b); }));
+        CHECK(a.peer().is_six() && is_loopback(a.peer()) && is_loopback(b.peer()));
+        std::printf("  quick match by IPv6: %s\n", text(a.peer()).c_str());
+    }
+    for (const bool stops : {false, true}) {  // carried by the server, and what happens if it goes
+        Link a, b;
+        for (Link *l : {&a, &b}) {
+            KeyPair me;
+            make_pair(me);
+            Card c;
+            c.place = Place::seeking, c.id.edition = 1;
+            random_bytes(c.secret);
+            Report w;
+            w.want = Want::quick, w.id = c.id, w.hide = true;
+            l->reach(line, me, w);
+            CHECK(l->seek(settings("Hidden", 3), c, {}, kHere, {42331, 42332, 42333}, why));
+        }
+        CHECK(until([&] { return playing(a) && playing(b); }));
+        for (Link *l : {&a, &b}) {
+            auto h = l->hold();
+            CHECK(l->relayed(h) && !l->local_peer(h) && !l->same_computer(h));
+        }
+        if (!stops) continue;
+        deaf = true;
+        CHECK(until([&] { const bool x = a.hold()->phase() == Phase::closed; return x && b.hold()->phase() == Phase::closed; }, 20000));
+        CHECK(a.hold()->bye() == Bye::lost);
+        deaf = false;
     }
     std::vector<Address> near;
     for (std::uint16_t p = 42331; p < 42334; ++p) near.push_back({kHere, p});

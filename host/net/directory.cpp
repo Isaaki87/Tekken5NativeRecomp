@@ -41,8 +41,12 @@ struct In {
         if (n > most) ok = false;
         for (int i = 0; ok && i < n; ++i) {
             Address x;
-            (*this)(x.ip), (*this)(x.port);
-            if (!x.ip || !x.port || x.ip >> 28 >= 14) ok = false;
+            std::uint8_t kind = 0;
+            (*this)(kind);
+            if (kind == 6) (*this)(x.six);
+            else (*this)(x.ip);
+            (*this)(x.port);
+            if (!x.port || (kind == 4 ? !x.ip || x.ip >> 28 >= 14 : kind != 6 || !(is_public_six(x.six) || is_private(x)))) ok = false;
             else a.push_back(x);
         }
     }
@@ -50,8 +54,26 @@ struct In {
 void addresses(Out &o, const std::vector<Address> &a, std::size_t most) {
     const auto n = static_cast<std::uint8_t>(std::min(a.size(), most));
     o(n);
-    for (std::size_t i = 0; i < n; ++i) o(a[i].ip), o(a[i].port);
+    for (std::size_t i = 0; i < n; ++i) {
+        o(static_cast<std::uint8_t>(a[i].is_six() ? 6 : 4));
+        if (a[i].is_six()) o(a[i].six);
+        else o(a[i].ip);
+        o(a[i].port);
+    }
 }
+constexpr std::uint8_t kCarried[8] = {0, 1, 'T', '5', 'R', 0, 0, 1};
+}
+
+Address carried(std::uint64_t pass) {
+    Address a;
+    a.port = 1;
+    std::memcpy(a.six.data(), kCarried, 8), std::memcpy(a.six.data() + 8, &pass, 8);
+    return a;
+}
+bool is_carried(const Address &a, std::uint64_t *pass) {
+    if (a.ip || std::memcmp(a.six.data(), kCarried, 8)) return false;
+    if (pass) std::memcpy(pass, a.six.data() + 8, 8);
+    return true;
 }
 
 std::uint32_t server_mark(const Block &key) { const Block h = sha256(key); return static_cast<std::uint32_t>(h[0]) << 24 | static_cast<std::uint32_t>(h[1]) << 16 | static_cast<std::uint32_t>(h[2]) << 8 | h[3]; }
@@ -100,7 +122,7 @@ Bytes encode(const Report &r) {
     o(r.seq), o(r.ping), o(r.want), o(r.id.protocol), o(r.id.edition), o(r.id.engine), o(r.id.game), o(r.place);
     o(r.place == Place::open ? r.secret : Secret{}), o(r.room), o(r.met), o(r.how);
     o.text(r.version, kVersion), o.text(r.name, kName);
-    addresses(o, r.local, 3);
+    addresses(o, r.local, 3), o(static_cast<std::uint8_t>(r.hide));
     return o.b;
 }
 bool decode(View d, Report &r) {
@@ -110,17 +132,19 @@ bool decode(View d, Report &r) {
     i(r.secret), i(r.room), i(r.met), i.among(r.how, How::busy);
     r.version = clean_version(i.text(kVersion)), r.name = clean_name(i.text(kName));
     i.addresses(r.local, 3);
+    std::uint8_t hide = 1;
+    i(hide), r.hide = hide != 0;
     return i.ok && i.b.empty() && r.id.edition >= 1 && r.id.edition <= 2;
 }
 
 Bytes encode(const News &n) {
     Out o;
-    o(n.seq), o(n.standing), o(n.online), o(n.seeking), o(n.page), o(n.pages);
+    o(n.seq), o(n.standing), o(n.online), o(n.seeking), o(n.page), o(n.pages), o(static_cast<std::uint8_t>(n.relay)), o(n.ticket);
     o(static_cast<std::uint8_t>(n.meeting ? 1 : 0));
     if (n.meeting) {
         const Meeting &m = *n.meeting;
         o(m.token), o(static_cast<std::uint8_t>(m.host)), o(m.secret), o(m.mark), o.text(m.name, kName);
-        addresses(o, m.at, 4);
+        addresses(o, m.at, 5), o(m.pass);
     }
     const auto k = static_cast<std::uint8_t>(std::min(n.rooms.size(), kMaxListed));
     o(k);
@@ -133,16 +157,17 @@ Bytes encode(const News &n) {
 bool decode(View d, News &n) {
     In i{d};
     n = {};
-    std::uint8_t any = 0, k = 0;
-    i(n.seq), i.among(n.standing, Standing::wait), i(n.online), i(n.seeking), i(n.page), i(n.pages), i(any);
+    std::uint8_t any = 0, k = 0, relay = 0;
+    i(n.seq), i.among(n.standing, Standing::no_relay), i(n.online), i(n.seeking), i(n.page), i(n.pages), i(relay), i(n.ticket), i(any);
+    n.relay = relay != 0;
     if (any) {
         Meeting m;
         std::uint8_t host = 0;
         i(m.token), i(host), i(m.secret), i(m.mark);
         m.name = clean_name(i.text(kName));
-        i.addresses(m.at, 4);
+        i.addresses(m.at, 5), i(m.pass);
         m.host = host == 1;
-        if (!m.token || m.at.empty()) return false;
+        if (!m.token || (m.at.empty() && !m.pass)) return false;
         n.meeting = m;
     }
     i(k);
@@ -169,7 +194,7 @@ void DirectoryClient::call(double now) {
     Bytes p{kHead[0], kHead[1], kHead[2], static_cast<std::uint8_t>(Dir::call), kDirectoryVersion};
     p.insert(p.end(), cookie_.begin(), cookie_.end());
     p.insert(p.end(), first_.begin(), first_.end());
-    send_(where_.address(), p);
+    send_(to_, p);
     called_ = now;
 }
 
@@ -179,8 +204,20 @@ void DirectoryClient::say(double now) {
     Bytes p{kHead[0], kHead[1], kHead[2], static_cast<std::uint8_t>(Dir::talk)};
     const Bytes c = channel_.close(encode(wish));
     p.insert(p.end(), c.begin(), c.end());
-    send_(where_.address(), p);
+    send_(to_, p);
     said_ = now;
+}
+
+// Shows the server the address this player has in the other kind, for who can only be reached there. IPv6 has no shared addresses: when both
+// have it, it is the way that opens most often.
+void DirectoryClient::path(double now) {
+    if (!other_.port || !ticket_) return;
+    Bytes p{kHead[0], kHead[1], kHead[2], static_cast<std::uint8_t>(Dir::path)};
+    p.resize(12);
+    std::memcpy(p.data() + 4, &ticket_, 8);
+    p.insert(p.end(), other_cookie_.begin(), other_cookie_.end());
+    send_(other_, p);
+    pathed_ = now;
 }
 
 void DirectoryClient::leave() {
@@ -197,20 +234,33 @@ void DirectoryClient::tick(double now) {
     if (state_ == State::in) {
         if (now - heard_ > kSilence) {  // it has gone, or this computer has another address now: from the beginning
             state_ = State::calling, since_ = now, every_ = 400;
-            calling_.reset(), rooms_.clear(), online_ = seeking_ = 0;
-        } else if (now - said_ >= kEvery) say(now);
+            calling_.reset(), rooms_.clear(), online_ = seeking_ = 0, ticket_ = 0;
+            return;
+        }
+        if (now - said_ >= (wish.want == Want::look && answers_ > 2 ? kLook : kEvery)) say(now);
+        if (now - pathed_ >= 10000) path(now);
         return;
     }
     if (now - called_ < every_) return;
     if (now - since_ > 4000 && state_ == State::calling) state_ = State::unreachable;  // it goes on trying, each time less often
+    if (const Address four = where_.four(), six = where_.six(); calls_++ % 2 == 0) {  // two calls to each of its addresses, if it has both kinds
+        const Address to = !six.port || (four.port && calls_ / 2 % 2 == 0) ? four : six;
+        if (!(to == to_)) cookie_ = {};
+        to_ = to, other_ = to == four ? six : four;
+    }
     call(now);
     every_ = std::min(every_ * 1.5, 8000.0);
 }
 
 bool DirectoryClient::receive(double now, View d, const Address &from) {
     if (d.size() < 4 || std::memcmp(d.data(), kHead, 3)) return false;
-    if (!where_.done() || where_.failed() || !(from == where_.address())) return true;
     const View body = d.subspan(4);
+    if (other_.port && from == other_) {
+        if (state_ == State::in && d[3] == static_cast<std::uint8_t>(Dir::cookie) && body.size() == 24 && !std::memcmp(body.data(), &ticket_, 8) && std::memcmp(body.data() + 8, other_cookie_.data(), 16))
+            std::memcpy(other_cookie_.data(), body.data() + 8, 16), path(now);
+        return true;
+    }
+    if (!to_.port || !(from == to_)) return true;
     Bytes plain;
     switch (static_cast<Dir>(d[3])) {
     case Dir::cookie:  // with the beginning of my own greeting: nobody else has seen it
@@ -239,8 +289,14 @@ bool DirectoryClient::receive(double now, View d, const Address &from) {
     News n;
     if (state_ != State::in || !channel_.open(body, plain) || !decode(plain, n)) return true;
     heard_ = now;
+    relay_ = n.relay;
+    if (n.ticket != ticket_) ticket_ = n.ticket, other_cookie_ = {}, path(now);
     standing_ = n.standing, online_ = n.online, seeking_ = n.seeking;
-    if (n.meeting && std::find(met_.begin(), met_.end(), n.meeting->token) == met_.end()) met_[mets_++ % met_.size()] = n.meeting->token, waiting_.push_back(*n.meeting);
+    if (n.meeting) {
+        const auto i = std::find_if(met_.begin(), met_.end(), [&](const auto &m) { return m.first == n.meeting->token; });
+        if (i == met_.end()) met_[mets_++ % met_.size()] = {n.meeting->token, n.meeting->at.size()}, waiting_.push_back(*n.meeting);
+        else if (n.meeting->at.size() > i->second) i->second = n.meeting->at.size(), waiting_.push_back(*n.meeting);
+    }
     if (!n.seq || n.seq > wish.seq || wish.seq - n.seq >= at_.size()) return true;
     if (n.page == 0) {
         times_[answers_++ % times_.size()] = now - at_[n.seq % at_.size()];

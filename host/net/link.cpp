@@ -6,15 +6,20 @@
 #include <chrono>
 #include <cstring>
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
+#endif
 
 namespace t5::net {
 namespace {
 constexpr std::uint8_t kMark[3] = {'T', '5', 'N'};
 constexpr std::uint8_t kKnock = 1, kAnswer = 2, kSession = 3, kDoor = 6;  // 4 and 5 are of nearby.hpp
 const std::string kPrologue = "T5N IronNet 2";
+constexpr double kStraight = 2000;  // how long only the straight way is tried
 }
 
 double now_ms() {
@@ -40,7 +45,7 @@ bool Link::join(const Invite &room, const Settings &s, std::uint32_t bind, std::
 bool Link::start(const Invite &room, const Settings &s, std::uint32_t bind, std::uint16_t port, std::string &error) {
     room_ = room;
     set_ = s;
-    if (!udp_.open(bind, port, error)) return false;
+    if (!wire_->open(bind, port, error)) return false;
     fresh(host_, room.secret);
     entering_ = !host_ && room.way != Way::direct;  // the addresses come from the meeting server
     if (!host_ && !entering_ && !ring(&error)) return false;
@@ -53,21 +58,21 @@ bool Link::seek(const Settings &s, const Card &mine, const std::vector<Address> 
     set_.neutral = true;
     seek_ = true;
     bool open = false;
-    for (const std::uint16_t p : ports) if (udp_.open(bind, p, error)) { open = true; break; }
-    if (!open && !udp_.open(bind, 0, error)) return false;
+    for (const std::uint16_t p : ports) if (wire_->open(bind, p, error)) { open = true; break; }
+    if (!open && !wire_->open(bind, 0, error)) return false;
     mine_ = mine.secret;
     std::array<std::uint8_t, 8> r{};
     std::uint64_t who = 0;
     if (!random_bytes(r)) { error = "crypto"; return false; }
     std::memcpy(&who, r.data(), 8);
-    near_ = std::make_unique<Nearby>(who ? who : 1, mine, everyone, [this](const Address &to, const Bytes &b) { udp_.send(to, b); });
+    near_ = std::make_unique<Nearby>(who ? who : 1, mine, everyone, [this](const Address &to, const Bytes &b) { wire_->send(to, b); });
     fresh(true, mine_);
     thread_ = std::thread([this] { run(); });
     return true;
 }
 
-void Link::reach(const ServerLine &server, const KeyPair &me, const Report &wish) {
-    dir_ = std::make_unique<DirectoryClient>(Lookup(server.host, server.port), server.key, me, [this](const Address &to, const Bytes &b) { udp_.send(to, b); });
+void Link::reach(const Lookup &where, const Block &key, const KeyPair &me, const Report &wish) {
+    dir_ = std::make_unique<DirectoryClient>(where, key, me, [this](const Address &to, const Bytes &b) { wire_->send(to, b); });
     dir_->wish = wish;
 }
 
@@ -88,6 +93,7 @@ void Link::fresh(bool host, const Secret &secret) {
 }
 
 bool Link::ring(std::string *error) {
+    ring_since_ = now_ms();
     knocking_.emplace(true, psk_, view(kPrologue));
     knock_ = knocking_->write({});
     if (knock_.empty() && error) *error = "crypto";
@@ -103,7 +109,32 @@ void Link::attempt(double now, bool host, const Secret &secret, const std::vecto
     since_ = now, token_ = token, tried_ = who;
     knocked_ = -1e9;
     if (!host) ring();
-    else for (const Address &a : at) doors_.push_back({a, now + 8000});
+    else for (const Address &a : at) doors_.push_back({a, now + 8000, token});
+}
+
+void Link::allow(const Meeting &m) {
+    if (!m.pass) return;
+    relay_ = dir_->at();
+    if (passes_.size() >= 16) passes_.erase(passes_.begin());
+    passes_.push_back(m.pass);
+}
+
+// The same meeting, with an address that was not known the first time.
+void Link::more(double now, const Meeting &m) {
+    if (open_) return;
+    for (const Address &a : m.at) {
+        if (host_) { if (doors_.size() < 16 && std::none_of(doors_.begin(), doors_.end(), [&](const Door &d) { return d.at == a; })) doors_.push_back({a, now + 8000, m.token}); }
+        else if (std::find(room_.at.begin(), room_.at.end(), a) == room_.at.end()) room_.at.push_back(a);
+    }
+}
+
+void Link::carry(Carry kind, std::uint64_t pass, View body) {
+    Bytes p(kCarryHead, kCarryHead + 3);
+    p.push_back(static_cast<std::uint8_t>(kind));
+    p.resize(kCarryExtra);
+    std::memcpy(p.data() + 4, &pass, 8);
+    p.insert(p.end(), body.begin(), body.end());
+    wire_->send(relay_, p);
 }
 
 void Link::directory(double now) {
@@ -114,17 +145,25 @@ void Link::directory(double now) {
     }
     dir_->tick(now);
     while (const auto m = dir_->meet()) {
+        if (m->token == token_ && !entering_ && (!seek_ || trying_)) { more(now, *m); continue; }
         if (seek_) {
             if (trying_) dir_->ended(m->token, How::busy);
-            else attempt(now, m->host, m->secret, m->at, m->token, 0);
+            else {
+                attempt(now, m->host, m->secret, m->at, m->token, 0);
+                allow(*m);
+                if (m->pass) room_.at.push_back(carried(m->pass));
+            }
         } else if (host_) {
             token_ = m->token;
-            if (!connected_ && doors_.size() < 16) for (const Address &a : m->at) doors_.push_back({a, now + 10000});
+            allow(*m);
+            if (!connected_ && doors_.size() < 16) for (const Address &a : m->at) doors_.push_back({a, now + 10000, m->token});
         } else if (entering_) {
             entering_ = false;
             token_ = m->token;
             if (room_.way == Way::listed) room_.secret = m->secret, psk_ = room_.psk();
             room_.at = m->at;
+            allow(*m);
+            if (m->pass) room_.at.push_back(carried(m->pass));
             ring();
         }
     }
@@ -207,7 +246,7 @@ void Link::answer(const Bytes &d, const Address &from) {
     n.kind = kHere, n.who = who_, n.card = *card_;
     if (session_->phase() == Phase::playing) n.card.place = Place::playing;
     else if (connected_) n.card.place = Place::full;
-    udp_.send(from, encode(n));
+    wire_->send(from, encode(n));
 }
 
 Address Link::peer() const { const std::lock_guard l(m_); return peer_; }
@@ -222,8 +261,11 @@ void Link::send(std::uint8_t kind, View body, const Address &to) {
     if (body.empty()) return;
     Bytes p{kMark[0], kMark[1], kMark[2], kind};
     p.insert(p.end(), body.begin(), body.end());
-    udp_.send(to, p);
-    ++count_.sent, count_.bytes += p.size() + 28;
+    std::uint64_t pass = 0;
+    const bool through = is_carried(to, &pass);
+    if (through) carry(Carry::data, pass, p);
+    else wire_->send(to, p);
+    ++count_.sent, count_.bytes += p.size() + 28 + (through ? kCarryExtra : 0);
 }
 
 // The guest does not know which of the host's addresses is good for it: it knocks at all of them until one answers.
@@ -231,20 +273,42 @@ void Link::knock(double now) {
     if (!doors_.empty() && now - punched_ >= 250) {
         punched_ = now;
         std::erase_if(doors_, [&](const Door &d) { return d.until <= now || connected_; });
-        for (const Door &d : doors_) send(kDoor, View(kMark, 1), d.at);
+        for (const Door &d : doors_) {
+            std::array<std::uint8_t, 4> t;
+            std::memcpy(t.data(), &d.token, 4);
+            send(kDoor, t, d.at);
+        }
     }
     if (host_ || open_ || knock_.empty() || now - knocked_ < 250) return;
     knocked_ = now;
-    for (const Address &a : room_.at) send(kKnock, knock_, a);
+    const bool all = now - ring_since_ > kStraight || std::all_of(room_.at.begin(), room_.at.end(), [](const Address &a) { return is_carried(a); });
+    for (const Address &a : room_.at) if (all || !is_carried(a)) send(kKnock, knock_, a);
 }
 
 void Link::packet(const Bytes &d, const Address &from) {
     ++count_.received;
     if (dir_ && dir_->receive(now_ms(), d, from)) return;
+    if (relay_.port && from == relay_ && d.size() >= kCarryExtra && !std::memcmp(d.data(), kCarryHead, 3)) {
+        std::uint64_t pass;
+        std::memcpy(&pass, d.data() + 4, 8);
+        const View body = View(d).subspan(kCarryExtra);
+        if (std::find(passes_.begin(), passes_.end(), pass) == passes_.end()) { ++count_.rejected; return; }
+        if (d[3] == static_cast<std::uint8_t>(Carry::cookie) && body.size() == 16) return carry(Carry::bind, pass, body);
+        if (d[3] == static_cast<std::uint8_t>(Carry::data) && (body.size() < 4 || body[3] == kKnock || body[3] == kAnswer || body[3] == kSession)) {
+            --count_.received;
+            return packet(Bytes(body.begin(), body.end()), carried(pass));
+        }
+        ++count_.rejected;
+        return;
+    }
     if (d.size() < 5 || std::memcmp(d.data(), kMark, 3)) { ++count_.rejected; return; }
     if (near_ && (d[3] == kHere || (d[3] == kAsk && !trying_))) return near_->receive(now_ms(), d, from);
     if (d[3] == kAsk) return answer(d, from);
-    if (d[3] == kDoor) return;
+    if (d[3] == kDoor) {  // some routers write to each one from a different port: the host is there, and not where the server saw it
+        if (!host_ && !open_ && token_ && d.size() == 8 && !std::memcmp(d.data() + 4, &token_, 4) && !is_carried(from) && room_.at.size() < 8 && std::find(room_.at.begin(), room_.at.end(), from) == room_.at.end() &&
+            std::any_of(room_.at.begin(), room_.at.end(), [](const Address &a) { return !is_carried(a); })) room_.at.push_back(from), knocked_ = -1e9;
+        return;
+    }
     const View body = View(d).subspan(4);
     Bytes plain;
     switch (d[3]) {
@@ -285,15 +349,17 @@ void Link::packet(const Bytes &d, const Address &from) {
 }
 
 void Link::run() {
+#ifdef _WIN32
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);  // a few microseconds every two milliseconds
+#endif
     Bytes d;
     Address from;
     for (;;) {
-        udp_.wait(2);
+        wire_->wait(2);
         const std::lock_guard lock(m_);
         if (end_) return;
         bool any = false;
-        for (int n = 0; n < 256 && udp_.receive(d, from); ++n) packet(d, from), any = true;  // a flood does not keep the lock
+        for (int n = 0; n < 256 && wire_->receive(d, from); ++n) packet(d, from), any = true;  // a flood does not keep the lock
         const auto before = session_->phase();
         const double now = now_ms();
         knock(now);
@@ -306,8 +372,7 @@ void Link::run() {
 
 
 bool Link::same_computer(const Hold &) const {
-    if (peer_.ip >> 24 == 127) return true;
-    const auto own = local_addresses();
-    return std::find(own.begin(), own.end(), peer_.ip) != own.end();
+    return !is_carried(peer_) && own_address(peer_);
 }
+
 }

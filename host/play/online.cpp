@@ -173,7 +173,7 @@ net::KeyPair myself(Wishes &want) {
 const char *state_name(const net::DirectoryClient &d) {
     using S = net::DirectoryClient::State;
     switch (d.state()) {
-    case S::in: return d.standing() == net::Standing::wait ? "wait" : "in";
+    case S::in: return d.standing() == net::Standing::wait ? "wait" : d.standing() == net::Standing::no_relay ? "norelay" : "in";
     case S::refused: return d.refusal() == 2 ? "version" : "full";
     case S::unreachable: return "down";
     default: return "calling";
@@ -255,6 +255,7 @@ std::unique_ptr<Online> Online::lobby() {
     std::string error;
     net::Report wish;  // for the meeting server
     wish.id = set.id, wish.name = set.name, wish.version = net::clean_version(want["version"]);
+    wish.hide = want["hide"] == "1";
     {
         static const std::map<std::string, std::uint8_t> kLanguages = {{"en", 1}, {"fr", 2}, {"es", 3}, {"de", 4}, {"it", 5}};
         const auto l = kLanguages.find(want["language"]);
@@ -278,8 +279,15 @@ std::unique_ptr<Online> Online::lobby() {
         if (served) o->link_.reach(server, me, wish);
         if (!o->link_.seek(set, c, everybody(scope == "local", first), scope == "local" ? kThisComputer : 0u, ports, error)) return o->over(error), nullptr;
     } else if (o->host_) {
-        const std::uint16_t port = room_port(want);
+        std::uint16_t port = room_port(want);
         const std::uint32_t bind = scope == "local" ? kThisComputer : 0u;
+        if (scope != "internet") {  // only a router opened by hand needs that one. With another, the invitation and the meeting server say which it is
+            bool open = false;
+            for (int i = 0; i <= net::kLookers && !open; ++i) {
+                net::Udp u;
+                if ((open = u.open(bind, static_cast<std::uint16_t>(port + i), error))) port = static_cast<std::uint16_t>(port + i);
+            }
+        }
         room.edition = set.id.edition;
         if (!net::random_bytes(room.secret)) return o->over("crypto"), nullptr;
         if (scope == "local") room.at = {{bind, port}};
@@ -326,7 +334,7 @@ std::unique_ptr<Online> Online::lobby() {
             wish.want = net::Want::enter, wish.room = room.room;
             o->link_.reach(server, me, wish);
         }
-        const bool here = scope == "local" || (room.way == net::Way::direct && std::all_of(room.at.begin(), room.at.end(), [](const net::Address &a) { return a.ip >> 24 == 127; }));
+        const bool here = scope == "local" || (room.way == net::Way::direct && std::all_of(room.at.begin(), room.at.end(), [](const net::Address &a) { return net::is_loopback(a); }));
         if (!o->link_.join(room, set, here ? kThisComputer : 0u, error)) return o->over(error), nullptr;
     }
     const auto session = [&](const net::Secret &secret) {  // the same in both computers, to put their records side by side; nothing of the secret can be had from it
@@ -366,12 +374,13 @@ std::unique_ptr<Online> Online::lobby() {
             if (!o->host_ && !quick && p == net::Phase::greeting) {
                 if (d->state() == S::unreachable || d->state() == S::refused) return s->leave(now), o->over("server_down"), nullptr;
                 if (d->state() == S::in && d->standing() == net::Standing::no_room) return s->leave(now), o->over("no_answer"), nullptr;
+                if (d->state() == S::in && d->standing() == net::Standing::no_relay) return s->leave(now), o->over("norelay"), nullptr;
             }
         }
         if (!known && p != net::Phase::greeting) {
             known = true;
             if (!s->peer_name().empty()) say("name " + s->peer_name());
-            say(std::string("joined ") + (o->link_.same_computer(s) ? "here" : o->link_.local_peer(s) ? "near" : "far"));
+            say(std::string("joined ") + (o->link_.same_computer(s) ? "here" : o->link_.local_peer(s) ? "near" : o->link_.relayed(s) ? "relay" : "far"));
         }
         if (known && now - told > 300 && s->line().samples >= 5) told = now, say(line_text(*s));
         if (!o->host_ && !quick && p == net::Phase::greeting && now - called > 12000) break;  // the room is not there any more, or somebody is in it
@@ -446,7 +455,7 @@ int Online::look_around() {
         std::vector<std::uint64_t> here_too;
         for (const net::Found &f : near_by.found()) {
             const net::Card &c = f.card;
-            const bool here = f.at.ip >> 24 == 127 || std::find(own.begin(), own.end(), f.at.ip) != own.end();
+            const bool here = net::is_loopback(f.at) || std::find(own.begin(), own.end(), f.at.ip) != own.end();
             std::string code = "-";
             if (c.place == net::Place::open) code = net::write({net::Way::direct, c.id.edition, {f.at}, c.secret}), here_too.push_back(net::room_of(c.secret));
             line(f.who, kPlaces[static_cast<int>(c.place)], c.id.edition, net::compare(me.id, c.id), f.ping, here ? "here" : "near", code, c.version, c.name, 0);

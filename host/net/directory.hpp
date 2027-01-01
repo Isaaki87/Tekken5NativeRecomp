@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 // IronNet Directory: how a player and a meeting server talk. The server (server/) knows which rooms are open and who wants a quick match, and
-// tells two players how to reach each other. Nothing of a match goes through it: if it disappears, the matches go on.
+// tells two players how to reach each other. What they play goes straight from one to the other: if the server disappears, the matches go on.
+// Only when no straight way opens, or one of them does not want to show its address, it also carries their packets, closed as they are: it has
+// not the key, so it can neither read them nor change them.
 //
 // One UDP packet each way, from the same port the match will use, so that the server sees the address the other player has to write to.
 // - Before anything, the server gives back a cookie: who lies about its address never sees it, and costs the server neither memory nor keys.
@@ -21,12 +23,21 @@
 namespace t5::net {
 
 inline constexpr std::uint16_t kDirectoryPort = 5310;
-inline constexpr std::uint8_t kDirectoryVersion = 1;
+inline constexpr std::uint8_t kDirectoryVersion = 2;
 inline constexpr std::size_t kCallSize = 4 + 1 + 16 + KnownHandshake::kFirst;  // head, version, cookie, handshake
 inline constexpr std::size_t kMaxListed = 8;  // rooms in a packet
 inline constexpr std::size_t kMaxPages = 4;
-inline const std::string kDirectoryPrologue = "T5D IronNet Directory 1";
-enum class Dir : std::uint8_t { call = 1, cookie, answer, talk, no };  // kinds of packet; talk goes both ways
+inline const std::string kDirectoryPrologue = "T5D IronNet Directory 2";
+enum class Dir : std::uint8_t { call = 1, cookie, answer, talk, no, path };  // kinds of packet; talk goes both ways
+
+// What is carried: this head, a kind and 8 bytes that say which meeting and which side of it. The player's packet goes after, as it is.
+// A side that begins to write from another address (its router has changed it) has to show first that it can read there: cookie, bind.
+inline constexpr std::uint8_t kCarryHead[3] = {'T', '5', 'R'};
+enum class Carry : std::uint8_t { data = 1, cookie, bind };
+inline constexpr std::size_t kCarryExtra = 12, kCarryMost = 1200;
+// In a Link, the other player reached through the server looks like one more address. No real one begins like this.
+Address carried(std::uint64_t pass);
+bool is_carried(const Address &a, std::uint64_t *pass = nullptr);
 
 // Where a meeting server is and who it is: "host:port/KEY". Whoever has one gives this line to the players.
 struct ServerLine { std::string host; std::uint16_t port = kDirectoryPort; Block key{}; };
@@ -51,6 +62,7 @@ struct Report {
     std::uint32_t met = 0;        // the last meeting, and how it ended
     How how = How::none;
     std::vector<Address> local;   // at most 3: only told to who comes from the same public address
+    bool hide = false;            // nobody is told its address, nor it anybody's: only through the server
     std::string version, name;
 };
 
@@ -59,7 +71,8 @@ struct Meeting {
     std::uint32_t token = 0;
     bool host = false;        // what this player has to be
     Secret secret{};          // zeros: the one of the invitation
-    std::vector<Address> at;  // at most 4
+    std::vector<Address> at;  // at most 5; none: only through the server
+    std::uint64_t pass = 0;   // to go through the server; 0: it does not carry
     std::uint32_t mark = 0;
     std::string name;
 };
@@ -71,12 +84,14 @@ struct Listed {
     std::uint32_t mark = 0;
     std::string version, name;
 };
-enum class Standing : std::uint8_t { fine = 0, no_room, taken, wait };  // enter: there is no such room. room: another has that name. wait: too many failed attempts
+enum class Standing : std::uint8_t { fine = 0, no_room, taken, wait, no_relay };  // enter: there is no such room. room: another has that name. wait: too many failed attempts. no_relay: it would have to carry, and cannot
 struct News {
     std::uint32_t seq = 0;    // of the report it answers; 0: nobody asked
     Standing standing = Standing::fine;
     std::uint16_t online = 0, seeking = 0;
     std::uint8_t page = 0, pages = 0;
+    bool relay = false;       // it can carry matches now
+    std::uint64_t ticket = 0; // to show this player's other address, the IPv6 one
     std::optional<Meeting> meeting;
     std::vector<Listed> rooms;
 };
@@ -96,19 +111,22 @@ public:
     void hurry() { said_ = -1e9; }      // the wish has changed
     void leave();                       // the last word
     void ended(std::uint32_t token, How how) { wish.met = token, wish.how = how, hurry(); }
-    std::optional<Meeting> meet();      // each one is given once
+    std::optional<Meeting> meet();      // each one is given once, and again if the other has shown another address
     State state() const { return state_; }
     std::uint8_t refusal() const { return refusal_; }
     Standing standing() const { return standing_; }
     const std::vector<Listed> &rooms() const { return rooms_; }
     int online() const { return online_; }
     int seeking() const { return seeking_; }
+    bool relay() const { return relay_; }
+    Address at() const { return to_; }  // the server, by the way that has worked
     std::uint32_t server() const { return server_mark(server_); }
 
 private:
-    static constexpr double kEvery = 1000, kSilence = 7000;
+    static constexpr double kEvery = 1000, kLook = 2500, kSilence = 9000;  // the list is the longest answer: less often
     void call(double now);
     void say(double now);
+    void path(double now);
     Lookup where_;
     Block server_;
     KeyPair me_;
@@ -117,7 +135,12 @@ private:
     std::uint8_t refusal_ = 0;
     std::optional<KnownHandshake> calling_;
     Bytes first_;
-    std::array<std::uint8_t, 16> cookie_{};
+    std::array<std::uint8_t, 16> cookie_{}, other_cookie_{};
+    Address to_, other_;
+    int calls_ = 0;
+    bool relay_ = false;
+    std::uint64_t ticket_ = 0;
+    double pathed_ = -1e9;
     Channel channel_;
     double called_ = -1e9, since_ = -1, every_ = 400, said_ = -1e9, heard_ = 0;
     std::array<double, 16> at_{};       // when each report left, by its number
@@ -128,7 +151,7 @@ private:
     std::vector<Listed> rooms_, next_;
     std::uint32_t listing_ = 0;
     std::vector<Meeting> waiting_;
-    std::array<std::uint32_t, 16> met_{};
+    std::array<std::pair<std::uint32_t, std::size_t>, 16> met_{};  // and how many addresses it had
     std::size_t mets_ = 0;
 };
 

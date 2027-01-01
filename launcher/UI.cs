@@ -309,7 +309,7 @@ namespace T5Launcher
 
         // ---- Online: IronNet -------------------------------------------------------------------------------------------
 
-        static readonly string[] Ways = { "lan", "internet", "local" };
+        static readonly string[] Ways = { "lan", "local", "internet" };  // automatic, this PC, and by hand for who has no meeting service
         static readonly string[] Delays = { "0", "1", "2", "3", "4", "5", "6", "7", "8" };
         static readonly string[] Seen = "1 0".Split(' '), SeenByAll = "2 1 0".Split(' ');
         string Server { get { return Net("server", Meeting.Default); } }
@@ -355,7 +355,7 @@ namespace T5Launcher
 
         string People(string state, int players, int seeking)
         {
-            return state == "in" || state == "wait" ? Lang.T("on_people", players, seeking) : Lang.T(state == "version" ? "on_srv_version" : state == "full" ? "on_srv_full" : "on_srv_down");
+            return state == "in" || state == "wait" ? Lang.T("on_people", players, seeking) : Lang.T(state == "norelay" ? "on_srv_norelay" : state == "version" ? "on_srv_version" : state == "full" ? "on_srv_full" : "on_srv_down");
         }
 
         // What nobody needs in order to play.
@@ -368,6 +368,7 @@ namespace T5Launcher
                 app.SetSetting("online_server", v);
                 Shell.Reopen();
             }, false), () => Server == "" ? "—" : Meeting.Host(Server), () => Lang.T("on_server_help"), () => room == null);
+            Shell.Toggle(p, "on_hide", Lang.T("on_hide"), () => Net("hide", "0") == "1", v => app.SetSetting("online_hide", v ? "1" : "0"), () => Lang.T("on_hide_help"));
             Shell.Choice(p, "on_way", Lang.T("on_way"), Ways, () => Net("way", "lan"), v => { app.SetSetting("online_way", v); Ui(() => { Shell.Reopen(); Shell.Rows.First(r => r.Id == "on_way").Focus(); }); }, v => Lang.T("on_way_" + v), () => Lang.T("on_way_" + Net("way", "lan") + "_help"));
             if (Net("way", "lan") == "internet")
             {
@@ -401,7 +402,7 @@ namespace T5Launcher
             if (certifying) return;
             if (!want) { near.Stop(); return; }
             if (near.Looking || near.Failed || !File.Exists(app.GameExe) || !app.GameReady()) return;
-            try { near.Start(app.LookAround(), new Dictionary<string, string> { { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "port", Net("port", "5305") }, { "name", Nick }, { "version", app.S.Current }, { "server", Server }, { "me", Server == "" ? "" : Me } }); }
+            try { near.Start(app.LookAround(), new Dictionary<string, string> { { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "port", Net("port", "5305") }, { "name", Nick }, { "version", app.S.Current }, { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") } }); }
             catch (Exception e) { Log.Write("local network: " + e.Message); near.Failed = true; }
         }
 
@@ -451,7 +452,7 @@ namespace T5Launcher
                 app.Iso = iso;
                 near.Stop();
             }
-            WhenReady(() => Enter(code), () => Open(new OnlineRoom(false) { Of = app.Edition }, app.OnlineGame, new Dictionary<string, string> { { "code", code }, { "delay", Net("delay", "0") }, { "name", Nick }, { "version", app.S.Current }, { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "server", Server }, { "me", Server == "" ? "" : Me } }));
+            WhenReady(() => Enter(code), () => Open(new OnlineRoom(false) { Of = app.Edition }, app.OnlineGame, new Dictionary<string, string> { { "code", code }, { "delay", Net("delay", "0") }, { "name", Nick }, { "version", app.S.Current }, { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") } }));
         }
 
         // The first time: what is going to be seen on the network, and whether the links open here. Nothing is sent before.
@@ -528,7 +529,7 @@ namespace T5Launcher
             Func<Edition, Dictionary<string, string>> want = e => new Dictionary<string, string>
             {
                 { "scope", Net("way", "lan") == "local" ? "local" : "lan" }, { "port", Net("port", "5305") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
-                { "name", Nick }, { "version", app.S.Current }, { "server", Server }, { "me", Server == "" ? "" : Me },
+                { "name", Nick }, { "version", app.S.Current }, { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") },
             };
             var mine = app.Edition;
             Open(new OnlineRoom(false) { Quick = true, Of = mine }, app.OnlineGame, want(mine));
@@ -561,7 +562,7 @@ namespace T5Launcher
                 { "scope", way }, { "public", way == "internet" ? Net("public", "") : "" }, { "upnp", way == "internet" ? Net("upnp", "0") : "0" }, { "port", Net("port", "5305") },
                 { "delay", Net("delay", "0") }, { "language", Lang.Code }, { "aspect", set["aspect"] == "16:9" ? "16:9" : "4:3" },
                 { "open", who == "0" ? "0" : "1" }, { "listed", who == "2" ? "1" : "0" }, { "auto", who == "0" ? "0" : "1" }, { "name", Nick }, { "version", app.S.Current },
-                { "server", Server }, { "me", Server == "" ? "" : Me },
+                { "server", Server }, { "me", Server == "" ? "" : Me }, { "hide", Net("hide", "0") },
             });
         }
 

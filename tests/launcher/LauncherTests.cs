@@ -231,6 +231,8 @@ namespace T5Launcher
             Check(n.All[0].Mark == "4KQ-2MF" && n.All[0].Name == "Río Bravo" && n.All[0].Quality == 1 && n.All[0].CanEnter && !n.All[1].Room && n.All[1].Mark == "", "a public room, and somebody who looks for a match");
             Check(n.Server == "in" && n.Players == 12 && n.Seeking == 3 && !n.Hear("@server") && n.Server == "" && !n.Hear("@server in x") && n.Players == 0, "the meeting server");
             n.Hear("@server in 12 3");
+            var carried = new OnlineRoom(false);
+            Check(carried.Hear("@joined relay") && carried.Where == "relay" && Lang.Has("on_" + carried.Where) && carried.Hear("@server norelay 3 1") && carried.Server == "norelay" && Lang.Has("on_srv_norelay") && carried.Hear("@end norelay") && Lang.Has("on_e_" + carried.End), "a match through the meeting service, and when it cannot carry");
             n.Stop();
             Check(n.Server == "" && n.Players == 0 && n.All.Count == 0 && !n.Failed && !n.Looking, "stopped");
 

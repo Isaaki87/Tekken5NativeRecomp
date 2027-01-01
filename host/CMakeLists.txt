@@ -166,7 +166,7 @@ if(T5_PLAY)
     endforeach()
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     add_subdirectory("${T5_EXTERNAL}/SDL3" sdl3 EXCLUDE_FROM_ALL)
-    set(T5_NET net/crypto.cpp net/noise.cpp net/invite.cpp net/protocol.cpp net/session.cpp net/nearby.cpp net/directory.cpp net/udp.cpp net/link.cpp net/upnp.cpp)
+    set(T5_NET net/crypto.cpp net/crypto_common.cpp net/noise.cpp net/invite.cpp net/protocol.cpp net/session.cpp net/nearby.cpp net/directory.cpp net/udp.cpp net/link.cpp net/upnp.cpp)
     # Linked after everything else; play/layout.cpp, the last of the host's own, keeps the game's data in its place.
     add_library(ironnet STATIC ${T5_NET})
     target_compile_options(ironnet PRIVATE -Wall -Wextra)

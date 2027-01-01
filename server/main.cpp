@@ -21,10 +21,11 @@ using namespace t5::net;
 namespace {
 std::atomic<bool> g_end{false};
 constexpr const char *kHelp =
-    "ironnet-directory [--name HOST] [--port 5310] [--key FILE] [--local] [--max 2000] [--per-address 8] [--words FILE]\n"
+    "ironnet-directory [--name HOST] [--port 5310] [--key FILE] [--local] [--max 2000] [--per-address 8] [--relays 200] [--relay-mbit 50] [--words FILE]\n"
     "  --name HOST    how players reach this computer: a name or an address; only to write the line they need\n"
     "  --key FILE     who this server is (made the first time: keep a copy, and keep it secret)\n"
     "  --local        only for this same computer (127.0.0.1), to try it out\n"
+    "  --relays N     matches carried at once for who has no straight way (0: none); --relays-each 8: of one address; --relay-mbit: the most going out for all\n"
     "  --words FILE   nicknames with any of these words, one a line, are not shown\n";
 
 double now_ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -41,6 +42,9 @@ bool load_key(const std::filesystem::path &file, KeyPair &me) {
     }
     if (!make_pair(me)) return false;
     std::ofstream f(file);
+#ifndef _WIN32
+    std::filesystem::permissions(file, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+#endif
     f << letters(me.secret) << "\n";
     return static_cast<bool>(f.flush());
 }
@@ -68,6 +72,9 @@ int main(int argc, char **argv) {
         else if (a == "--words") words = v;
         else if (a == "--port") port = number(v, 1, 65535);
         else if (a == "--max") limits.clients = static_cast<std::size_t>(number(v, 2, 20000));
+        else if (a == "--relays") limits.relays = static_cast<std::size_t>(number(v, 0, 10000));
+        else if (a == "--relays-each") limits.relays_each = number(v, 1, 10000);
+        else if (a == "--relay-mbit") limits.relay_total = number(v, 1, 10000) * 125000.0;
         else if (a == "--per-address") limits.per_address = number(v, 1, 1000);
         else { std::fputs(kHelp, stderr); return 2; }
     }
@@ -101,9 +108,13 @@ int main(int argc, char **argv) {
         char when[32];
         const std::time_t t = std::time(nullptr);
         std::tm utc{};
+#ifdef _WIN32
         gmtime_s(&utc, &t);
+#else
+        gmtime_r(&t, &utc);
+#endif
         std::strftime(when, sizeof when, "%Y-%m-%d %H:%M", &utc);
-        std::printf("%s  players %zu, rooms %zu, seeking %zu; meetings %llu, played %llu, failed %llu; packets %llu, dropped %llu, limited %llu\n", when, s.players, s.rooms, s.seeking, static_cast<unsigned long long>(s.meetings),
+        std::printf("%s  players %zu, rooms %zu, seeking %zu; carrying %zu (%llu since the beginning, %.1f MB, %llu refused); meetings %llu, played %llu, failed %llu; packets %llu, dropped %llu, limited %llu\n", when, s.players, s.rooms, s.seeking, s.relays, static_cast<unsigned long long>(s.carried), static_cast<double>(s.carried_bytes) / 1e6, static_cast<unsigned long long>(s.refused), static_cast<unsigned long long>(s.meetings),
                     static_cast<unsigned long long>(s.played), static_cast<unsigned long long>(s.failed), static_cast<unsigned long long>(s.packets), static_cast<unsigned long long>(s.dropped), static_cast<unsigned long long>(s.limited));
         std::fflush(stdout);
     }

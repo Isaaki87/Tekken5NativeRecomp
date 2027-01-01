@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 // The session on a real line: the socket, the closed channel and a thread of its own, so that no packet waits for a frame to end.
-// The game and the lobby only see this class. Another way of reaching the other player (a relay, a meeting server of the community) would
-// take the place of Udp here, and nothing above would change: whoever carries the packets can neither read them nor change them.
+// The game and the lobby only see this class. The other player is reached straight, by IPv4 or IPv6, and through the meeting server when that
+// does not open: whoever carries the packets can neither read them nor change them, and nothing above notices.
 #pragma once
 
 #include "directory.hpp"
@@ -22,6 +22,7 @@ double now_ms();
 
 class Link {
 public:
+    explicit Link(std::unique_ptr<Wire> wire = std::make_unique<Udp>()) : wire_(std::move(wire)) {}
     ~Link();
     // bind: 127.0.0.1 keeps it inside this computer (local simulation).
     bool host(const Invite &room, const Settings &s, std::uint32_t bind, std::uint16_t port, std::string &error);
@@ -32,7 +33,8 @@ public:
     // begins by itself. If it is not, it goes on with another. The first free of the ports is taken, or any.
     bool seek(const Settings &s, const Card &mine, const std::vector<Address> &everyone, std::uint32_t bind, const std::vector<std::uint16_t> &ports, std::string &error);
     // Before host(), join() or seek(): also through a meeting server.
-    void reach(const ServerLine &server, const KeyPair &me, const Report &wish);
+    void reach(const ServerLine &server, const KeyPair &me, const Report &wish) { reach(Lookup(server.host, server.port), server.key, me, wish); }
+    void reach(const Lookup &where, const Block &key, const KeyPair &me, const Report &wish);
     // Before host(): who enters plays as soon as the line is known, and if it does not come to that the room goes on open.
     void keep() { keep_ = true; }
 
@@ -51,7 +53,8 @@ public:
     Hold hold() { return Hold(*this); }
 
     // Whether the other is in this computer or this local network; with the session held.
-    bool local_peer(const Hold &) const { return is_private(peer_.ip); }
+    bool local_peer(const Hold &) const { return is_private(peer_); }
+    bool relayed(const Hold &) const { return is_carried(peer_); }  // through the server
     bool same_computer(const Hold &) const;  // loopback, or one of this PC's own addresses
     bool connected() const { return connected_; }  // the other has proved it has the invitation
     Address peer() const;
@@ -82,7 +85,7 @@ private:
     std::thread thread_;
     bool end_ = false, host_ = false;
     std::atomic<bool> connected_{false};
-    Udp udp_;
+    std::unique_ptr<Wire> wire_;
     Invite room_;
     Block psk_{};
     std::unique_ptr<Session> session_;
@@ -107,7 +110,13 @@ private:
     std::uint32_t token_ = 0;
     std::uint64_t tried_ = 0;
     double seeking_since_ = -1, since_ = 0, punched_ = -1e9, connected_at_ = -1;
-    struct Door { Address at; double until; };
+    Address relay_;                 // who carries: the meeting server
+    std::vector<std::uint64_t> passes_;  // the host may have several at the door
+    double ring_since_ = 0;
+    void allow(const Meeting &m);
+    void more(double now, const Meeting &m);
+    void carry(Carry kind, std::uint64_t pass, View body);
+    struct Door { Address at; double until; std::uint32_t token; };
     std::vector<Door> doors_;       // where somebody is going to knock from: writing there first opens the way in this router
     struct Avoid { std::uint64_t who; double until; };
     std::vector<Avoid> avoid_;
