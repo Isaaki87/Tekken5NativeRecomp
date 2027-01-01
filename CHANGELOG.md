@@ -8,6 +8,18 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - The American edition (SLUS-21059) has its own native program, `tekken5us.exe`, beside PAL's. The launcher tells the edition by the disc image; the
   player chooses nothing. Settings, memory card, cheats and captures of NTSC-U are in `user/ntsc-u`; PAL's stay where they were.
 
+### Online: IronNet Delay
+- VS battle between two players of the same edition, straight from one PC to the other: no account, no server. A room is opened in the launcher and
+  joined with its code. The game's own character and stage selection, handicap and rematch are used.
+- Encrypted and authenticated (Noise NNpsk0 with X25519, AES-256-GCM and SHA-256 from Windows' own library). Who has not got the code gets no answer.
+- The input delay is measured (1 to 8 frames) or chosen by hand, the same for both and fixed for the whole match. F1 shows ping, stability and delay.
+- The memory card is not read or written, cheats are off and their file is not read, and any mode other than VS battle ends the match for both. The
+  two consoles are compared every frame; a difference, another version, another edition or a lost line end it with its reason.
+- Playing offline does not run any of this.
+
+### Diagnostics
+- `--memory-log <file>`: where the memory of the program is, once a second. Nothing of it exists without the option.
+
 ### Launcher
 - New look and structure: a main menu, pages that open one from another, and a folder for its pictures (`docs/TEMAS_LAUNCHER.md`). No scroll bars at
   1280 x 720 or more.

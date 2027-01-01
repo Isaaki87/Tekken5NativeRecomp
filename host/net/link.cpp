@@ -134,4 +134,10 @@ void Link::run() {
     }
 }
 
+
+bool Link::same_computer(const Hold &) const {
+    if (peer_.ip >> 24 == 127) return true;
+    const auto own = local_addresses();
+    return std::find(own.begin(), own.end(), peer_.ip) != own.end();
+}
 }

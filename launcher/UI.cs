@@ -320,8 +320,8 @@ namespace T5Launcher
             var r = room;
             if (r.Host) Shell.Act(p, "on_code", Lang.T("on_code"), CopyCode, () => r.Code == "" ? "…" : Lang.T("on_copy"), () => Lang.T("on_code_help"), () => r.Code != "");
             if (r.Host && r.Code != "") Shell.Paragraph(p, r.Code, "#FFFFFF");
-            Shell.Act(p, "on_state", Lang.T("on_state"), null, () => Lang.T(r.Joined ? r.Near ? "on_near" : "on_far" : "on_s_" + r.State));
-            Shell.Act(p, "on_ping", Lang.T("on_ping"), null, () => !r.Known ? "—" : r.Ping.ToString("0", CultureInfo.InvariantCulture) + " ms");
+            Shell.Act(p, "on_state", Lang.T("on_state"), null, () => Lang.T(r.Joined ? "on_" + r.Where : "on_s_" + r.State));
+            Shell.Act(p, "on_ping", Lang.T("on_ping"), null, () => !r.Known ? "—" : r.Ping < 1 ? "< 1 ms" : r.Ping.ToString("0", CultureInfo.InvariantCulture) + " ms");
             Shell.Act(p, "on_quality", Lang.T("on_quality"), null, () => !r.Known ? "—" : Lang.T("on_q" + r.Quality), () => !r.Known ? "" : Lang.T("on_quality_help", r.Jitter.ToString("0", CultureInfo.InvariantCulture), r.Loss.ToString("0.0", CultureInfo.InvariantCulture)));
             Shell.Act(p, "on_agreed", Lang.T("on_agreed"), null, () => r.Delay == 0 ? "—" : DelayName(r.Delay.ToString(CultureInfo.InvariantCulture)), () => Lang.T("on_agreed_help"));
             if (!r.Playing) Shell.Choice(p, "on_delay", Lang.T("on_delay"), Delays, () => Net("delay", "0"), v => { app.SetSetting("online_delay", v); r.SetDelay(int.Parse(v, CultureInfo.InvariantCulture)); }, DelayName, () => Lang.T("on_delay_help"));

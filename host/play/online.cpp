@@ -243,7 +243,7 @@ std::unique_ptr<Online> Online::lobby() {
         const double now = net::now_ms();
         if (!known && p != net::Phase::greeting) {
             known = true;
-            say(std::string("joined ") + (o->link_.local_peer(s) ? "near" : "far"));
+            say(std::string("joined ") + (o->link_.same_computer(s) ? "here" : o->link_.local_peer(s) ? "near" : "far"));
         }
         if (known && now - told > 300 && s->line().samples >= 5) told = now, say(line_text(*s));
         s.wait(20);

@@ -185,7 +185,7 @@ namespace T5Launcher
             Check(!r.Hear("[net] something") && !r.Hear("@unknown 1") && !r.Hear("@line 1 2") && r.State == "opening", "what it does not know is not shown");
             Check(r.Hear("@code ABCDE-12345") && r.Code == "ABCDE-12345", "the code");
             Check(r.Hear("@waiting") && r.State == "waiting" && !r.Joined && !r.Known, "waiting");
-            Check(r.Hear("@joined far") && r.Joined && !r.Near, "joined");
+            Check(r.Hear("@joined far") && r.Joined && r.Where == "far" && Lang.Has("on_here") && Lang.Has("on_near") && Lang.Has("on_far"), "joined");
             Check(r.Hear("@line 48.5 3.2 0.0 30 4") && r.Ping == 48.5 && r.Jitter == 3.2 && r.Answers == 30 && r.Delay == 4 && r.Quality == 0, "the line, with a dot in any language");
             Check(r.Hear("@line 48.5 12 0.0 30 4") && r.Quality == 1 && r.Hear("@line 48.5 12 9 30 4") && r.Quality == 2, "its quality");
             Check(r.Hear("@begin 4") && r.Playing && r.Hear("@loading") && r.Playing && r.Hear("@ready") && r.Playing, "playing");

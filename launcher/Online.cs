@@ -15,7 +15,7 @@ namespace T5Launcher
     {
         public readonly bool Host;
         public string Code = "", State = "opening", End = "";  // State: opening, router, waiting, calling, joined, begin, loading, ready
-        public bool Near;
+        public string Where = "";  // here (the same PC), near (a local or virtual network), far
         public double Ping = -1, Jitter, Loss;
         public int Answers, Delay, Late;  // Delay: as it would be played now, or is being played
         public int Exit;
@@ -78,7 +78,7 @@ namespace T5Launcher
             switch (w[0])
             {
                 case "code": Code = w.Length > 1 ? w[1] : ""; return true;
-                case "joined": State = "joined"; Near = w.Length > 1 && w[1] == "near"; return true;
+                case "joined": State = "joined"; Where = w.Length > 1 ? w[1] : "far"; return true;
                 case "begin": State = "begin"; if (w.Length > 1) Delay = (int)Number(w[1]); return true;
                 case "router": case "router_ok": case "router_no": case "waiting": case "calling": case "loading": case "ready": State = w[0]; return true;
                 case "end": End = string.Join("_", w, 1, w.Length - 1); return true;

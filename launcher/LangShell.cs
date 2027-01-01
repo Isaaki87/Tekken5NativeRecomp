@@ -404,6 +404,7 @@ namespace T5Launcher
             { "on_s_begin", new[] { "Starting…", "Empezando…", "Démarrage…", "Startet…", "Avvio…" } },
             { "on_s_loading", new[] { "Loading…", "Cargando…", "Chargement…", "Lädt…", "Caricamento…" } },
             { "on_s_ready", new[] { "Playing", "Jugando", "En jeu", "Im Spiel", "In gioco" } },
+            { "on_here", new[] { "Connected: this PC (test)", "Conectado: este PC (prueba)", "Connecté : ce PC (test)", "Verbunden: dieser PC (Test)", "Connesso: questo PC (prova)" } },
             { "on_near", new[] { "Connected: local network", "Conectado: red local", "Connecté : réseau local", "Verbunden: lokales Netz", "Connesso: rete locale" } },
             { "on_far", new[] { "Connected: Internet", "Conectado: Internet", "Connecté : Internet", "Verbunden: Internet", "Connesso: Internet" } },
             { "on_ping", new[] { "Ping", "Ping", "Ping", "Ping", "Ping" } },
