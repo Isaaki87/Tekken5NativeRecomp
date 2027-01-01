@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Tekken 5 Native Recomp contributors
+// IronNet: a private match between two computers. Both run the whole game with the same buttons; only the buttons travel.
+// No sockets, clock or threads: whoever uses it gives it the time and the packets, so a test can be exact about both.
+#pragma once
+
+#include "protocol.hpp"
+
+#include <functional>
+#include <optional>
+
+namespace t5::net {
+
+struct LinkStats {
+    double rtt_ms = 0;     // middle one of those measured
+    double jitter_ms = 0;  // how much longer 95 of 100 take, over the middle one
+    double loss = 0;       // 0..1, of pings with no answer
+    int samples = 0;
+};
+
+inline constexpr double kFrameMs = 1000.0 / 59.94;
+inline constexpr int kMaxDelay = 8;
+
+// IronNet Adaptive: how this match is going to be played. It looks at the line and at the slower of the two computers. It is decided before
+// a match and holds for the whole of it; between matches it is looked at again. nullopt: no setting gives a good game.
+std::optional<Decision> decide(const LinkStats &line, const Capability &a, const Capability &b, int least_delay = 1, bool allow_rollback = true);
+
+// lobby: both know each other and the line is being measured; the host says when to begin.
+enum class Phase { greeting, lobby, agreeing, playing, closed };
+
+struct Settings {
+    bool host = false;
+    Identity id;
+    Capability cap;
+    Terms terms;                  // the host's
+    int least_delay = 1;          // what this player asks for at least; the larger of the two counts
+    int fixed_delay = 0;          // 0: decided by the line
+    bool allow_rollback = false;  // rollback is still in the laboratory
+    int pings = 40;               // answers wanted before the line is known
+    double lost_after_ms = 8000;
+};
+
+class Session {
+public:
+    using Send = std::function<void(const std::vector<std::uint8_t> &)>;
+    Session(const Settings &s, Send send);
+
+    void receive(double now, std::span<const std::uint8_t> data);
+    void tick(double now);  // every few milliseconds: repeats what may have been lost
+
+    // Playing. Frames count from 0 in each match. Once per frame: put() the buttons of this player, which are played decision().delay
+    // frames later, then wait until ready(), then take() those of both (host first).
+    void put(double now, std::uint32_t frame, const Input &mine);
+    // The lobby.
+    bool measured() const { return line_.samples >= s_.pings; }
+    void set_delay(int fixed, int least) { s_.fixed_delay = fixed, s_.least_delay = least; }  // before the match
+    void start() { start_ = true; }                 // the host: begin as soon as the line is known
+    std::optional<Decision> plan() const;           // how it would be played now
+    const Terms &terms() const { return s_.terms; }  // the guest: valid from the lobby on
+
+    bool ready(std::uint32_t frame) const { return phase_ == Phase::playing && frame < theirs_; }
+    std::array<Input, 2> take(std::uint32_t frame) const;
+    void state_hash(std::uint32_t frame, std::uint64_t hash);  // of the machine before that frame; both must be equal
+
+    // Frames this computer is ahead of the other (below 0: behind), for the one ahead to slow down a little instead of waiting in jerks.
+    double lead(double now, std::uint32_t frame);
+
+    void want_rematch(double now);
+    void leave(double now, Bye reason = Bye::left);
+
+    Phase phase() const { return phase_; }
+    int match() const { return match_; }  // grows when a new match begins
+    const Decision &decision() const { return decision_; }
+    const LinkStats &line() const { return line_; }
+    Refusal refusal() const { return refusal_; }
+    std::optional<Bye> bye() const { return bye_; }
+    bool bye_from_other() const { return bye_other_; }
+    std::uint32_t desync_frame() const { return desync_frame_; }
+    std::uint64_t rejected() const { return rejected_; }  // packets dropped for not being valid
+
+private:
+    static constexpr std::uint32_t kRing = 256;
+    struct Hash { std::uint32_t frame = ~0u; std::uint64_t value = 0; };
+    void send(const Packet &p);
+    void ping(double now);
+    void send_inputs(double now);
+    void hello(double now);
+    void refuse(Refusal r);
+    void close(Bye reason, bool other);
+    void begin(int match, const Decision &d);
+    void propose(double now, int match);
+    void measure();
+    void check(std::uint32_t frame);
+
+    Settings s_;
+    Send send_;
+    Phase phase_ = Phase::greeting;
+    bool known_ = false, start_ = false;  // known_: the other has said who it is
+    Capability peer_cap_;
+    int peer_least_ = 1;
+    Decision host_plan_;
+    double last_heard_ = -1, last_sent_ = -1e9;
+    // pings: the last ones, by their number
+    static constexpr std::uint32_t kPings = 128;
+    struct Ping { std::uint32_t seq = ~0u; double at = 0, rtt = -1; };
+    std::array<Ping, kPings> pings_;
+    std::uint32_t pings_sent_ = 0;
+    double last_ping_ = -1e9;
+    LinkStats line_;
+    // match
+    int match_ = -1;
+    Decision decision_, proposed_;
+    int proposed_match_ = -1;
+    std::array<Input, kRing> my_, their_;
+    std::uint32_t mine_ = 0, theirs_ = 0, acked_ = 0;  // frames known without a gap: of each player, and of mine by the other
+    std::array<bool, kRing> have_{};
+    std::array<Hash, kRing> my_hash_, their_hash_;
+    std::uint32_t last_hash_ = ~0u;
+    double my_lead_ = 0, their_lead_ = 0;
+    double top_ = -1, top_at_ = 0;  // the other's frame, and when it was heard
+    bool want_ = false, other_wants_ = false;
+    Refusal refusal_ = Refusal::none;
+    std::optional<Bye> bye_;
+    bool bye_other_ = false;
+    std::uint32_t desync_frame_ = ~0u;
+    std::uint64_t rejected_ = 0;
+};
+
+}
