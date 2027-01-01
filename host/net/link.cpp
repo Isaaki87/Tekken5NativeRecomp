@@ -51,6 +51,23 @@ bool Link::start(const Invite &room, const Settings &s, std::uint32_t bind, std:
     return true;
 }
 
+void Link::announce(const Card &c) {
+    card_ = c;
+    std::array<std::uint8_t, 8> r{};
+    if (random_bytes(r)) std::memcpy(&who_, r.data(), 8);
+}
+
+// Somebody of this network asks who is there.
+void Link::answer(const Bytes &d, const Address &from) {
+    Notice n;
+    const double now = now_ms();
+    if (!card_ || !who_ || !is_private(from.ip) || !decode(d, n) || n.kind != kAsk || !quota_.take(now)) { ++count_.rejected; return; }
+    n.kind = kHere, n.who = who_, n.card = *card_;
+    if (session_->phase() == Phase::playing) n.card.place = Place::playing;
+    else if (connected_) n.card.place = Place::full;
+    udp_.send(from, encode(n));
+}
+
 Address Link::peer() const { const std::lock_guard l(m_); return peer_; }
 Link::Counters Link::counters() const {
     const std::lock_guard l(m_);
@@ -77,6 +94,7 @@ void Link::knock(double now) {
 void Link::packet(const Bytes &d, const Address &from) {
     ++count_.received;
     if (d.size() < 5 || std::memcmp(d.data(), kMark, 3)) { ++count_.rejected; return; }
+    if (d[3] == kAsk) return answer(d, from);
     const View body = View(d).subspan(4);
     Bytes plain;
     switch (d[3]) {

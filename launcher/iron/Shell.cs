@@ -83,6 +83,7 @@ namespace IronLauncher
         public bool DialogOpen { get { return dialog != null; } }
         public Action<Exception> Failed;  // what a page's action threw
         public Action Changed;            // after any setting is changed
+        public event Action Opened;  // a page is drawn, also when it is the same again
         public Func<bool> MayClose = () => true;
 
         readonly ScaleTransform zoom = new ScaleTransform(1, 1);
@@ -385,6 +386,7 @@ namespace IronLauncher
             Update();
             Hints();
             Animate();
+            if (Opened != null) Opened();
         }
 
         // The main menu: the logo, the lines, what is in use, and whose project this is.
@@ -665,12 +667,12 @@ namespace IronLauncher
         }
 
         // A line of text from the player. paste: with a button for what is in the clipboard, which a controller can press too.
-        public void Ask(string title, string text, string value, string accept, string paste, Action<string> then)
+        public void Ask(string title, string text, string value, string accept, string paste, Action<string> then, bool capitals = true)
         {
             var box = new TextBox
             {
                 Text = value, FontSize = 20, Foreground = Color(TextMain), Background = Color("#1A0E0C"), BorderBrush = Color(Theme.Accent), BorderThickness = new Thickness(0, 0, 0, 2),
-                CaretBrush = Color(TextMain), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 20), MaxLength = 200, CharacterCasing = CharacterCasing.Upper,
+                CaretBrush = Color(TextMain), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 20), MaxLength = 400, CharacterCasing = capitals ? CharacterCasing.Upper : CharacterCasing.Normal,
             };
             AutomationProperties.SetName(box, title);
             var picks = new List<Pick> { new Pick(accept, () => then(box.Text.Trim())) };

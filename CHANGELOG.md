@@ -10,7 +10,11 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Online: IronNet Delay
 - VS battle between two players of the same edition, straight from one PC to the other: no account, no server. A room is opened in the launcher and
-  joined with its code. The game's own character and stage selection, handicap and rematch are used.
+  joined from the list of the local network, with an invitation link or with its code. The game's own character and stage selection, handicap and rematch are used.
+- On the local network, rooms and players show by themselves (nickname, edition, version, ping, free or not) while the Online page is open. An open
+  room is entered with one click; a private one only says that it is there. Nothing is sent before the player accepts it the first time.
+- Invitation links (`t5ironnet://join/...`) open the launcher, which always asks before entering. The code is still there as a backup.
+- Each session leaves a record by itself on both computers, without names, addresses or codes; `tools/ironnet_compare.py` compares the two.
 - Encrypted and authenticated (Noise NNpsk0 with X25519, AES-256-GCM and SHA-256 from Windows' own library). Who has not got the code gets no answer.
 - The input delay is measured (1 to 8 frames) or chosen by hand, the same for both. F1 shows ping, stability and delay. If the line changes, it is
   adjusted in the selection between two fights, in the same frame for both, and never during one.
@@ -21,6 +25,9 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - The memory card is not read or written, cheats are off and their file is not read, and any mode other than VS battle ends the match for both. The
   two consoles are compared every frame; a difference, another version, another edition or a lost line end it with its reason.
 - Playing offline does not run any of this.
+
+### Speed
+- The console's registers keep their place in memory whatever else the program has (`host/play/layout.cpp`): 5 % less work per frame in NTSC-U.
 
 ### Diagnostics
 - `--memory-log <file>`: where the memory of the program is, once a second. Nothing of it exists without the option.

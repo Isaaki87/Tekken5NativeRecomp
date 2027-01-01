@@ -33,6 +33,7 @@ bool Udp::open(std::uint32_t ip, std::uint16_t port, std::string &error) {
     socket_ = s;
     const BOOL mine = TRUE;
     setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char *>(&mine), sizeof mine);  // no other program listens here too
+    setsockopt(s, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char *>(&mine), sizeof mine);  // to ask a local network who is there
     const sockaddr_in a = system({ip, port});
     if (bind(s, reinterpret_cast<const sockaddr *>(&a), sizeof a)) { error = "port"; return false; }
     u_long on = 1;
@@ -73,7 +74,8 @@ void Udp::wait(double ms) {
     select(0, &r, nullptr, nullptr, &t);
 }
 
-std::vector<std::uint32_t> local_addresses() {
+namespace {
+template <typename F> bool each_address(F &&f) {  // f(ip, bits of its network, has a way out)
     ULONG size = 32768;
     std::vector<std::uint8_t> b;
     ULONG r = ERROR_BUFFER_OVERFLOW;
@@ -81,17 +83,31 @@ std::vector<std::uint32_t> local_addresses() {
         b.resize(size);
         r = GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS, nullptr, reinterpret_cast<IP_ADAPTER_ADDRESSES *>(b.data()), &size);
     }
-    std::vector<std::uint32_t> with, without;
-    if (r != NO_ERROR) return with;
+    if (r != NO_ERROR) return false;
     for (const auto *a = reinterpret_cast<const IP_ADAPTER_ADDRESSES *>(b.data()); a; a = a->Next) {
         if (a->OperStatus != IfOperStatusUp || a->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
         for (const auto *u = a->FirstUnicastAddress; u; u = u->Next) {
             const std::uint32_t ip = ntohl(reinterpret_cast<const sockaddr_in *>(u->Address.lpSockaddr)->sin_addr.s_addr);
-            if (ip >> 16 != 0xA9FE) (a->FirstGatewayAddress ? with : without).push_back(ip);  // 169.254: a network without configuration
+            if (ip >> 16 != 0xA9FE) f(ip, int(u->OnLinkPrefixLength), a->FirstGatewayAddress != nullptr);  // 169.254: a network without configuration
         }
     }
+    return true;
+}
+}
+
+std::vector<std::uint32_t> local_addresses() {
+    std::vector<std::uint32_t> with, without;
+    each_address([&](std::uint32_t ip, int, bool way_out) { (way_out ? with : without).push_back(ip); });
     with.insert(with.end(), without.begin(), without.end());
     return with;
+}
+
+std::vector<std::uint32_t> local_broadcasts() {
+    std::vector<std::uint32_t> all;
+    each_address([&](std::uint32_t ip, int bits, bool) {
+        if (const std::uint32_t b = broadcast_of(ip, bits); b && std::find(all.begin(), all.end(), b) == all.end()) all.push_back(b);
+    });
+    return all;
 }
 
 }

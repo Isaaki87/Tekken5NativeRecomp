@@ -34,12 +34,23 @@ namespace T5Launcher
     {
         public static bool Console;
 
+        [DllImport("user32.dll")]
+        static extern bool AllowSetForegroundWindow(int process);
+
         [DllImport("kernel32.dll")]
         static extern bool AttachConsole(int pid);
 
         [STAThread]
         static int Main(string[] args)
         {
+            // From a link of a web page or a message: what comes after --invite is the link and nothing else, whatever it says.
+            string invite = null;
+            int link = Array.IndexOf(args, "--invite");
+            if (link >= 0)
+            {
+                invite = Invitation.Code(string.Join(" ", args, link + 1, args.Length - link - 1));
+                args = args.Take(link).ToArray();
+            }
             string root = null;
             int r = Array.IndexOf(args, "--root");
             if (r >= 0 && r + 1 < args.Length) root = args[r + 1];
@@ -60,6 +71,11 @@ namespace T5Launcher
                     return 1;
                 }
             }
+            if (invite != null)
+            {
+                AllowSetForegroundWindow(-1);  // the one that is open may come to the front
+                if (Invitation.Hand(invite)) return 0;
+            }
             if (!app.Open())
             {
                 Lang.Set(Lang.FromWindows());
@@ -69,7 +85,7 @@ namespace T5Launcher
             string words = Value(args, "--shot-language");
             Lang.Set(words ?? app.Language);
             var program = new Application();
-            var window = new MainWindow(app, args.Contains("--after-update"));
+            var window = new MainWindow(app, args.Contains("--after-update"), invite);
             string png = Value(args, "--shot");
             if (png != null)
             {

@@ -49,7 +49,7 @@ void fields(S &&s, P &p) {
         s(p.id.protocol);  // first, and where it will always be: another version says at least which one it is
         s(p.host); s(p.heard); s(p.id.edition); s(p.id.cheats); s(p.id.engine); s(p.id.game);
         s(p.cap.frame_us); s(p.cap.resim_us); s(p.cap.restore_us);
-        s(p.terms.language); s(p.terms.wide); s(p.terms.roster); s(p.terms.clock); s(p.least); decision(s, p.plan);
+        s(p.terms.language); s(p.terms.wide); s(p.terms.roster); s(p.terms.clock); s(p.least); s(p.name); decision(s, p.plan);
         break;
     case Type::refuse: case Type::bye: s(p.reason); break;
     case Type::ping: case Type::pong: s(p.seq); break;

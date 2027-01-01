@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 #include "session.hpp"
+#include "nearby.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <cmath>
 
 namespace t5::net {
@@ -48,6 +50,7 @@ void Session::hello(double now) {
     p.id = s_.id;
     p.cap = s_.cap;
     p.terms = s_.terms;
+    std::copy_n(s_.name.begin(), std::min(s_.name.size(), p.name.size()), p.name.begin());
     p.least = static_cast<std::uint8_t>(std::clamp(s_.least_delay, 1, kMaxDelay));
     if (s_.host && known_ && measured()) p.plan = plan().value_or(Decision{});
     send(p);
@@ -268,6 +271,7 @@ void Session::receive(double now, std::span<const std::uint8_t> data) {
             if (!s_.host && !p.terms.valid()) { refuse(Refusal::terms); return; }
             known_ = true;
             peer_cap_ = p.cap;
+            peer_name_ = clean_name(std::string(p.name.data(), strnlen(p.name.data(), p.name.size())));
             if (!s_.host) s_.terms = p.terms;
             hello(now);
         }

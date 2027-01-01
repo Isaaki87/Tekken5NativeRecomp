@@ -311,6 +311,11 @@ namespace T5Launcher
             return new ProcessStartInfo(GameExe, "--online --user-dir \"" + P.Game + "\"") { WorkingDirectory = P.Version(S.Current) };
         }
 
+        // Only looks at who is on the local network: no disc is needed for that.
+        public ProcessStartInfo LookAround() { return new ProcessStartInfo(GameExe, "--lan") { WorkingDirectory = P.Version(S.Current) }; }
+        public static string Self { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
+        public string OnlineLogs { get { return Path.Combine(P.Logs, "online"); } }
+
         // After the game: a language chosen in its own menu becomes the launcher's too.
         public bool AdoptGameLanguage()
         {

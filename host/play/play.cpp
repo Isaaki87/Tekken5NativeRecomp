@@ -631,6 +631,7 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
     std::error_code ec;
     fs::create_directories(user, ec);
     keep_messages(user / "registros");
+    if (reinterpret_cast<std::uintptr_t>(&ps2::g_cpu) % 64) std::fputs("[play] the console's registers are across two cache lines: see play/layout.cpp\n", stderr);
     MenuContext menu;
     menu.settings_file = user / "tekken5.ini";
     menu.capture = a.menu_capture;
@@ -718,6 +719,7 @@ int main(int argc, char **argv) {
         std::puts(coregs::caps::json(coregs::caps::probe_all()).c_str());
         return std::fflush(stdout), 0;
     }
+    if (argc >= 2 && std::string(argv[1]) == "--lan") return t5::play::Online::look_around();
     ps2::g_options.rtc = -1;  // the console's clock is the computer's
     Arguments a;
     if (!parse(argc, argv, a)) return usage();

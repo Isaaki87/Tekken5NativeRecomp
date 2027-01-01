@@ -5,6 +5,7 @@
 // take the place of Udp here, and nothing above would change: whoever carries the packets can neither read them nor change them.
 #pragma once
 
+#include "nearby.hpp"
 #include "noise.hpp"
 #include "session.hpp"
 #include "udp.hpp"
@@ -24,6 +25,8 @@ public:
     ~Link();
     // bind: 127.0.0.1 keeps it inside this computer (local simulation).
     bool host(const Invite &room, const Settings &s, std::uint32_t bind, std::uint16_t port, std::string &error);
+    // Before host(): the room answers whoever looks for one on this local network. Its secret only goes out if the card says it is open.
+    void announce(const Card &c);
     bool join(const Invite &room, const Settings &s, std::uint32_t bind, std::string &error);
 
     // The session, held while the object lives.
@@ -54,6 +57,7 @@ private:
     void run();
     void packet(const Bytes &d, const Address &from);
     void knock(double now);
+    void answer(const Bytes &d, const Address &from);
     void send(std::uint8_t kind, View body, const Address &to);
 
     mutable std::mutex m_;
@@ -72,6 +76,9 @@ private:
     Bytes knock_, heard_, answer_;  // the guest's first message; the host's: the one it answered, and the answer
     double knocked_ = -1e9;
     Counters count_;
+    std::optional<Card> card_;
+    std::uint64_t who_ = 0;
+    Quota quota_;
 };
 
 // What a router understands of this (UPnP): asks it to send a port here, and for its public address. Only when the player wants it.

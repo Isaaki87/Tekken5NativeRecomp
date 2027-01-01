@@ -38,6 +38,7 @@ struct Settings {
     bool allow_rollback = false;  // rollback is still in the laboratory
     int pings = 40;               // answers wanted before the line is known
     double lost_after_ms = 8000;
+    std::string name;             // what this player wants to be called
 };
 
 class Session {
@@ -56,6 +57,7 @@ public:
     void set_delay(int fixed, int least) { s_.fixed_delay = fixed, s_.least_delay = least; }  // before the match
     void start() { start_ = true; }                 // the host: begin as soon as the line is known
     std::optional<Decision> plan() const;           // how it would be played now
+    const std::string &peer_name() const { return peer_name_; }  // as the other wrote it, already clean; may be empty
     const Terms &terms() const { return s_.terms; }  // the guest: valid from the lobby on
 
     bool ready(std::uint32_t frame) const { return phase_ == Phase::playing && frame < theirs_; }
@@ -103,6 +105,7 @@ private:
     Phase phase_ = Phase::greeting;
     bool known_ = false, start_ = false;  // known_: the other has said who it is
     Capability peer_cap_;
+    std::string peer_name_;
     int peer_least_ = 1;
     Decision host_plan_;
     double last_heard_ = -1, last_sent_ = -1e9;

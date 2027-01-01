@@ -13,7 +13,7 @@
 
 namespace t5::net {
 
-inline constexpr std::uint16_t kProtocol = 3;
+inline constexpr std::uint16_t kProtocol = 4;
 inline constexpr std::size_t kMaxPacket = 512, kMaxInputs = 48;
 
 struct Input {
@@ -70,6 +70,7 @@ struct Packet {
     Capability cap;
     Terms terms;             // the host's
     std::uint8_t least = 1;  // frames of delay this player wants at least
+    std::array<char, 60> name{};  // what this player wants to be called; net::clean_name() before showing it
     Decision plan;           // the host's: how it would be played now; delay 0, not known yet
     // ping, pong
     std::uint32_t seq = 0;

@@ -8,8 +8,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <random>
 #include <thread>
+#include <tuple>
 
 using namespace t5::net;
 namespace {
@@ -274,6 +276,129 @@ void real_line() {
 }
 }
 
+// Rooms and players of the local network, with a network of paper: who is in it receives what is for everybody.
+void around() {
+    CHECK(clean_name("  Ana   B ") == "Ana B" && clean_name("\xC3\x91o\xC3\xB1o") == "\xC3\x91o\xC3\xB1o" && clean_name("a\nb\tc\x7F") == "abc");
+    CHECK(clean_name("x\xE2\x80\xAE" "y\xF3\xA0\x80\x81z") == "xyz" && clean_name("\xFF\xC0\x80\xE2\x82") == "" && clean_name("a\xCC\x81\xCC\x81") == "a");
+    CHECK(clean_name(std::string(99, 'x')).size() == 20 && clean_version("1.0.0-dev.5 <b>\n") == "1.0.0-dev.5b");
+    CHECK(broadcast_of(0xC0A80114, 24) == 0xC0A801FF && broadcast_of(0x0A000105, 20) == 0x0A000FFF && broadcast_of(0x64400001, 32) == 0);
+    std::mt19937 r(5);
+    Notice n{kHere, 77, 5, {}};
+    n.card.place = Place::closed, n.card.id.edition = 1, n.card.secret.fill(9), n.card.name = "Ana", n.card.version = "1.0";
+    Notice o;
+    CHECK(encode(n).size() == kNoticeSize && decode(encode(n), o) && o.card.name == "Ana" && o.card.version == "1.0" && o.card.secret == decltype(o.card.secret){});  // a private room never gives it
+    n.card.place = Place::open;
+    CHECK(decode(encode(n), o) && o.card.secret == n.card.secret && o.who == 77 && o.stamp == 5);
+
+    struct Net {
+        std::vector<std::tuple<double, Address, Address, Bytes>> flying;
+        double now = 0;
+        std::vector<Address> who;
+    } net;
+    const Address all{0xC0A801FF, 5306};
+    std::vector<std::unique_ptr<Nearby>> p;
+    const auto add = [&](int i, Place place) {
+        const Address at{0xC0A80101u + static_cast<std::uint32_t>(i), 5306};
+        Card c;
+        c.place = place, c.id.edition = 1, c.id.engine = 1, c.name = "P" + std::to_string(i);
+        net.who.push_back(at);
+        p.push_back(std::make_unique<Nearby>(static_cast<std::uint64_t>(i + 1), c, std::vector<Address>{all}, [&net, at](const Address &to, const Bytes &b) { net.flying.emplace_back(net.now + 4, at, to, b); }));
+    };
+    const auto run = [&](double ms, std::size_t alive) {
+        for (const double end = net.now + ms; net.now < end; net.now += 1) {
+            for (std::size_t i = 0; i < alive; ++i) p[i]->tick(net.now);
+            auto sent = std::move(net.flying);
+            net.flying.clear();
+            for (auto &[t, from, to, b] : sent) {
+                if (t > net.now) { net.flying.emplace_back(t, from, to, b); continue; }
+                for (std::size_t i = 0; i < alive; ++i) if (to == net.who[i] || to == all) p[i]->receive(net.now, b, from);
+            }
+        }
+    };
+    for (int i = 0; i < 3; ++i) add(i, Place::player);
+    run(200, 3);
+    for (const auto &x : p) CHECK(x->found().size() == 2);  // nobody finds itself
+    run(4000, 3);
+    CHECK(p[0]->found()[0].card.name == "P1" && std::abs(p[0]->found()[0].ping - 8) < 1.5);
+    run(7000, 2);  // the third has gone
+    CHECK(p[0]->found().size() == 1 && p[1]->found().size() == 1);
+    // Strangers: rubbish, an address that is not of a local network, and more rooms than anybody has.
+    for (int k = 0; k < 20000; ++k) {
+        Bytes d(k % 2 ? kNoticeSize : r() % 300);
+        for (auto &b : d) b = static_cast<std::uint8_t>(r());
+        if (k % 4 == 1) d[0] = 'T', d[1] = '5', d[2] = 'N', d[3] = static_cast<std::uint8_t>(4 + r() % 2), d[4] = 1;
+        p[0]->receive(net.now, d, {0xC0A80150, 9});
+    }
+    CHECK(p[0]->found().size() <= 32);
+    n.who = 5000;
+    p[1]->receive(net.now, encode(n), {0x08080808, 5305});
+    CHECK(p[1]->found().size() == 1);
+    for (int k = 0; k < 100; ++k) n.who = 6000 + static_cast<std::uint64_t>(k), p[1]->receive(net.now, encode(n), {0xC0A80160, 9});
+    CHECK(p[1]->found().size() == 32);
+    net.flying.clear();
+    n.kind = kAsk;
+    for (int k = 0; k < 1000; ++k) p[1]->receive(net.now, encode(n), {0xC0A80160, 9});
+    CHECK(net.flying.size() <= 60);  // nobody makes it shout
+}
+
+// A real room on this computer: what it says of itself before, with somebody inside, and during the match.
+void announced() {
+    constexpr std::uint32_t kHere_ = 0x7F000001;
+    for (const Place place : {Place::open, Place::closed}) {
+        Settings h, g;
+        h.host = true, h.name = "Anfitri\xC3\xB3n", g.name = "Inv\nitado";
+        h.id.edition = g.id.edition = 1;
+        h.pings = g.pings = 5;
+        Invite room;
+        room.edition = 1;
+        random_bytes(room.secret);
+        Card c;
+        c.place = place, c.id = h.id, c.secret = room.secret, c.name = h.name, c.version = "1";
+        Link host, guest;
+        std::string why, problem;
+        const std::uint16_t port = place == Place::open ? 42313 : 42314;
+        host.announce(c);
+        CHECK(host.host(room, h, kHere_, port, why));
+        Udp u;
+        CHECK(u.open(kHere_, 0, why));
+        Nearby look(99, {Place::player, h.id, 0, {}, "1", "x"}, {{kHere_, port}}, [&](const Address &a, const Bytes &b) { u.send(a, b); });
+        const auto see = [&](Place want) {
+            Bytes d;
+            Address from;
+            for (int n = 0; n < 1000; ++n) {
+                look.tick(now_ms());
+                u.wait(5);
+                while (u.receive(d, from)) look.receive(now_ms(), d, from);
+                if (look.found().size() == 1 && look.found()[0].card.place == want) return true;
+            }
+            return false;
+        };
+        CHECK(see(place) && look.found()[0].card.name == h.name && look.found()[0].ping >= 0 && look.found()[0].ping < 50);
+        Invite i{Way::direct, 1, {look.found()[0].at}, look.found()[0].card.secret};
+        CHECK((i.secret == room.secret) == (place == Place::open));
+        if (place == Place::closed) i.secret = room.secret;  // the invitation came another way
+        CHECK(guest.join(i, g, kHere_, why));
+        CHECK(see(Place::full) && look.found()[0].card.secret == decltype(room.secret){});
+        CHECK(guest.hold()->peer_name() == h.name && host.hold()->peer_name() == "Invitado");
+        host.hold()->start();
+        CHECK(see(Place::playing));
+    }
+    Settings h;  // a room that has not been announced does not answer
+    h.host = true;
+    Invite room;
+    room.edition = 1;
+    Link quiet;
+    std::string why;
+    CHECK(quiet.host(room, h, kHere_, 42315, why));
+    Udp u;
+    CHECK(u.open(kHere_, 0, why));
+    u.send({kHere_, 42315}, encode({kAsk, 5, 5, {Place::player, {kProtocol, 1}, 0, {}, "", ""}}));
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    Bytes d;
+    Address from;
+    CHECK(!u.receive(d, from));
+}
+
 // Another delay between two fights, without stopping: the line gets worse, much worse, and good again.
 void change_of_delay() {
     for (const double loss : {0.0, 0.03}) for (int seed = 1; seed <= 3; ++seed) {
@@ -309,6 +434,8 @@ int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     cryptography();
     invitations();
+    around();
+    announced();
     real_line();
     std::printf("line: one way, jitter, loss, repeats -> delay, frames in 20 s, late\n");
     for (const Line &l : {Line{1, 0, 0, 0}, Line{10, 1, 0, 0}, Line{20, 3, .01, .01}, Line{50, 5, .02, .05}, Line{70, 8, .05, .1}, Line{30, 6, .05, .1}})

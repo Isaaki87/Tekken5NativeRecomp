@@ -27,6 +27,8 @@ public:
     // happens goes to the standard output, a line starting with "@" each. Returns when the match begins; null: it did not, and why was said.
     static std::unique_ptr<Online> lobby();
     ~Online();
+    // The launcher looks for rooms and players on this local network: no console, no disc and no window. Until the launcher closes its side.
+    static int look_around();
 
     const net::Terms &terms() const { return terms_; }
     std::vector<ps2::Press> presses;       // tests: this player's buttons, by frame of the match

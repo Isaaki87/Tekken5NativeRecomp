@@ -191,7 +191,7 @@ namespace T5Launcher
             Check(r.Hear("@begin 4") && r.Playing && r.Hear("@loading") && r.Playing && r.Hear("@ready") && r.Playing, "playing");
             Check(r.Hear("@play 48.5 1 0 30 4 12") && r.Late == 12 && r.Quality == 2, "late frames count");
             Check(r.Hear("@end refused edition") && r.End == "refused_edition" && Lang.Has("on_e_" + r.End), "the end");
-            foreach (var x in "other_left lost desync mode code version port address disc script network refused_protocol refused_engine refused_game refused_edition refused_cheats refused_connection".Split(' ')) Check(Lang.Has("on_e_" + x), "a text for " + x);
+            foreach (var x in "other_left no_answer lost desync mode code version port address disc script network refused_protocol refused_engine refused_game refused_edition refused_cheats refused_connection".Split(' ')) Check(Lang.Has("on_e_" + x), "a text for " + x);
             foreach (var x in "opening router router_ok router_no waiting calling begin loading ready".Split(' ')) Check(Lang.Has("on_s_" + x), "a text for the state " + x);
             var real = new OnlineRoom(false);
             var over = new ManualResetEvent(false);
@@ -199,7 +199,65 @@ namespace T5Launcher
             real.Open(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "--child 7") { CreateNoWindow = true }, new Dictionary<string, string>());
             Check(over.WaitOne(15000) && real.Exit == 7, "the end of the game is noticed");
             var want = new Dictionary<string, string> { { "code", "A\nrole=host\rx" } };
-            Check(OnlineRoom.Orders(false, want) == "role=guest\ncode=A role=host x\ngo\n", "a pasted code cannot add orders");
+            Check(OnlineRoom.Orders("role=guest\n", want) == "role=guest\ncode=A role=host x\ngo\n", "a pasted code cannot add orders");
+        }
+
+        static void NearCases()
+        {
+            const string code = "4804G-R0052-9A500-AAAAA-BBBBB-CCCCC-DDDDD-E";
+            var n = new Neighbours();
+            Check(!n.Hear("@looking 2") && !n.Hear("@found 00a1 open pal none 3.4 near " + code + " 1.0.0-dev.5 Ana de Río") && !n.Hear("@found 00a2 player us edition -1.0 here - - ") && n.All.Count == 0, "the list is not there until it is whole");
+            Check(n.Hear("@list 2") && n.All.Count == 2, "the list");
+            var a = n.All[0];
+            Check(a.Room && a.Fits && a.CanEnter && a.Name == "Ana de Río" && a.Ping == 3.4 && a.Version == "1.0.0-dev.5" && a.Code == code && a.Edition == "pal", "a room");
+            Check(!n.All[1].Room && !n.All[1].Fits && !n.All[1].CanEnter && n.All[1].Ping < 0 && n.All[1].Name == "" && n.All[1].Version == "" && n.All[1].Where == "here", "a player");
+            string shape = n.Shape;
+            n.Hear("@found 00a1 open pal none 9.9 near " + code + " 1.0.0-dev.5 Ana de Río"); n.Hear("@found 00a2 player us edition 1.0 here - - "); n.Hear("@list 2");
+            Check(n.Shape == shape && n.All[0].Ping == 9.9, "another ping does not draw the page again");
+            n.Hear("@found 00a1 full pal none 9.9 near - 1 Ana"); n.Hear("@list 1");
+            Check(n.Shape != shape && !n.All[0].CanEnter, "a full room cannot be entered");
+            for (int i = 0; i < 500; ++i) n.Hear("@found " + i + " open pal none 1 near - 1 x");
+            n.Hear("@list 500");
+            Check(n.All.Count == 64, "a long list has an end");
+            Check(!n.Hear("@found 1 2") && n.Hear("@end network") && n.Failed, "what it does not understand, and a failure");
+            n.Stop();
+            Check(n.All.Count == 0 && !n.Failed && !n.Looking, "stopped");
+
+            string link = Invitation.Link(code);
+            Check(link == "t5ironnet://join/" + code && Invitation.Code(link) == code && Invitation.Code(link.ToUpperInvariant() + "/") == code, "the link");
+            Check(Invitation.Code("  ¡Hola! Entra aquí: " + link + " , te espero") == code && Invitation.Code("código " + code + ".") == code && Invitation.Code(code.ToLowerInvariant()) == code, "in a message, alone and in small letters");
+            Check(Invitation.Code(code.Replace("-", " ")).Replace("-", "") == code.Replace("-", ""), "with spaces");
+            foreach (var x in new[] { "", null, "hola", "https://example.com/", "t5ironnet://join/", "t5ironnet://join/../../x", "t5ironnet://run/" + "calc", new string('A', 5000) }) Check(Invitation.Code(x) == "", "not an invitation: " + x);
+            Check(Invitation.Code(link + "\" --root \"C:\\x") == code, "nothing comes in behind the code");
+            Check(Invitation.EditionOf("448GA") == Edition.Pal && Invitation.EditionOf("44GGA") == Edition.Us && Invitation.EditionOf("440GA") == null && Invitation.EditionOf("") == null && Invitation.EditionOf("UU") == null, "the edition in a code");
+            foreach (var x in "open closed full playing player other".Split(' ')) Check(Lang.Has("on_p_" + x) && Lang.Has("on_near_" + x), "a text for a room that is " + x);
+
+            string exe = Path.Combine(work, "a launcher.exe");
+            bool before;
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + Invitation.Scheme)) before = k != null;
+            if (!before)  // only when this PC's own is not there
+            {
+                Invitation.Register(exe);
+                Check(Invitation.Registered(exe) && !Invitation.Registered(exe + "x"), "the links are of this copy");
+                Invitation.Unregister(exe + "x");
+                Check(Invitation.Registered(exe), "another copy does not undo it");
+                Invitation.Unregister(exe);
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + Invitation.Scheme)) Check(k == null, "nothing is left behind");
+            }
+
+            string folder = Path.Combine(work, "records");
+            for (int i = 0; i < 45; ++i) { Directory.CreateDirectory(folder); string old = Path.Combine(folder, "ironnet-old" + i + ".txt"); File.WriteAllText(old, ""); File.SetLastWriteTimeUtc(old, new DateTime(2026, 1, 1).AddHours(i)); }
+            var log = new OnlineLog(folder, "host", s => s.Replace("isaac", "<user>"));
+            log.Line("launcher x");
+            foreach (var l in new[] { "@code " + code, "[net] code (not written here)", "@name Ana", "[net] name Ana", "@session 1a2b3c4d", "[net] mark 300 00ff", "C:\\Users\\isaac\\x" }) log.Said(l);
+            log.Name("1a2b3c4d");
+            log.Name("../../../x");
+            log.Line("after");
+            log.Dispose();
+            log.Line("nothing, it is closed");
+            string text = File.ReadAllText(log.File);
+            Check(log.File.EndsWith("-1a2b3c4d-host.txt") && Directory.GetFiles(folder).Length == 40, "the record has the number of the session, and only the last ones are kept");
+            Check(text.Contains("mark 300 00ff") && text.Contains("after") && !text.Contains("Ana") && !text.Contains(code) && !text.Contains("isaac") && !text.Contains("closed"), "without code, name or folder");
         }
 
         static void EditionCases()
@@ -304,6 +362,7 @@ namespace T5Launcher
             SettingsCases();
             CardCases();
             OnlineCases();
+            NearCases();
             EditionCases();
             ThemeCases();
             TextCases();

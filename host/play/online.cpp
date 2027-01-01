@@ -131,6 +131,29 @@ void give(int p, const net::Input &in) {
     for (int b = 0; b < kButtons; ++b) ps2::set_pad_pressure(b, 255, p);
 }
 
+using Wishes = std::map<std::string, std::string>;
+// What the launcher wants, up to "go". false: it has gone.
+bool listen(Orders &orders, Wishes &want) {
+    for (std::string l;;) {
+        if (orders.next(l)) {
+            if (l == "go") return true;
+            if (const auto e = l.find('='); e != std::string::npos) want[l.substr(0, e)] = l.substr(e + 1);
+        } else if (orders.gone()) return false;
+        else Sleep(5);
+    }
+}
+
+net::Identity identity() {
+    net::Identity id;
+    id.edition = region::kPal ? 1 : 2;
+    id.engine = engine();
+    id.game = game();
+    return id;
+}
+
+constexpr std::uint32_t kThisComputer = 0x7F000001;
+std::uint16_t room_port(Wishes &want) { return static_cast<std::uint16_t>(number(want["port"], 1024, 65500, 5305)); }
+
 std::string line_text(const net::Session &s) {
     const net::LinkStats &l = s.line();
     const auto plan = s.phase() == net::Phase::playing ? std::optional(s.decision()) : s.plan();
@@ -176,21 +199,14 @@ void Online::leave(net::Bye why) {
 std::unique_ptr<Online> Online::lobby() {
     std::unique_ptr<Online> o(new Online);
     Orders orders;
-    std::map<std::string, std::string> want;
-    for (std::string l;;) {
-        if (orders.next(l)) {
-            if (l == "go") break;
-            if (const auto e = l.find('='); e != std::string::npos) want[l.substr(0, e)] = l.substr(e + 1);
-        } else if (orders.gone()) return o->over("cancelled"), nullptr;
-        else Sleep(5);
-    }
+    Wishes want;
+    if (!listen(orders, want)) return o->over("cancelled"), nullptr;
     o->host_ = want["role"] == "host";
     const std::string scope = want["scope"];  // host: local (this computer alone), lan, internet
     net::Settings set;
     set.host = o->host_;
-    set.id.edition = region::kPal ? 1 : 2;
-    set.id.engine = engine();
-    set.id.game = game();
+    set.id = identity();
+    set.name = net::clean_name(want["name"]);
     set.fixed_delay = number(want["delay"], 0, net::kMaxDelay, 0);
     set.least_delay = o->host_ ? 1 : std::max(1, set.fixed_delay);  // the guest's own number is the least it wants
     if (!set.id.engine) return o->over("program"), nullptr;
@@ -203,8 +219,8 @@ std::unique_ptr<Online> Online::lobby() {
         set.terms.wide = want["aspect"] == "16:9";
         set.terms.roster = 1;  // always, whatever each player has opened offline
         set.terms.clock = std::time(nullptr);
-        const auto port = static_cast<std::uint16_t>(number(want["port"], 1024, 65535, 5305));
-        const std::uint32_t bind = scope == "local" ? 0x7F000001u : 0u;
+        const std::uint16_t port = room_port(want);
+        const std::uint32_t bind = scope == "local" ? kThisComputer : 0u;
         room.edition = set.id.edition;
         if (!net::random_bytes(room.secret)) return o->over("crypto"), nullptr;
         if (scope == "local") room.at = {{bind, port}};
@@ -226,16 +242,28 @@ std::unique_ptr<Online> Online::lobby() {
             }
             for (const std::uint32_t ip : mine) if (room.at.size() < (scope == "internet" ? 2 : 3)) room.at.push_back({ip, port});
         }
+        if (scope != "internet") {  // seen on this network; a room for Internet is only for who has the invitation
+            net::Card c;
+            c.place = want["open"] == "1" ? net::Place::open : net::Place::closed;
+            c.id = set.id, c.wide = set.terms.wide, c.secret = room.secret, c.version = net::clean_version(want["version"]), c.name = set.name;
+            o->link_.announce(c);
+        }
         if (!o->link_.host(room, set, bind, port, error)) return o->over(error), nullptr;
         say("code " + net::write(room));
     } else {
         if (!net::read(want["code"], room, error)) return o->over(error), nullptr;
         if (room.edition != set.id.edition) return o->over("refused edition"), nullptr;
         const bool here = std::all_of(room.at.begin(), room.at.end(), [](const net::Address &a) { return a.ip >> 24 == 127; });
-        if (!o->link_.join(room, set, here ? 0x7F000001u : 0u, error)) return o->over(error), nullptr;
+        if (!o->link_.join(room, set, here ? kThisComputer : 0u, error)) return o->over(error), nullptr;
+    }
+    {   // the same in both computers, to put their records side by side; nothing of the secret can be had from it
+        net::Bytes b(room.secret.begin(), room.secret.end());
+        b.push_back('r');
+        say("session " + net::hex(net::View(net::sha256(b)).first(4)));
     }
     say(o->host_ ? "waiting" : "calling");
     bool known = false;
+    const double called = net::now_ms();
     for (double told = -1e9;;) {
         for (std::string l; orders.next(l);) {
             if (l == "cancel") { o->leave(); return o->over("cancelled"), nullptr; }
@@ -252,11 +280,14 @@ std::unique_ptr<Online> Online::lobby() {
         const double now = net::now_ms();
         if (!known && p != net::Phase::greeting) {
             known = true;
+            if (!s->peer_name().empty()) say("name " + s->peer_name());
             say(std::string("joined ") + (o->link_.same_computer(s) ? "here" : o->link_.local_peer(s) ? "near" : "far"));
         }
         if (known && now - told > 300 && s->line().samples >= 5) told = now, say(line_text(*s));
+        if (!o->host_ && p == net::Phase::greeting && now - called > 12000) break;  // the room is not there any more, or somebody is in it
         s.wait(20);
     }
+    if (o->link_.hold()->phase() == net::Phase::greeting) return o->over("no_answer"), nullptr;
     {
         auto s = o->link_.hold();
         if (s->phase() == net::Phase::playing) {
@@ -267,6 +298,63 @@ std::unique_ptr<Online> Online::lobby() {
     }
     o->closed();
     return nullptr;
+}
+
+int Online::look_around() {
+    Orders orders;
+    Wishes want;
+    if (!listen(orders, want)) return 0;
+    const bool local = want["scope"] == "local";
+    const std::uint16_t room = room_port(want);
+    net::Card me;
+    me.id = identity(), me.version = net::clean_version(want["version"]), me.name = net::clean_name(want["name"]);
+    std::uint64_t who = 0;
+    std::array<std::uint8_t, 8> chance{};
+    if (net::random_bytes(chance)) std::memcpy(&who, chance.data(), 8);
+    // The first free of the ports where players are looked for; with none this one sees the rest and the rest do not see it until it asks.
+    std::unique_ptr<net::Udp> udp;
+    std::string error;
+    bool open = false;
+    for (int i = 1; i <= net::kLookers + 1 && !open; ++i) {
+        udp = std::make_unique<net::Udp>();
+        open = udp->open(local ? kThisComputer : 0u, i <= net::kLookers ? static_cast<std::uint16_t>(room + i) : std::uint16_t{0}, error);
+    }
+    if (!who || !open) { say("end network"); return 1; }
+    std::vector<std::uint32_t> where = local ? std::vector<std::uint32_t>{kThisComputer} : net::local_broadcasts();
+    if (!local) where.push_back(kThisComputer);  // another copy on this same computer
+    std::vector<net::Address> everyone;
+    for (const std::uint32_t ip : where) for (int i = 0; i <= net::kLookers; ++i) everyone.push_back({ip, static_cast<std::uint16_t>(room + i)});
+    const auto own = net::local_addresses();
+    net::Nearby near_by(who, me, everyone, [&](const net::Address &to, const net::Bytes &b) { udp->send(to, b); });
+    say("looking " + std::to_string(where.size()));
+    net::Bytes d;
+    net::Address from;
+    static constexpr const char *kPlaces[] = {"open", "closed", "full", "playing", "player"};
+    for (double told = 0; !orders.gone();) {
+        for (std::string l; orders.next(l);) if (l == "cancel") return 0;
+        udp->wait(20);
+        const double now = net::now_ms();
+        for (int n = 0; n < 128 && udp->receive(d, from); ++n) near_by.receive(net::now_ms(), d, from);
+        near_by.tick(now);
+        if (now - told < 700) continue;
+        told = now;
+        // The whole list each time, closed with its count. The code of an open room is for the launcher only and is not written in any record.
+        std::string out;
+        for (const net::Found &f : near_by.found()) {
+            const net::Card &c = f.card;
+            const bool here = f.at.ip >> 24 == 127 || std::find(own.begin(), own.end(), f.at.ip) != own.end();
+            std::string code = "-";
+            if (c.place == net::Place::open) code = net::write({net::Way::direct, c.id.edition, {f.at}, c.secret});
+            char b[200];
+            std::snprintf(b, sizeof b, "@found %016llx %s %s %s %.1f %s %s %s ", static_cast<unsigned long long>(f.who), kPlaces[static_cast<int>(c.place)], c.id.edition == 1 ? "pal" : "us",
+                          net::name(net::compare(me.id, c.id)), f.ping, here ? "here" : "near", code.c_str(), c.version.empty() ? "-" : c.version.c_str());
+            out += b + c.name + "\n";
+        }
+        out += "@list " + std::to_string(near_by.found().size()) + "\n";
+        std::fwrite(out.data(), 1, out.size(), stdout);
+        if (std::fflush(stdout)) return 0;  // the launcher is not there
+    }
+    return 0;
 }
 
 bool Online::prepare(std::uint64_t frame) {

@@ -31,5 +31,8 @@ private:
 
 // The addresses of this computer another one could reach, the network with a way out first; virtual networks (a VPN between friends) too.
 std::vector<std::uint32_t> local_addresses();
+// What reaches everybody on each of those networks. Its own address and the bits of the network it is in.
+std::vector<std::uint32_t> local_broadcasts();
+constexpr std::uint32_t broadcast_of(std::uint32_t ip, int bits) { return bits < 1 || bits > 30 ? 0 : ip | (0xFFFFFFFFu >> bits); }  // 0: nobody else is in it
 
 }
