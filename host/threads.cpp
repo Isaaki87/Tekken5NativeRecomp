@@ -236,8 +236,16 @@ void Runner::vblank() {
     }
 }
 
+#ifdef T5_ROLLBACK_LAB
+std::atomic<std::int64_t> g_drawn_at[1u << 16];
+std::int64_t Runner::drawn_at(std::uint64_t frame) { return g_drawn_at[frame & 0xFFFFu]; }
+#endif
+
 void Runner::drawn(std::uint64_t frame) {
     const auto now = Clock::now();
+#ifdef T5_ROLLBACK_LAB
+    g_drawn_at[frame & 0xFFFFu] = now.time_since_epoch().count();
+#endif
     if (frame > g_mark) {
         g_latency.push_back(static_cast<float>(ms(now.time_since_epoch() - Clock::duration(g_stamp[frame % kStamps].load(std::memory_order_acquire)))));
         if (g_last_drawn != Clock::time_point{}) g_frame_ms.push_back(static_cast<float>(ms(now - g_last_drawn)));

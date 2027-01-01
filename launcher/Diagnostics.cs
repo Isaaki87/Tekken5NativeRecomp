@@ -91,6 +91,8 @@ namespace T5Launcher
             return Directory.GetFiles(dir, pattern).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
         }
 
+        public static Func<string, string> Cleaner(App app) { var s = new Scrubber(app); return s.Clean; }
+
         public static string Report(App app)
         {
             var s = new Scrubber(app);
@@ -112,6 +114,7 @@ namespace T5Launcher
             L("install folder: " + app.P.Root);
             L("");
             L("[game]");
+            L("edition in use: " + app.Edition.Serial);
             L("disc image chosen: " + (string.IsNullOrEmpty(app.Iso) ? "no" : File.Exists(app.Iso) ? "yes, " + new FileInfo(app.Iso).Length + " bytes" : "yes, missing"));
             L("disc verified: " + (!string.IsNullOrEmpty(app.Iso) && Generator.DiscVerified(app.P, app.Iso)));
             L(app.Prebuilt ? "game: built in the package, file verified: " + app.GameReady() : "game generated: " + app.GameReady());
@@ -137,6 +140,13 @@ namespace T5Launcher
             {
                 L("[latest generation log: " + Path.GetFileName(gen) + ", last 120 lines]");
                 foreach (var line in Tail(gen, 120)) L(line);
+                L("");
+            }
+            string net = Latest(app.OnlineLogs, "ironnet-*.txt");
+            if (net != null)
+            {
+                L("[latest online session: " + Path.GetFileName(net) + ", last 120 lines]");
+                foreach (var line in Tail(net, 120)) L(line);
                 L("");
             }
             if (Log.FilePath != null && File.Exists(Log.FilePath))

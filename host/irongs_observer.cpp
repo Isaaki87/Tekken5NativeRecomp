@@ -158,6 +158,11 @@ void IronGsObserver::dump(std::uint64_t frame, coregs::PresentPhase phase) {
 
 void IronGsObserver::save(std::vector<std::uint8_t> &out) { out = r_.save_state(); }
 
+void IronGsObserver::keep(std::uint32_t slot, bool back) {
+    if (!back) r_.keep_frame(slot);
+    else if (!r_.back_to_frame(slot)) std::fprintf(stderr, "[t5] no kept frame in slot %u\n", slot);
+}
+
 void IronGsObserver::load(const std::vector<std::uint8_t> &data) {
     std::uint64_t smode2;
     if (data.size() > 0x100) std::memcpy(&smode2, data.data() + data.size() - 0x100 + 0x20, sizeof smode2), smode2_ = smode2;

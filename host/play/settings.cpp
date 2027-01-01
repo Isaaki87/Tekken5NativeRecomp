@@ -51,7 +51,11 @@ bool set(Settings &s, const std::string &key, const std::string &v) {
     if (key == "aspect") return choice(s.aspect, v, {"4:3", "16:9", "fill"});
     if (key == "filter") return true;  // of the first playable build: it had no effect
     if (key == "output") return choice(s.output, v, {"720", "900", "1080", "native"});
+#ifdef T5_EDITION_US
+    if (key == "video") return choice(s.video, v, {"ntsc", "525p"});
+#else
     if (key == "video") return choice(s.video, v, {"pal50", "pal60", "525p"});
+#endif
     if (key == "upscale") return choice(s.upscale, v, {"fsr", "lanczos", "bilinear"});
     if (key == "sharpness") return choice(s.sharpness, v, {"off", "soft", "medium", "strong"});
     if (key == "fxaa") return flag(s.fxaa, v);
@@ -133,16 +137,23 @@ LoadReport load(const std::filesystem::path &file, Settings &s) {
     if (!in) return report;
     report.existed = true;
     std::string line;
-    bool filter = false;
+    bool filter = false, chosen = false;
     for (int n = 1; std::getline(in, line); ++n) {
         line = trim(line);
         if (line.empty() || line[0] == '#') continue;
         const auto eq = line.find('=');
         if (eq != std::string::npos && trim(line.substr(0, eq)) == "upscale") filter = true;
+        if (eq != std::string::npos && trim(line.substr(0, eq)) == "video_chosen") {
+            chosen = true;
+            continue;
+        }
         if (eq == std::string::npos || !set(s, trim(line.substr(0, eq)), trim(line.substr(eq + 1)))) report.problems.push_back("línea " + std::to_string(n) + ": " + line);
     }
     // Until v0.1.0 a file without the line meant FSR, and its owner keeps it. New files have the line (bilinear).
     if (!filter) s.upscale = "fsr";
+    // Until v0.2.0 the file always named the interlaced mode the disc starts in, chosen or not. Progressive is the start for
+    // everyone since v1.0.0; what the player chooses from then on stays.
+    if (!chosen) s.video = "525p";
     return report;
 }
 
@@ -150,7 +161,7 @@ bool save(const std::filesystem::path &file, const Settings &s) {
     std::ostringstream o;
     o << "# Tekken 5 Native Recomp: configuración local. Se edita desde el propio juego (F1).\n"
       << "iso = " << s.iso << "\nwindow = " << s.window << "\nwindow_width = " << s.window_width << "\nwindow_height = " << s.window_height << "\noutput = " << s.output << "\nscale = " << s.scale << "\napi = " << s.api << "\nprofile = " << s.profile
-      << "\naspect = " << s.aspect << "\nvideo = " << s.video << "\nupscale = " << s.upscale << "\nsharpness = " << s.sharpness << "\nfxaa = " << s.fxaa << "\npresent = " << s.present << "\nisa = " << s.isa << "\nthreads = " << s.threads << "\nlanguage = " << s.language
+      << "\naspect = " << s.aspect << "\nvideo = " << s.video << "\nvideo_chosen = 1" << "\nupscale = " << s.upscale << "\nsharpness = " << s.sharpness << "\nfxaa = " << s.fxaa << "\npresent = " << s.present << "\nisa = " << s.isa << "\nthreads = " << s.threads << "\nlanguage = " << s.language
       << "\nfast_boot = " << s.fast_boot << "\nmemory_card = " << s.memory_card << "\nvolume = " << s.volume << "\naudio_ms = " << s.audio_ms << "\nrumble = " << s.rumble
       << "\ndeadzone = " << s.deadzone << "\ndiagnostics = " << s.diagnostics << "\nmonitor = " << s.monitor << "\n";
     for (int p = 0; p < 2; ++p)

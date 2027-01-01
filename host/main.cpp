@@ -29,6 +29,9 @@
 #include <map>
 #include <string>
 
+#ifdef T5_ROLLBACK_LAB
+namespace t5::rollback_lab { void install(); void report(); }
+#endif
 namespace {
 
 int usage() {
@@ -55,6 +58,7 @@ int main(int argc, char **argv) {
     t5::RunOptions run_options;
     bool final_state = false;
     std::string load;
+    if constexpr (!t5::region::kPal) ps2::g_options.pal = false;  // until the game sets its mode
     t5::VideoMode video;
     std::string isa_request = "auto";
     [[maybe_unused]] std::string profile;
@@ -224,7 +228,13 @@ int main(int argc, char **argv) {
     };
     t5::watch::install_from_env();  // IronCheats research
     const auto start = std::chrono::steady_clock::now();
+#ifdef T5_ROLLBACK_LAB
+    t5::rollback_lab::install();
+#endif
     runner.run();
+#ifdef T5_ROLLBACK_LAB
+    t5::rollback_lab::report();
+#endif
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 #ifdef T5_PROFILE
     if (!profile.empty()) t5::profile::write(profile);

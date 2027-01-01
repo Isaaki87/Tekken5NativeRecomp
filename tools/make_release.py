@@ -241,9 +241,10 @@ def main():
         llvm = next(c for c in tc["components"] if c["id"] == "llvm")["downloads"][0]
 
     # Documents and licences.
-    for doc in ("README.md", "CHANGELOG.md", "LICENSE", "NOTICE"):
+    readmes = ("README.md", "README.es.md", "README.fr.md", "README.de.md", "README.it.md", "INSTALL.txt")
+    for doc in (*readmes, "CHANGELOG.md", "LICENSE", "NOTICE"):
         add(app + doc, (ROOT / doc).read_bytes())
-    for doc in ("README.md", "LICENSE", "NOTICE"):
+    for doc in (*readmes, "LICENSE", "NOTICE"):
         add(doc, (ROOT / doc).read_bytes())
     # RecompLauncher reads it from the top of the zip: every release carries the repository's copy.
     rl = (ROOT / "recomplauncher.json").read_bytes()

@@ -34,18 +34,29 @@ namespace T5Launcher
     {
         public static bool Console;
 
+        [DllImport("user32.dll")]
+        static extern bool AllowSetForegroundWindow(int process);
+
         [DllImport("kernel32.dll")]
         static extern bool AttachConsole(int pid);
 
         [STAThread]
         static int Main(string[] args)
         {
+            // From a link of a web page or a message: what comes after --invite is the link and nothing else, whatever it says.
+            string invite = null;
+            int link = Array.IndexOf(args, "--invite");
+            if (link >= 0)
+            {
+                invite = Invitation.Code(string.Join(" ", args, link + 1, args.Length - link - 1));
+                args = args.Take(link).ToArray();
+            }
             string root = null;
             int r = Array.IndexOf(args, "--root");
             if (r >= 0 && r + 1 < args.Length) root = args[r + 1];
             var paths = root != null ? new Paths(root) : Paths.Locate(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'));
             var app = new App(paths);
-            bool cli = args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && a != "--root" && a != "--after-update" && a != "--shot" && a != "--shot-page" && a != "--shot-language");
+            bool cli = args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && a != "--root" && a != "--after-update" && a != "--shot" && a != "--shot-page" && a != "--shot-language" && a != "--shot-size" && a != "--shot-all");
             if (cli)
             {
                 Console = true;
@@ -60,6 +71,11 @@ namespace T5Launcher
                     return 1;
                 }
             }
+            if (invite != null)
+            {
+                AllowSetForegroundWindow(-1);  // the one that is open may come to the front
+                if (Invitation.Hand(invite)) return 0;
+            }
             if (!app.Open())
             {
                 Lang.Set(Lang.FromWindows());
@@ -69,7 +85,7 @@ namespace T5Launcher
             string words = Value(args, "--shot-language");
             Lang.Set(words ?? app.Language);
             var program = new Application();
-            var window = new MainWindow(app, args.Contains("--after-update"));
+            var window = new MainWindow(app, args.Contains("--after-update"), invite);
             string png = Value(args, "--shot");
             if (png != null)
             {
@@ -78,7 +94,8 @@ namespace T5Launcher
                 t.Tick += (s, e) =>
                 {
                     t.Stop();
-                    window.Shell.Save(png);
+                    var size = (Value(args, "--shot-size") ?? "0x0").Split('x');
+                    window.Shell.Save(png, int.Parse(size[0]), int.Parse(size[1]));
                     window.Shell.Window.Close();
                 };
                 window.Shell.Window.Loaded += (s, e) =>
@@ -88,6 +105,8 @@ namespace T5Launcher
                     t.Start();
                 };
             }
+            string all = Value(args, "--shot-all");
+            if (all != null) window.Shell.Window.Loaded += (s, e) => window.Shell.Window.Dispatcher.BeginInvoke(new Action(() => { window.Certify(all); window.Shell.Window.Close(); }), DispatcherPriority.ApplicationIdle);
             return program.Run(window.Shell.Window);
         }
 
@@ -213,7 +232,7 @@ namespace T5Launcher
                     Say(app.LastError);
                     return 1;
                 }
-                if (progress) Say("progress 1 " + Lang.T("disc_ok"));
+                if (progress) Say("progress 1 " + Lang.T("disc_ok", app.Edition.Label));
                 Say("ready: " + app.GameExe);
             }
             bool generate = !app.Prebuilt && (args.Contains("--generate") || args.Contains("--prepare"));
@@ -275,7 +294,7 @@ namespace T5Launcher
             {
                 Say("launcher " + BuildInfo.Version + "; current " + app.S.Current + "; previous " + (app.S.Previous == "" ? "-" : app.S.Previous)
                     + "; game " + (app.Prebuilt ? (app.GameReady() ? "prebuilt" : "prebuilt damaged") : app.GameReady() ? "generated" : "not generated")
-                    + (app.Prebuilt ? "; disc " + (app.DiscReady ? "verified" : "not verified") : "") + "; language " + Lang.Code + "; channel " + app.Channel + "; auto " + (app.AutoUpdate ? 1 : 0));
+                    + (app.Prebuilt ? "; disc " + (app.DiscReady ? "verified" : "not verified") : "") + "; edition " + app.Edition.Id + "; language " + Lang.Code + "; channel " + app.Channel + "; auto " + (app.AutoUpdate ? 1 : 0));
             }
             return code;
         }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
+#include "region/edition.hpp"
 #include "menu.hpp"
 
 #include "game_disc.hpp"
@@ -194,7 +195,7 @@ void Menu::build_main() {
         else finish(MenuResult::restart);
     }});
     const int files_from = static_cast<int>(items_.size());
-    items_.push_back({"Disco (ISO)", "Elegir la imagen de tu propio disco, Tekken 5 PAL. Nunca se modifica.", [this] {
+    items_.push_back({"Disco (ISO)", "Elegir la imagen de tu propio disco, " T5_EDITION_NAME ". Nunca se modifica.", [this] {
         const std::string name = std::filesystem::path(s_.iso).filename().string();
         return name.empty() ? std::string("(elegir)") : name.size() > 44 ? name.substr(0, 41) + "..." : name;
     }, nullptr, [this, files_from] {
@@ -212,14 +213,18 @@ void Menu::build_main() {
         const int p = profile_of(s_);
         return std::string(p < 0 ? "Personalizado" : kProfiles[static_cast<std::size_t>(p)].text);
     }, turn, [turn] { turn(1); }});
-    items_.push_back(pick("Modo de vídeo", s_.video, {{"pal50", "PAL 50 Hz (original)"}, {"pal60", "PAL 60 Hz"}, {"525p", "Progresivo 525p, 60 Hz"}}, "Los tres son del propio Tekken 5. No existe progresivo a 50 Hz. Necesita reiniciar el juego."));
+#ifdef T5_EDITION_US
+    items_.push_back(pick("Modo de vídeo", s_.video, {{"525p", "Progresivo 525p, 60 Hz"}, {"ntsc", "NTSC 60 Hz (original)"}}, "Los dos son del propio Tekken 5. Necesita reiniciar el juego."));
+#else
+    items_.push_back(pick("Modo de vídeo", s_.video, {{"525p", "Progresivo 525p, 60 Hz"}, {"pal60", "PAL 60 Hz"}, {"pal50", "PAL 50 Hz (original)"}}, "Los tres son del propio Tekken 5. No existe progresivo a 50 Hz. Necesita reiniciar el juego."));
+#endif
     add_page("Imagen y pantalla", "Pantalla completa, resoluciones, escalado, nitidez y formato.", Page::image);
     add_page("Sonido y mando", "Volumen, vibración y zona muerta.", Page::sound);
     for (int p = 0; p < 2; ++p) {
         add_page(p ? "Controles del jugador 2" : "Controles del jugador 1", "Ver y cambiar los botones.", p ? Page::player2 : Page::player1);
         items_.back().value = [this, p] { return c_.player ? c_.player(p) : std::string(); };
     }
-    add_page("Sistema y diagnóstico", "Monitor de rendimiento, instrucciones, idioma, arranque y tarjeta.", Page::system);
+    add_page("Sistema y diagnóstico", "Rendimiento, idioma, arranque y tarjeta de memoria.", Page::system);
 #if T5_IRONCHEATS
     if (c_.cheats) {
         add_page("IronCheats / Trucos", "Daño, vida, tiempo, personajes y dinero. Todo apagado por defecto.", Page::cheats);
@@ -237,35 +242,35 @@ void Menu::build_main() {
 }
 
 void Menu::build_image() {
-    items_.push_back(pick("Pantalla", s_.window, {{"fullscreen", "Completa"}, {"borderless", "Completa sin cambiar de modo"}, {"window", "Ventana"}}, "Completa usa la resolución de salida. La segunda deja el escritorio como está. F11 cambia en el juego."));
+    items_.push_back(pick("Pantalla", s_.window, {{"fullscreen", "Completa"}, {"borderless", "Sin bordes"}, {"window", "Ventana"}}, "Completa usa la resolución de salida; Sin bordes, la del escritorio. F11 cambia en el juego."));
     items_.push_back(pick("Resolución de salida", s_.output, {{"720", "1280 x 720"}, {"900", "1600 x 900"}, {"1080", "1920 x 1080"}, {"native", "La de la pantalla"}}, "La de la pantalla o la ventana. Si la pantalla no tiene ese modo, se usa el suyo."));
     items_.push_back(pick("Resolución interna", s_.scale, {{"1", "1x"}, {"1.25", "1,25x"}, {"1.5", "1,5x"}, {"1.75", "1,75x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"5", "5x"}, {"6", "6x"}, {"7", "7x"}, {"8", "8x"}},
-                          "Veces la de PS2 (640x448). Independiente de la salida. Necesita reiniciar el juego."));
-    items_.push_back(pick("API gráfica", s_.api, {{"auto", "Automática"}, {"vulkan", "Vulkan"}, {"d3d12", "DirectX 12"}, {"d3d11", "DirectX 11"}},
-                          "Automática: Vulkan, luego DirectX 12, luego 11, según lo que tenga la tarjeta. Las tres dan la misma imagen. Necesita reiniciar el juego."));
+                          "Más alta: más nitidez y más trabajo para la gráfica. No cambia la de salida. Necesita reiniciar el juego."));
+    items_.push_back(pick("Tecnología gráfica", s_.api, {{"auto", "Automática"}, {"vulkan", "Vulkan"}, {"d3d12", "DirectX 12"}, {"d3d11", "DirectX 11"}},
+                          "Automática elige la adecuada para tu gráfica. Las tres dan la misma imagen. Necesita reiniciar el juego."));
     items_.push_back(pick("Escalado a la pantalla", s_.upscale, {{"bilinear", "Bilineal"}, {"fsr", "FSR 1"}, {"lanczos", "Lanczos"}}, "Bilineal: el más ligero. FSR 1 y Lanczos: bordes más definidos, más trabajo para la gráfica. Necesita reiniciar el juego."));
-    items_.push_back(pick("Nitidez", s_.sharpness, {{"off", "No"}, {"soft", "Suave"}, {"medium", "Media"}, {"strong", "Fuerte"}}, "Realce RCAS de FSR. No actúa con el escalado bilineal. Necesita reiniciar el juego."));
-    items_.push_back(toggle("Suavizado de bordes", s_.fxaa, "FXAA. Suaviza también un poco los textos. Necesita reiniciar el juego."));
-    items_.push_back(pick("Formato de imagen", s_.aspect, {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"fill", "Llenar la pantalla"}}, "La consola recibe el formato al arrancar. Si el juego conserva otro ajuste, revisa PANORÁMICO en AJUSTES DE PANTALLA."));
-    items_.push_back(pick("Presentación", s_.present, {{"mailbox", "Sin cortes, sin esperas"}, {"fifo", "Con sincronía vertical"}, {"immediate", "Inmediata (con cortes)"}}, "Recomendada: sin cortes, sin esperas. Necesita reiniciar el juego."));
+    items_.push_back(pick("Nitidez", s_.sharpness, {{"off", "No"}, {"soft", "Suave"}, {"medium", "Media"}, {"strong", "Fuerte"}}, "Realza los detalles. No actúa con el escalado bilineal. Necesita reiniciar el juego."));
+    items_.push_back(toggle("Suavizado de bordes", s_.fxaa, "Suaviza los bordes dentados y, un poco, los textos. Necesita reiniciar el juego."));
+    items_.push_back(pick("Formato de imagen", s_.aspect, {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"fill", "Llenar la pantalla"}}, "16:9 usa la vista ancha del propio juego. Si no cambia, revisa PANORÁMICO en AJUSTES DE PANTALLA."));
+    items_.push_back(pick("Sincronización de imagen", s_.present, {{"mailbox", "Sin cortes, sin esperas"}, {"fifo", "Con sincronía vertical"}, {"immediate", "Inmediata (con cortes)"}}, "Recomendada: sin cortes, sin esperas. Necesita reiniciar el juego."));
     add_back();
 }
 
 void Menu::build_sound() {
     items_.push_back(range("Volumen", s_.volume, 0, 100, 5, " %", ""));
-    items_.push_back(range("Colchón de audio", s_.audio_ms, 20, 200, 5, " ms", "Menos: menor retardo. Más: más margen ante tirones. Necesita reiniciar el juego."));
+    items_.push_back(range("Retardo del sonido", s_.audio_ms, 20, 200, 5, " ms", "Súbelo solo si el sonido se corta. Necesita reiniciar el juego."));
     items_.push_back(toggle("Vibración", s_.rumble, "Actívala también en el juego: OPCIONES, CONFIGURACIÓN DEL MANDO."));
-    items_.push_back(range("Zona muerta del stick", s_.deadzone, 0, 50, 1, " %", ""));
+    items_.push_back(range("Zona muerta del stick", s_.deadzone, 0, 50, 1, " %", "Cuánto hay que mover el stick para que el juego lo note."));
     add_back();
 }
 
 void Menu::build_system() {
-    items_.push_back(pick("Monitor de rendimiento", s_.monitor, {{"off", "No"}, {"fps", "Solo FPS"}, {"full", "Completo"}}, "Se ve sobre el juego. Para medir sin influir, déjalo apagado: el registro se guarda igual."));
+    items_.push_back(pick("Monitor de rendimiento", s_.monitor, {{"off", "No"}, {"fps", "Solo FPS"}, {"full", "Completo"}}, "Muestra sobre el juego los fotogramas por segundo o todas las medidas."));
     items_.push_back(toggle("Modo diagnóstico", s_.diagnostics, "Guarda medidas de cada fotograma en user/diag al salir. Necesita reiniciar el juego."));
-    items_.push_back(toggle("Medidas del renderizador", s_.profile, "IronProfile: una línea de medidas por segundo en user/logs. Apagado no cuesta nada. Necesita reiniciar el juego."));
-    items_.push_back(pick("Instrucciones (ISA)", s_.isa, {{"auto", "Automática"}, {"sse2", "SSE2"}, {"sse41", "SSE4.1"}, {"avx2", "AVX2"}}, "Automática elige la mejor de este procesador. Necesita reiniciar el juego."));
+    if (s_.profile) items_.push_back(toggle("Registro técnico de imagen", s_.profile, "Solo para investigar un problema: escribe medidas mientras juegas. Necesita reiniciar el juego."));
+    if (s_.isa != "auto") items_.push_back(pick("Modo del procesador", s_.isa, {{"auto", "Automática"}, {"sse2", "SSE2"}, {"sse41", "SSE4.1"}, {"avx2", "AVX2"}}, "Automática elige la mejor de este procesador. Necesita reiniciar el juego."));
     items_.push_back(pick("Idioma de la consola", s_.language, {{"en", "English"}, {"es", "Español"}, {"fr", "Français"}, {"de", "Deutsch"}, {"it", "Italiano"}}, "Necesita reiniciar el juego."));
-    items_.push_back(toggle("Arranque rápido", s_.fast_boot, "Pasa StarBlade pulsando START por ti en cuanto el juego lo permite. No: arranque original."));
+    items_.push_back(toggle("Arranque rápido", s_.fast_boot, "Se salta por ti el minijuego StarBlade del principio. No: arranque original."));
     items_.push_back(toggle("Tarjeta de memoria", s_.memory_card, "Tarjeta de 8 MB en la ranura 1, en la carpeta user. Necesita reiniciar el juego."));
     items_.push_back({"Verificar el disco entero", "Compara toda la imagen con el volcado de referencia. Tarda unos segundos.", nullptr, nullptr, [this] { whole_disc(); }});
     add_back();
@@ -485,7 +490,7 @@ void Menu::check_disc_again() {
     if (worker_.joinable()) worker_.join();
     working_ = true;
     worker_ = std::thread([this, iso = s_.iso] {
-        DiscCheck check = iso.empty() ? DiscCheck{false, "Elige la imagen de tu disco de Tekken 5 PAL."} : check_disc(iso);
+        DiscCheck check = iso.empty() ? DiscCheck{false, "Elige la imagen de tu disco de " T5_EDITION_NAME "."} : check_disc(iso);
         const std::lock_guard lock(shared_.m);
         shared_.disc = std::move(check);
         working_ = false;

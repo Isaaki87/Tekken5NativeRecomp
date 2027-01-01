@@ -14,13 +14,13 @@ inline bool configure_video(ps2::Options &options, VideoMode &mode,
     return true;
 }
 
-// SCES_532.02 only. The original screen menu commits a flag and two
+// The original screen menu commits a flag and two
 // projection ratios. The EE ratios are truncated, unlike host float division.
 // Refuse an inconsistent layout before writing any live data. Leave the
 // serialized card buffer and its checksum alone.
 inline int sync_native_aspect(std::uint8_t *ram, std::size_t size, bool wide) {
-    constexpr std::size_t descriptor = 0x403A7C, option = 0x3F8ADB;
-    constexpr std::size_t first = 0x15B7F4, second = 0x15BA10;
+    constexpr std::size_t descriptor = region::kAspectPointer, option = region::kAspectOption;
+    constexpr std::size_t first = region::kAspectFirst, second = region::kAspectSecond;
     constexpr std::uint32_t ratio[] = {0x3FAAAAAA, 0x3FE38E38};
     if (!ram || size < descriptor + 4) return -1;
     auto read = [ram](std::size_t offset) {

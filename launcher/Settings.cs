@@ -14,7 +14,7 @@ namespace T5Launcher
     {
         static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>
         {
-            { "window", "fullscreen" }, { "output", "1080" }, { "scale", "2" }, { "api", "auto" }, { "profile", "0" }, { "aspect", "4:3" }, { "video", "pal50" }, { "upscale", "bilinear" },
+            { "window", "fullscreen" }, { "output", "1080" }, { "scale", "2" }, { "api", "auto" }, { "profile", "0" }, { "aspect", "4:3" }, { "video", "525p" }, { "upscale", "bilinear" },
             { "sharpness", "off" }, { "fxaa", "0" }, { "present", "mailbox" }, { "isa", "auto" }, { "fast_boot", "1" }, { "memory_card", "1" }, { "volume", "100" }, { "audio_ms", "45" },
             { "rumble", "1" }, { "deadzone", "8" }, { "diagnostics", "0" }, { "monitor", "off" },
         };
@@ -33,7 +33,7 @@ namespace T5Launcher
             cheats = new Ini(CheatsFile);
         }
 
-        string CheatsFile { get { return Path.Combine(p.User, "ironcheats.ini"); } }
+        string CheatsFile { get { return Path.Combine(p.Game, "ironcheats.ini"); } }
 
         // tekken5.ini, or what a new install starts with. Bilinear is the choice since v0.2.0 and is written down at once:
         // a file without that line comes from an older version, whose picture was FSR's, and keeps it.
@@ -44,17 +44,26 @@ namespace T5Launcher
             return ini;
         }
 
+        string Default(string key) { return key == "video" ? p.Edition.Video : Defaults[key]; }
+
         public string this[string key]
         {
-            get { return game.Get(key, key == "upscale" ? "fsr" : Defaults[key]); }
+            get
+            {
+                // Until v0.2.0 the file named the disc's interlaced mode, chosen or not: the same rule as host/play/settings.cpp.
+                if (key == "video" && game.Get("video_chosen", "") == "") return p.Edition.Video;
+                return game.Get(key, key == "upscale" ? "fsr" : Default(key));
+            }
             set
             {
                 game = Open(p);  // the game may have written it meanwhile
                 game.Set(key, value);
+                if (key == "video") game.Set("video_chosen", "1");
                 game.Save();
             }
         }
 
+        public bool Changed(string key) { return this[key] != Default(key); }
         public bool On(string key) { return this[key] == "1"; }
         public void Turn(string key, bool on) { this[key] = on ? "1" : "0"; }
 
@@ -64,7 +73,16 @@ namespace T5Launcher
             return int.TryParse(this[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? n : int.Parse(Defaults[key], CultureInfo.InvariantCulture);
         }
 
-        public void Reset() { foreach (var d in Defaults) this[d.Key] = d.Value; }
+        // For another edition's file that is not there yet: everything but the disc and the video mode, which are the edition's.
+        public void CopyTo(Paths to)
+        {
+            var g = GameSettings.Open(to);
+            foreach (var k in game.Keys.Where(k => k != "iso" && k != "video" && k != "video_chosen")) g.Set(k, game.Get(k, ""));
+            g.Set("upscale", this["upscale"]);
+            g.Save();
+        }
+
+        public void Reset() { foreach (var d in Defaults) this[d.Key] = Default(d.Key); }
 
         // ---- IronCheats
         public bool CheatsOn { get { return cheats.Get("enabled", "0") == "1"; } }
@@ -92,8 +110,8 @@ namespace T5Launcher
 
         public CardCopies(Paths p) { this.p = p; }
 
-        public string Card { get { return Path.Combine(p.User, "memcard1.ps2"); } }
-        public string Folder { get { return Path.Combine(p.User, "ironcheats"); } }
+        public string Card { get { return Path.Combine(p.Game, "memcard1.ps2"); } }
+        public string Folder { get { return Path.Combine(p.Game, "ironcheats"); } }
         string Pending { get { return Path.Combine(Folder, "restore.pending"); } }
 
         public static bool Whole(string file)

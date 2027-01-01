@@ -3,6 +3,8 @@
 // What the player chooses, and the one text file it is kept in. No SDL here: names only, so it can be tested alone.
 #pragma once
 
+#include "region/edition.hpp"
+
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -29,7 +31,7 @@ struct Settings {
     std::string api = "auto";            // auto (Vulkan, then Direct3D 12, then 11, by what the card has), vulkan, d3d12, d3d11
     bool profile = false;                // IronProfile: one line of renderer measures a second in user/logs
     std::string aspect = "4:3";          // 4:3, 16:9 (for the game's own wide setting), fill
-    std::string video = "pal50";         // the game's own modes: pal50, pal60, 525p (host/video_mode.hpp)
+    std::string video = "525p";  // progressive in both editions unless the player asks for another; the game's own modes: pal50, pal60, 525p; NTSC-U: ntsc, 525p (host/video_mode.hpp)
     // How the picture is fitted to the screen: bilinear (since v0.2.0, for new installs: a file already written keeps its
     // own), fsr (Lanczos when it shrinks), lanczos.
     std::string upscale = "bilinear";

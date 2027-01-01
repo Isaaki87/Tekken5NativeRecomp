@@ -36,6 +36,7 @@ public:
     bool read_image(std::uint8_t *data, std::uint32_t qwords) override;
     void save(std::vector<std::uint8_t> &out) override;
     void load(const std::vector<std::uint8_t> &data) override;
+    void keep(std::uint32_t slot, bool back) override;
     // Every `every` frames, the composed picture to dir/frame_NNNNN.ppm (same names as the software GS).
     void set_dumps(const std::string &dir, std::uint32_t every) { dir_ = dir, every_ = every; }
     // After each VBlank's drawing, on the thread that draws: the host's chance to show the picture.

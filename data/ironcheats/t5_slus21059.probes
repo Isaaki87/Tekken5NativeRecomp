@@ -1,0 +1,5 @@
+# IronCheats, Tekken 5 NTSC-U (SLUS-21059): the points eerecomp --probes puts in the translated code.
+# Each one is checked against the original instructions at run time (host/ironcheats/t5/t5_cheats.cpp).
+001F59DC
+001F59F0
+0020A224

@@ -89,10 +89,10 @@ endforeach()
 # Files of the playable host: memory card and configuration, without SDL3.
 # IronCheats without the game: rules, values and their file, SaveGuard.
 add_executable(ironcheats_test tests/ironcheats/ironcheats_test.cpp host/ironcheats/core/cheats.cpp host/ironcheats/core/saveguard.cpp host/ironcheats/t5/t5_rules.cpp)
-target_include_directories(ironcheats_test PRIVATE host)
+target_include_directories(ironcheats_test PRIVATE host src)
 add_test(NAME ironcheats COMMAND ironcheats_test ${CMAKE_BINARY_DIR}/ironcheats_test_files)
 add_executable(play_test tests/play/play_test.cpp host/play/card_store.cpp host/play/settings.cpp)
-target_include_directories(play_test PRIVATE host)
+target_include_directories(play_test PRIVATE host src)
 target_link_libraries(play_test PRIVATE Threads::Threads)
 add_test(NAME play_files COMMAND play_test ${CMAKE_BINARY_DIR}/play_test_files)
 find_package(Python3 COMPONENTS Interpreter)
@@ -141,6 +141,13 @@ if(T5_X86)
 endif()
 
 add_executable(runtime_video_test tests/play/runtime_video_test.cpp host/video_mode.cpp)
-target_include_directories(runtime_video_test PRIVATE host)
+target_include_directories(runtime_video_test PRIVATE host src)
 target_include_directories(runtime_video_test SYSTEM PRIVATE ${PS2WR}/runtime/include)
 add_test(NAME runtime_video COMMAND runtime_video_test)
+
+# The NTSC-U edition (src/region/edition.hpp) is chosen at compile time: its own copy of what depends on it.
+add_executable(edition_us_test tests/region/edition_test.cpp host/video_mode.cpp host/play/settings.cpp src/disc/disc.cpp)
+target_compile_definitions(edition_us_test PRIVATE T5_EDITION_US)
+target_include_directories(edition_us_test PRIVATE host src)
+target_include_directories(edition_us_test SYSTEM PRIVATE ${PS2WR}/runtime/include)
+add_test(NAME edition_us COMMAND edition_us_test ${CMAKE_BINARY_DIR}/edition_us_files)

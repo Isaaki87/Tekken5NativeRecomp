@@ -1,0 +1,1179 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7672f1d..9ff3a11 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -43,6 +43,7 @@ add_library(ps2runtime STATIC
+     runtime/src/interp.cpp
+     recomp/r5900.cpp
+     runtime/src/system.cpp
++    runtime/src/rewind.cpp
+     runtime/src/kernel.cpp
+     runtime/src/hw.cpp
+     runtime/src/cop.cpp
+diff --git a/recomp/vurecomp.cpp b/recomp/vurecomp.cpp
+index b07680c..538204b 100644
+--- a/recomp/vurecomp.cpp
++++ b/recomp/vurecomp.cpp
+@@ -16,7 +16,8 @@ namespace fs = std::filesystem;
+ 
+ namespace {
+ 
+-constexpr std::uint32_t kMask = 16383u;
++std::uint32_t kMask = 16383u;  // 4095 with --vu0
++bool g_vu0 = false;
+ constexpr int kAcc = 32;
+ 
+ struct Program {
+@@ -513,6 +514,7 @@ std::string local_registers(std::string o) {
+     o.insert(pipe, "    Vu0Regs r;\n" + declare);
+     replace_all(o, "(Vu0Regs &r, std::uint8_t *mem)", "(Vu0Regs &out, std::uint8_t *mem)");
+     replace_all(o, "vu::interpret(", sync + "vu::interpret(");
++    replace_all(o, "vu::interpret0(", sync + "vu::interpret0(");
+     replace_all(o, "r.tpc = ", sync + "out.tpc = ");
+     return o;
+ }
+@@ -632,7 +634,7 @@ std::string generate(const Program &p, std::string &name) {
+     std::set<int> shadowed;
+     for (std::uint32_t pc : pcs)
+         for (int reg : upper(word(p.code, pc + 4), true).shadow_reads) shadowed.insert(reg);
+-    name = std::format("vu1_{:016X}", p.key);
++    name = std::format("{}_{:016X}", g_vu0 ? "vu0" : "vu1", p.key);
+     std::string o = std::format("void {}(Vu0Regs &r, std::uint8_t *mem) {{\n    FlagPipe fl;\n    fl.start(r);\n    const bool fon = vu::flags_used(1);\n    (void)fon;\n    bool pend = false, pendj = false, ending = false;\n    std::uint32_t jpc = 0;\n    (void)pend;\n    (void)pendj;\n    (void)ending;\n    (void)jpc;\n",
+                                 name);
+     if (!delay.empty()) o += "    std::uint16_t bk = 0, next_bk = 0;\n    unsigned bi = 0;\n    (void)bk;\n    (void)next_bk;\n    (void)bi;\n";
+@@ -715,12 +717,24 @@ std::string generate(const Program &p, std::string &name) {
+         replace_all(o, "vu::kick(", "lz.flush(r); vu::kick(");
+         replace_all(o, "    FlagPipe fl;\n", "    FlagPipe fl;\n    LazyFlags lz;\n");
+     }
++    if (g_vu0) {
++        replace_all(o, "vu::interpret(1, ", "vu::interpret0(");
++        replace_all(o, "qword(mem, ", "qword0(mem, ");
++        // VU0's results are game state: the PS2's own number format, as COP2 has it, not the host's floats VU1's pictures use
++        for (const char *f : {"vaddn", "vsubn", "vmuln", "vmaddn", "vmsubn", "vfix"}) replace_all(o, std::string(f) + "(", "x0::" + std::string(f + 1) + "(");
++        for (const char *f : {"add", "sub", "mul", "madd", "msub"}) replace_all(o, std::string("= ") + f + "(", std::string("= x0::") + f + "(");
++        replace_all(o, "vu::top(1)", "vu::top(0)");
++        replace_all(o, "vu::itop(1)", "vu::itop(0)");
++        replace_all(o, "vu::flags_used(1)", "true");  // the EE reads VU0's flags through COP2: always kept
++    }
+     return local_registers(o);
+ }
+ 
+ }
+ 
+ int main(int argc, char **argv) {
++    if (argc > 3 && std::string(argv[3]) == "--vu0") g_vu0 = true, kMask = 4095u;
++    const std::string pre = g_vu0 ? "vu0_" : "vu1_";
+     if (argc < 3) {
+         std::fprintf(stderr, "usage: vurecomp <recorded programs dir> <out dir>\n");
+         return 1;
+@@ -764,7 +778,7 @@ int main(int argc, char **argv) {
+     std::sort(programs.begin(), programs.end(), [](const Program &a, const Program &b) { return a.key < b.key; });
+     fs::create_directories(out_dir);
+     for (const auto &e : fs::directory_iterator(out_dir))
+-        if (e.path().filename().string().rfind("vu1_", 0) == 0) fs::remove(e.path());
++        if (e.path().filename().string().rfind(pre, 0) == 0) fs::remove(e.path());
+     const std::size_t per_file = 16;
+     std::vector<std::string> names;
+     for (std::size_t first = 0; first < programs.size(); first += per_file) {
+@@ -775,15 +789,16 @@ int main(int argc, char **argv) {
+             names.push_back(name);
+         }
+         text += "}\n";
+-        std::ofstream(out_dir / std::format("vu1_{:03}.cpp", first / per_file)) << text;
++        std::ofstream(out_dir / std::format("{}{:03}.cpp", pre, first / per_file)) << text;
+     }
+     std::string table = "#include \"ps2/vu_ops.hpp\"\n\nnamespace gen {\n";
+     for (const auto &n : names) table += std::format("void {}(ps2::Vu0Regs &r, std::uint8_t *mem);\n", n);
+     table += "\nconst ps2::vu::Program kVuPrograms[] = {\n";
++    if (g_vu0) replace_all(table, "kVuPrograms", "kVu0Programs");
+     for (std::size_t i = 0; i < programs.size(); ++i) table += std::format("    {{0x{:016X}ull, {}}},\n", programs[i].key, names[i]);
+     if (programs.empty()) table += "    {0, nullptr},\n";
+-    table += std::format("}};\n\n}}\n\nvoid register_generated_vu() {{ ps2::vu::register_programs(gen::kVuPrograms, {}u); }}\n", programs.size());
+-    std::ofstream(out_dir / "vu1_table.cpp") << table;
++    table += std::format("}};\n\n}}\n\nvoid register_generated_vu{0}() {{ ps2::vu::register_programs{0}(gen::kVu{0}Programs, {1}u); }}\n", g_vu0 ? "0" : "", programs.size());
++    std::ofstream(out_dir / (pre + "table.cpp")) << table;
+     std::printf("%zu VU1 programs, %zu of them jump targets\n", programs.size(), programs.size() - recorded);
+     return 0;
+ }
+diff --git a/runtime/include/ps2/gs_observer.hpp b/runtime/include/ps2/gs_observer.hpp
+index f62fe45..11fb509 100644
+--- a/runtime/include/ps2/gs_observer.hpp
++++ b/runtime/include/ps2/gs_observer.hpp
+@@ -30,6 +30,8 @@ struct Observer {
+     // Saved states: what the observer needs to go on from here, and back. Nothing: it starts from an empty GS.
+     virtual void save(std::vector<std::uint8_t> &out) { (void)out; }
+     virtual void load(const std::vector<std::uint8_t> &data) { (void)data; }
++    // Rewinding (rewind.hpp): keeps the end of this frame in `slot`, or goes back to it.
++    virtual void keep(std::uint32_t slot, bool back) { (void)slot, (void)back; }
+ };
+ 
+ // replace_raster: the software rasteriser stops drawing (the observer is the renderer and answers
+diff --git a/runtime/include/ps2/memory.hpp b/runtime/include/ps2/memory.hpp
+index 8b34791..a1c67dd 100644
+--- a/runtime/include/ps2/memory.hpp
++++ b/runtime/include/ps2/memory.hpp
+@@ -11,7 +11,16 @@ inline constexpr std::uint32_t kRamSize = 32u << 20;
+ inline constexpr std::uint32_t kScratchpadBase = 0x70000000u;
+ inline constexpr std::uint32_t kScratchpadSize = 16u << 10;
+ 
++// On 64-bit Windows the memories of the EE, the IOP and the sound chip are in one piece at a fixed place, and the system notes which pages are
++// written: that is what rewind.hpp goes back with. Elsewhere they are variables of the program.
++#if defined(_WIN64)
++#define PS2_FIXED_MEMORY 1
++inline constexpr std::uintptr_t kFixedMemory = 0x40000000u;
++inline constexpr std::size_t kFixedMemorySize = 36u << 20;
++[[maybe_unused]] static std::uint8_t *const g_ram = reinterpret_cast<std::uint8_t *>(kFixedMemory);
++#else
+ extern std::uint8_t g_ram[];
++#endif
+ extern std::uint8_t g_spr[];
+ 
+ extern bool g_watch_on;
+diff --git a/runtime/include/ps2/rewind.hpp b/runtime/include/ps2/rewind.hpp
+new file mode 100644
+index 0000000..deacc91
+--- /dev/null
++++ b/runtime/include/ps2/rewind.hpp
+@@ -0,0 +1,40 @@
++// Going back a few frames and running them again with other buttons: what a console needs for a rollback. Nothing of this works, and nothing
++// is paid for, unless at_frame is set. Only on hosts whose system notes the pages that are written (possible()).
++//
++// The caller decides what runs. It works from at_frame, which is called with the console standing between two frames, on the thread of the EE.
++#pragma once
++
++#include <array>
++#include <cstdint>
++#include <functional>
++
++namespace ps2::rewind {
++
++struct Buttons {
++    std::uint16_t buttons = 0;
++    std::array<std::uint8_t, 4> axes{0x80, 0x80, 0x80, 0x80};
++    bool operator==(const Buttons &) const = default;
++};
++
++bool possible();                               // this host can; with the VU1 thread and the GS thread running
++void begin(std::uint32_t frames);              // how many it may have to go back at most. Once, before the first keep()
++extern std::function<void()> at_frame;         // the frame about to run is frame_count()
++void keep();                                   // this moment, to come back to it
++void back(std::uint64_t frame);                // to where keep() was called in that frame
++void give(int pad, const Buttons &b);          // for the frame about to run
++
++// Many games look at the beginning of a frame at the packet of the pad that arrived during the one before. Then the buttons of a frame that has
++// just run are still only in that packet and in its copies, and others can take their place without running it again.
++// reader: where the function of the game's library that looks at the packets goes on once it has asked whether the interrupts are enabled.
++// game: the first of its two packets, which take turns (the other, 80h after). iop: the copies in the IOP's memory.
++struct Places {
++    std::uint32_t reader = 0, game = 0;
++    std::array<std::uint32_t, 4> iop{};
++};
++void watch(int pad, const Places &where);
++bool unread(int pad);                          // the packet of the frame that has just run is there, whole, and the game has not looked at it
++void amend(int pad, const Buttons &now);       // other buttons in it; only if unread()
++
++std::uint64_t hash();                          // of everything that keep() keeps
++
++}
+diff --git a/runtime/include/ps2/state.hpp b/runtime/include/ps2/state.hpp
+index 2ed65e2..1c53e7d 100644
+--- a/runtime/include/ps2/state.hpp
++++ b/runtime/include/ps2/state.hpp
+@@ -56,6 +56,7 @@ public:
+         bytes(s.data(), n);
+     }
+ 
++    bool skip_memory = false;  // the memories of the EE, the IOP and the sound chip are kept apart (rewind.cpp)
+     template <typename T>
+     void vec(std::vector<T> &v) {
+         static_assert(std::is_trivially_copyable_v<T>);
+diff --git a/runtime/include/ps2/vu_ops.hpp b/runtime/include/ps2/vu_ops.hpp
+index 112607d..5002263 100644
+--- a/runtime/include/ps2/vu_ops.hpp
++++ b/runtime/include/ps2/vu_ops.hpp
+@@ -18,6 +18,7 @@ void kick(int unit, std::uint32_t address);
+ std::uint32_t top(int unit);
+ std::uint32_t itop(int unit);
+ void interpret(int unit, std::uint32_t pc);
++void interpret0(std::uint32_t pc);  // VU0, for a program that leaves what was translated
+ 
+ using ProgramFn = void (*)(Vu0Regs &r, std::uint8_t *mem);
+ 
+@@ -27,6 +28,7 @@ struct Program {
+ };
+ 
+ void register_programs(const Program *programs, std::uint32_t count);
++void register_programs0(const Program *programs, std::uint32_t count);  // VU0: its results are game state, so they use the PS2's own arithmetic
+ 
+ // Compiled (AOT) VU1 programs, for a host's statistics: calls that ran a registered program, and the
+ // differential checks against the interpreter that PS2_VU_CHECK=<every n calls> runs (1 = all of them).
+@@ -551,6 +553,21 @@ PS2_VU_INLINE void clip(Vu0Regs &r, const Reg128 &s, std::uint32_t w) {
+     r.clip = ((r.clip << 6) | f) & 0xFFFFFFu;
+ }
+ 
++// VU0 programs: the number format of the PS2, as COP2 has it, and not the floats of the host that the pictures of VU1 can use.
++namespace x0 {
++PS2_VU_INLINE v4u fix(v4u x) { return x; }
++PS2_VU_INLINE v4u addn(v4u a, v4u b) { return (v4u)vu::wide::add((vu::wide::u4)a, (vu::wide::u4)b); }
++PS2_VU_INLINE v4u subn(v4u a, v4u b) { return addn(a, b ^ 0x80000000u); }
++PS2_VU_INLINE v4u muln(v4u a, v4u b) { return (v4u)vu::wide::mul((vu::wide::u4)a, (vu::wide::u4)b); }
++PS2_VU_INLINE v4u maddn(v4u acc, v4u a, v4u b) { return addn(acc, muln(a, b)); }
++PS2_VU_INLINE v4u msubn(v4u acc, v4u a, v4u b) { return addn(acc, muln(a, b) ^ 0x80000000u); }
++PS2_VU_INLINE std::uint32_t add(std::uint32_t a, std::uint32_t b) { return fp::add(a, b); }
++PS2_VU_INLINE std::uint32_t sub(std::uint32_t a, std::uint32_t b) { return fp::sub(a, b); }
++PS2_VU_INLINE std::uint32_t mul(std::uint32_t a, std::uint32_t b) { return fp::mul(a, b); }
++PS2_VU_INLINE std::uint32_t madd(std::uint32_t acc, std::uint32_t a, std::uint32_t b) { return fp::add(acc, fp::mul(a, b)); }
++PS2_VU_INLINE std::uint32_t msub(std::uint32_t acc, std::uint32_t a, std::uint32_t b) { return fp::sub(acc, fp::mul(a, b)); }
++}
++
+ struct FlagPipe {
+     std::uint32_t t = 16;
+     // Cycles spent waiting on results (stall()), which the clip flags count
+@@ -639,6 +656,7 @@ struct FlagPipe {
+ };
+ 
+ PS2_VU_INLINE std::uint8_t *qword(std::uint8_t *mem, std::uint32_t index) { return mem + (index & 1023u) * 16u; }
++PS2_VU_INLINE std::uint8_t *qword0(std::uint8_t *mem, std::uint32_t index) { return mem + (index & 255u) * 16u; }
+ PS2_VU_INLINE void set_vi(Vu0Regs &r, unsigned i, std::uint32_t v) {
+     if (i) r.vi[i] = static_cast<std::uint16_t>(v);
+ }
+diff --git a/runtime/src/gs/gif.cpp b/runtime/src/gs/gif.cpp
+index ddd3d0b..0c81d98 100644
+--- a/runtime/src/gs/gif.cpp
++++ b/runtime/src/gs/gif.cpp
+@@ -8,6 +8,7 @@
+ #include "ps2/state.hpp"
+ 
+ #include <algorithm>
++#include <array>
+ #include <cstdio>
+ #include <cstring>
+ #include <vector>
+@@ -342,4 +343,27 @@ void state(ps2::state::Stream &s) {
+     s.pod(g_scan);
+ }
+ 
++void ee_state(ps2::state::Stream &s) { s.pod(g_stat), s.pod(g_scan); }
++
++namespace {
++template <typename T> void keep_in(std::vector<T> &all, std::uint32_t slot, bool back, T &now) {
++    if (all.size() <= slot) all.resize(slot + 1u);
++    if (back) now = all[slot];
++    else all[slot] = now;
++}
++}
++void keep_vu_side(std::uint32_t slot, bool back) {
++    static std::vector<Path> scans;
++    static std::vector<Held> held;
++    keep_in(scans, slot, back, g_vu_scan);
++    keep_in(held, slot, back, g_held);
++}
++void keep_drawing(std::uint32_t slot, bool back) {
++    using Paths = std::array<Path, std::extent_v<decltype(g_paths)>>;
++    static std::vector<Paths> kept;
++    if (kept.size() <= slot) kept.resize(slot + 1u);
++    if (back) std::copy(kept[slot].begin(), kept[slot].end(), g_paths);
++    else std::copy(std::begin(g_paths), std::end(g_paths), kept[slot].begin());
++}
++
+ }
+diff --git a/runtime/src/gs/gif.hpp b/runtime/src/gs/gif.hpp
+index 6ef5e1a..5f9b93b 100644
+--- a/runtime/src/gs/gif.hpp
++++ b/runtime/src/gs/gif.hpp
+@@ -9,6 +9,10 @@ class Stream;
+ namespace ps2::gif {
+ 
+ void state(ps2::state::Stream &s);
++// rewind.cpp: the part of each thread. The last two keep theirs in `slot`, or bring it back.
++void ee_state(ps2::state::Stream &s);
++void keep_vu_side(std::uint32_t slot, bool back);
++void keep_drawing(std::uint32_t slot, bool back);
+ 
+ void reset();
+ void stats();
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index caa77d3..e785f13 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -1093,6 +1093,13 @@ void vblank(bool start) {
+     }
+ }
+ 
++void ee_state(ps2::state::Stream &s) {
++    for (auto *r : {&g_pmode, &g_smode1, &g_smode2, &g_srfsh, &g_synch1, &g_synch2, &g_syncv}) s.pod(*r);
++    s.pod(g_dispfb), s.pod(g_display);
++    for (auto *r : {&g_extbuf, &g_extdata, &g_extwrite, &g_bgcolor, &g_csr, &g_imr, &g_busdir, &g_siglblid}) s.pod(*r);
++    s.pod(g_finish_pending), s.pod(g_odd_field), s.pod(g_shadow);
++}
++
+ bool interlaced_odd_field() { return g_odd_field; }
+ 
+ void set_observer(Observer *o, bool replace_raster) {
+@@ -1317,6 +1324,11 @@ Rendered render_pending(const std::function<void(const DisplayRegs &)> &on_prese
+             break;
+         }
+         case queue::kState: serve_state(payload); break;
++        case queue::kKeep:
++        case queue::kBack:
++            gif::keep_drawing(h.arg0, h.type == queue::kBack);
++            if (g_observer) g_observer->keep(h.arg0, h.type == queue::kBack);
++            break;
+         case queue::kDownload: {
+             std::uintptr_t target;
+             std::memcpy(&target, payload, sizeof target);
+diff --git a/runtime/src/gs/gs.hpp b/runtime/src/gs/gs.hpp
+index b1e9c0d..6848c8f 100644
+--- a/runtime/src/gs/gs.hpp
++++ b/runtime/src/gs/gs.hpp
+@@ -49,6 +49,7 @@ std::uint8_t *memory();
+ 
+ void init();
+ void state(ps2::state::Stream &s);
++void ee_state(ps2::state::Stream &s);  // rewind.cpp: what the EE sees of it
+ void reset();
+ void write(std::uint32_t reg, std::uint64_t value);
+ void signal(std::uint32_t reg, std::uint64_t value);
+diff --git a/runtime/src/gs/queue.hpp b/runtime/src/gs/queue.hpp
+index 3573448..757b116 100644
+--- a/runtime/src/gs/queue.hpp
++++ b/runtime/src/gs/queue.hpp
+@@ -11,7 +11,7 @@
+ 
+ namespace ps2::gs::queue {
+ 
+-enum Type : std::uint32_t { kWrap, kGif, kGifReset, kReset, kSoftReset, kVblank, kPresent, kDownload, kVif1, kVif1Write, kVuReset, kState, kVuFence, kDownloadAsync, kPath3Idle, kPrivileged, kSetCrt, kStop };
++enum Type : std::uint32_t { kWrap, kGif, kGifReset, kReset, kSoftReset, kVblank, kPresent, kDownload, kVif1, kVif1Write, kVuReset, kState, kVuFence, kDownloadAsync, kPath3Idle, kPrivileged, kSetCrt, kStop, kKeep, kBack };
+ 
+ enum class Role { Emulation, Vu, Render };
+ 
+diff --git a/runtime/src/iop/cpu.cpp b/runtime/src/iop/cpu.cpp
+index da4b3e4..9bc058c 100644
+--- a/runtime/src/iop/cpu.cpp
++++ b/runtime/src/iop/cpu.cpp
+@@ -8,7 +8,9 @@
+ 
+ namespace ps2::iop {
+ 
++#ifndef PS2_FIXED_MEMORY
+ alignas(64) std::uint8_t g_ram[kRamSize + 16];
++#endif
+ Cpu g_cpu;
+ 
+ namespace {
+diff --git a/runtime/src/iop/iop.hpp b/runtime/src/iop/iop.hpp
+index 2b2c2d3..4481540 100644
+--- a/runtime/src/iop/iop.hpp
++++ b/runtime/src/iop/iop.hpp
+@@ -1,5 +1,7 @@
+ #pragma once
+ 
++#include "ps2/memory.hpp"
++
+ #include <cstdint>
+ #include <cstring>
+ #include <functional>
+@@ -18,7 +20,11 @@ inline constexpr std::uint32_t kRamSize = 2u << 20;
+ inline constexpr std::uint32_t kClockDivider = 8;
+ inline constexpr std::uint32_t kHleOpcode = 0x3Fu;
+ 
++#ifdef PS2_FIXED_MEMORY
++[[maybe_unused]] static std::uint8_t *const g_ram = reinterpret_cast<std::uint8_t *>(kFixedMemory + (32u << 20));
++#else
+ extern std::uint8_t g_ram[];
++#endif
+ 
+ struct Cpu {
+     std::uint32_t r[32];
+diff --git a/runtime/src/iop/kernel.cpp b/runtime/src/iop/kernel.cpp
+index 1f9cc07..81baf33 100644
+--- a/runtime/src/iop/kernel.cpp
++++ b/runtime/src/iop/kernel.cpp
+@@ -890,7 +890,7 @@ namespace ps2::iop {
+ void state(ps2::state::Stream &s) {
+     s.tag("iop");
+     s.pod(g_cpu);
+-    s.bytes(g_ram, kRamSize);
++    if (!s.skip_memory) s.bytes(g_ram, kRamSize);
+     kernel::state(s);
+     kernel::libs_state(s);
+     kernel::cdvd_state(s);
+diff --git a/runtime/src/iop/sif.cpp b/runtime/src/iop/sif.cpp
+index 1fea810..b729579 100644
+--- a/runtime/src/iop/sif.cpp
++++ b/runtime/src/iop/sif.cpp
+@@ -1,6 +1,7 @@
+ #include "sif.hpp"
+ 
+ #include "../hw.hpp"
++#include "../rewind_side.hpp"
+ #include "iop.hpp"
+ #include "io.hpp"
+ #include "kernel.hpp"
+@@ -464,6 +465,7 @@ void install_iop_side() {
+             }
+             std::memcpy(g_ram + (dst & (kRamSize - 1)), iop::ram_ptr(src), std::min(size, kRamSize - (dst & (kRamSize - 1))));
+             watch_span(dst, std::min(size, kRamSize - (dst & (kRamSize - 1))), "sif:iop_dma");
++            if (rewind::g_reader) rewind::packet_landed(dst, size);
+         }
+         c.r[2] = g_iop_dma_id++;
+         if (callback) iop::kernel::schedule(iop::kernel::now() + 32, iop::kernel::Job{iop::kernel::kJobSifDmaCallback, callback, data});
+@@ -1008,6 +1010,8 @@ void state(ps2::state::Stream &s) {
+     s.pod(g_finish_stub);
+     s.pod(g_iop_dma_id);
+     s.pod(g_ee_dma_id);
++    if (s.version() >= 11) s.pod(g_ee_dma_done);
++    else if (s.loading()) g_ee_dma_done = 0;
+     s.pod(g_fileio_async);
+     s.pod(g_fileio_result);
+     if (s.version() >= 9) s.pod(g_exec_stub);
+diff --git a/runtime/src/iop/spu2.cpp b/runtime/src/iop/spu2.cpp
+index 17847db..c785199 100644
+--- a/runtime/src/iop/spu2.cpp
++++ b/runtime/src/iop/spu2.cpp
+@@ -5,6 +5,7 @@
+ #include "kernel.hpp"
+ 
+ #include "ps2/state.hpp"
++#include "ps2/memory.hpp"
+ #include "ps2/system.hpp"
+ 
+ #include <algorithm>
+@@ -14,6 +15,7 @@
+ #include <cmath>
+ #include <cstring>
+ #include <deque>
++#include <stdexcept>
+ #include <vector>
+ 
+ namespace ps2::iop::spu2 {
+@@ -92,7 +94,11 @@ struct Core {
+     Reverb rev;
+ };
+ 
+-std::vector<std::uint16_t> g_ram(kRamWords);
++#ifdef PS2_FIXED_MEMORY
++std::uint16_t *const g_ram = reinterpret_cast<std::uint16_t *>(kFixedMemory + (34u << 20));
++#else
++alignas(64) std::uint16_t g_ram[kRamWords];
++#endif
+ Core g_cores[2];
+ std::uint32_t g_statx_settling[2] = {};
+ bool g_block_end[2][24][2];
+@@ -700,7 +706,7 @@ void reset() {
+         tick();
+         add_subsystem_ns(Subsystem::spu2, static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()));
+     });
+-    std::fill(g_ram.begin(), g_ram.end(), 0);
++    std::fill(g_ram, g_ram + kRamWords, std::uint16_t{0});
+     for (Core &k : g_cores) k = Core{};
+     std::memset(g_block_end, 0, sizeof g_block_end);
+     std::memset(g_block_mute, 0, sizeof g_block_mute);
+@@ -711,7 +717,7 @@ void reset() {
+     g_tick_pending = false;
+ }
+ 
+-std::uint16_t *ram() { return g_ram.data(); }
++std::uint16_t *ram() { return g_ram; }
+ 
+ std::uint32_t read(std::uint32_t a, unsigned size) {
+     keep_ticking();
+@@ -787,6 +793,11 @@ void dump_voices() {
+         }
+ }
+ 
++std::size_t recorded() { return g_audio.size(); }
++void forget_recorded(std::size_t from) {
++    if (from < g_audio.size()) g_audio.resize(from);
++}
++
+ void dump_audio(const char *path) {
+     std::FILE *f = std::fopen(path, "wb");
+     if (!f) return;
+@@ -804,7 +815,12 @@ namespace ps2::iop::spu2 {
+ 
+ void state(ps2::state::Stream &s) {
+     s.tag("spu2");
+-    s.vec(g_ram);
++    if (s.version() >= 11) s.pod(g_statx_settling);
++    else if (s.loading()) g_statx_settling[0] = g_statx_settling[1] = 0;
++    if (!s.skip_memory) {
++        if (s.count(kRamWords) != kRamWords) throw std::runtime_error("SPU2 memory of another size");
++        s.bytes(g_ram, kRamWords * 2u);
++    }
+     for (Core &k : g_cores) {
+         s.pod(k.voices);
+         if (s.loading())
+diff --git a/runtime/src/iop/spu2.hpp b/runtime/src/iop/spu2.hpp
+index 2b98dd7..1008a72 100644
+--- a/runtime/src/iop/spu2.hpp
++++ b/runtime/src/iop/spu2.hpp
+@@ -10,6 +10,8 @@ class Stream;
+ namespace ps2::iop::spu2 {
+ 
+ void state(ps2::state::Stream &s);
++std::size_t recorded();                // samples in the recording (PS2_DUMP_AUDIO)
++void forget_recorded(std::size_t from);  // what was made in frames that have not happened
+ 
+ void reset();
+ std::uint16_t *ram();
+diff --git a/runtime/src/kernel.cpp b/runtime/src/kernel.cpp
+index 2fd1181..102198d 100644
+--- a/runtime/src/kernel.cpp
++++ b/runtime/src/kernel.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "hw.hpp"
+ #include "iop/sif.hpp"
++#include "rewind_side.hpp"
+ #include "ps2/diagnostics.hpp"
+ #include "ps2/generated.hpp"
+ #include "ps2/memory.hpp"
+@@ -894,6 +895,7 @@ namespace ps2 {
+ void syscall(Cpu &c, std::uint32_t pc) { kernel::handle_syscall(c, pc); }
+ 
+ std::uint32_t mfc0(Cpu &c, std::uint32_t reg, std::uint32_t) {
++    if (rewind::g_reader && c.r[31].w[0] == rewind::g_reader) [[unlikely]] rewind::looked(c.r[17].w[0]);
+     switch (reg) {
+     case 9: return static_cast<std::uint32_t>(now());
+     case 12: return c.cop0[12];
+diff --git a/runtime/src/memory.cpp b/runtime/src/memory.cpp
+index 4d5ec1f..37b36fa 100644
+--- a/runtime/src/memory.cpp
++++ b/runtime/src/memory.cpp
+@@ -8,9 +8,31 @@
+ #include <cstdlib>
+ #include <cstring>
+ 
++#ifdef PS2_FIXED_MEMORY
++#define WIN32_LEAN_AND_MEAN
++#define NOMINMAX
++#include <windows.h>
++#pragma init_seg(lib)
++#endif
++
+ namespace ps2 {
+ 
++#ifdef PS2_FIXED_MEMORY
++namespace {
++// Before any other variable of the program that could ask for memory. Nothing else of a 64-bit program lives there; if something did, it says so.
++struct Memory {
++    Memory() {
++        if (VirtualAlloc(reinterpret_cast<void *>(kFixedMemory), kFixedMemorySize + 65536u, MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH, PAGE_READWRITE)) return;
++        std::fprintf(stderr, "[ee] the memory at 0x40000000 is taken by another program in this process (error %lu)\n", GetLastError());
++        if (!std::getenv("T5_NO_DIALOGS"))
++            MessageBoxW(nullptr, L"Another program (an overlay or a security tool) is using the memory this game needs. Close it and start the game again.", nullptr, MB_ICONERROR);
++        ExitProcess(3);
++    }
++} g_memory;
++}
++#else
+ alignas(64) std::uint8_t g_ram[kRamSize + 64];
++#endif
+ alignas(64) std::uint8_t g_spr[kScratchpadSize];
+ alignas(64) std::uint8_t g_vu0_code[4096];
+ alignas(64) std::uint8_t g_vu0_mem[4096];
+diff --git a/runtime/src/rewind.cpp b/runtime/src/rewind.cpp
+new file mode 100644
+index 0000000..468828d
+--- /dev/null
++++ b/runtime/src/rewind.cpp
+@@ -0,0 +1,247 @@
++#include "ps2/rewind.hpp"
++
++#include "gs/queue.hpp"
++#include "iop/iop.hpp"
++#include "iop/sio2.hpp"
++#include "iop/spu2.hpp"
++#include "ps2/cpu.hpp"
++#include "ps2/memory.hpp"
++#include "ps2/state.hpp"
++#include "ps2/system.hpp"
++#include "rewind_side.hpp"
++
++#include <algorithm>
++#include <cstdio>
++#include <cstring>
++#include <stdexcept>
++#include <vector>
++
++#ifdef PS2_FIXED_MEMORY
++#define WIN32_LEAN_AND_MEAN
++#define NOMINMAX
++#include <windows.h>
++#endif
++
++namespace ps2::rewind {
++
++std::function<void()> at_frame;
++std::uint32_t g_reader = 0;
++
++#ifdef PS2_FIXED_MEMORY
++namespace {
++
++// The three memories are in one piece: the EE's 32 MB, the IOP's 2 and the sound chip's 2. Of them only the pages written are kept: the system
++// says which (no exceptions, no second copy of the rest). Everything else of the console is written whole, as in a saved state.
++std::uint8_t *const kBase = reinterpret_cast<std::uint8_t *>(kFixedMemory);
++constexpr std::size_t kSpan = kFixedMemorySize, kPage = 4096;
++
++struct Kept : state::Stream {
++    explicit Kept(std::vector<std::uint8_t> &b, bool save) : Stream(save), b_(b) { set_version(kVersion), skip_memory = true; }
++    void bytes(void *d, std::size_t n) override {
++        if (!n) return;
++        if (saving()) {
++            if (b_.size() < at + n) b_.resize((at + n) * 2);
++            std::memcpy(b_.data() + at, d, n);
++        } else {
++            if (b_.size() < at + n) throw std::runtime_error("rewind: nothing kept there");
++            std::memcpy(d, b_.data() + at, n);
++        }
++        at += n;
++    }
++    std::size_t at = 0;
++
++private:
++    static constexpr std::uint32_t kVersion = ~0u;  // the newest of every part; never leaves this memory
++    std::vector<std::uint8_t> &b_;
++};
++
++struct Pad {
++    Places at;
++    bool on = false, landed = false, read = false;
++    std::uint32_t half = 0;
++    Buttons given;
++    std::uint64_t looked_at = 0;
++};
++Pad g_pads[2];
++constexpr std::uint64_t kLook = 4096;  // cycles the game's function takes at most, and more: what lands so soon after it began counts as seen
++
++struct Slot {
++    std::uint64_t frame = ~0ull;
++    std::vector<std::uint8_t> rest;      // everything but the three memories
++    std::vector<std::uint32_t> pages;    // those written from this moment to the next kept one, and what they had
++    std::vector<std::uint8_t> old;
++    std::size_t sound = 0;
++    std::array<Pad, 2> pads;
++};
++std::vector<Slot> g_slots;
++Slot *g_open = nullptr;                  // the newest: what is written now belongs to it
++std::uint8_t *g_mirror = nullptr;        // the three memories as they were at the last keep()
++std::vector<void *> g_written;
++
++std::size_t take_written() {
++    ULONG_PTR n = g_written.size();
++    DWORD size = 0;
++    if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, kBase, kSpan, g_written.data(), &n, &size)) {
++        halt("rewind: the system does not say which pages were written");
++        return 0;
++    }
++    return n;
++}
++std::size_t place(void *page) { return static_cast<std::size_t>(static_cast<std::uint8_t *>(page) - kBase); }
++
++std::array<std::uint8_t, 6> written(const Buttons &b) {
++    const auto raw = static_cast<std::uint16_t>(~b.buttons);
++    return {static_cast<std::uint8_t>(raw), static_cast<std::uint8_t>(raw >> 8), b.axes[0], b.axes[1], b.axes[2], b.axes[3]};
++}
++template <typename F> void each_copy(const Pad &p, F f) {
++    f(g_ram + p.at.game + p.half + 2);
++    for (const std::uint32_t at : p.at.iop) f(iop::g_ram + at);
++}
++
++std::uint64_t mix(const std::uint8_t *p, std::size_t n, std::uint64_t h) {
++    for (std::size_t i = 0; i + 8 <= n; i += 8) {
++        std::uint64_t v;
++        std::memcpy(&v, p + i, 8);
++        h = (h ^ v) * 0x9E3779B97F4A7C15ull;
++        h ^= h >> 29;
++    }
++    return h;
++}
++
++}
++
++bool possible() {
++    void *page = nullptr;
++    ULONG_PTR n = 1;
++    DWORD size = 0;
++    return !GetWriteWatch(0, kBase, kPage, &page, &n, &size) && size == kPage;
++}
++
++void begin(std::uint32_t frames) {
++    if (!g_mirror) g_mirror = static_cast<std::uint8_t *>(VirtualAlloc(nullptr, kSpan, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
++    if (!g_mirror) return halt("rewind: no memory");
++    g_written.resize(kSpan / kPage);
++    g_slots.clear();
++    g_slots.resize(frames + 1);
++    g_open = nullptr;
++}
++
++void keep() {
++    Slot &s = g_slots[frame_count() % g_slots.size()];
++    gs::queue::vu().post(gs::queue::kKeep, static_cast<std::uint32_t>(frame_count() % g_slots.size()), 0, nullptr, 0);
++    Kept w(s.rest, true);
++    ee_state(w);
++    const std::size_t n = take_written();
++    if (g_open) {
++        for (std::size_t i = 0; i < n; ++i) {
++            const std::size_t at = place(g_written[i]);
++            if (!std::memcmp(kBase + at, g_mirror + at, kPage)) continue;  // the same again
++            const std::size_t to = g_open->pages.size() * kPage;
++            if (g_open->old.size() < to + kPage) g_open->old.resize((to + kPage) * 2);
++            std::memcpy(g_open->old.data() + to, g_mirror + at, kPage);
++            std::memcpy(g_mirror + at, kBase + at, kPage);
++            g_open->pages.push_back(static_cast<std::uint32_t>(at / kPage));
++        }
++    } else std::memcpy(g_mirror, kBase, kSpan);
++    s.pages.clear();
++    s.frame = frame_count();
++    s.sound = iop::spu2::recorded();
++    s.pads = {g_pads[0], g_pads[1]};
++    g_open = &s;
++}
++
++void back(std::uint64_t frame) {
++    Slot &s = g_slots[frame % g_slots.size()];
++    if (s.frame != frame) return halt("rewind: that frame was not kept");
++    for (std::size_t i = 0, n = take_written(); i < n; ++i) {
++        const std::size_t at = place(g_written[i]);
++        std::memcpy(kBase + at, g_mirror + at, kPage);
++    }
++    for (std::uint64_t k = frame_count(); k-- > frame;) {
++        Slot &l = g_slots[k % g_slots.size()];
++        if (l.frame != k) continue;
++        for (std::size_t i = 0; i < l.pages.size(); ++i) {
++            const std::size_t at = static_cast<std::size_t>(l.pages[i]) * kPage;
++            std::memcpy(kBase + at, l.old.data() + i * kPage, kPage);
++            std::memcpy(g_mirror + at, l.old.data() + i * kPage, kPage);
++        }
++        if (k > frame) l.frame = ~0ull;  // those have not happened
++    }
++    (void)take_written();
++    s.pages.clear();
++    g_open = &s;
++    gs::queue::vu().post(gs::queue::kBack, static_cast<std::uint32_t>(frame % g_slots.size()), 0, nullptr, 0);
++    Kept r(s.rest, false);
++    ee_state(r);
++    iop::spu2::forget_recorded(s.sound);
++    for (std::size_t i = 0; i < 2; ++i) g_pads[i] = s.pads[i], g_pads[i].looked_at = 0;
++}
++
++std::uint64_t hash() {
++    static std::vector<std::uint8_t> b;
++    Kept w(b, true);
++    ee_state(w);
++    return mix(kBase, kSpan, mix(b.data(), w.at, 1));
++}
++
++void turn() {
++    at_frame();
++    for (Pad &p : g_pads) p.landed = p.read = false;
++}
++
++void packet_landed(std::uint32_t dst, std::uint32_t size) {
++    dst &= kRamSize - 1;
++    for (Pad &p : g_pads)
++        if (p.on && size == 0x80 && (dst & ~0x80u) == p.at.game) p.landed = true, p.read = now() - p.looked_at < kLook, p.half = dst & 0x80u;
++}
++
++// The game's library looks at the packets in one function, which begins by asking whether the interrupts are enabled: who asks is known. A
++// packet that comes before it, in the same frame, or while it runs counts as seen.
++void looked(std::uint32_t pad) {
++    Pad &p = g_pads[pad & 1u];
++    p.looked_at = now();
++    if (p.landed) p.read = true;
++}
++
++void give(int pad, const Buttons &b) {
++    g_pads[pad].given = b;
++    iop::sio2::set_buttons(pad, b.buttons);
++    for (int a = 0; a < 4; ++a) iop::sio2::set_axis(pad, a, b.axes[static_cast<std::size_t>(a)]);
++}
++
++void watch(int pad, const Places &where) {
++    g_reader = where.reader;
++    g_pads[pad].at = where, g_pads[pad].on = true;
++}
++
++bool unread(int pad) {
++    const Pad &p = g_pads[pad];
++    if (!p.on || !p.landed || p.read) return false;
++    bool same = true;
++    each_copy(p, [&, w = written(p.given)](const std::uint8_t *at) { same &= (at[-1] == 0x73 || at[-1] == 0x5A) && !std::memcmp(at, w.data(), w.size()); });
++    return same;
++}
++
++void amend(int pad, const Buttons &now) {
++    give(pad, now);
++    each_copy(g_pads[pad], [w = written(now)](std::uint8_t *at) { std::memcpy(at, w.data(), w.size()); });
++}
++
++#else  // no record of the pages written on this host
++
++bool possible() { return false; }
++void begin(std::uint32_t) {}
++void keep() {}
++void back(std::uint64_t) {}
++void give(int, const Buttons &) {}
++void watch(int, const Places &) {}
++bool unread(int) { return false; }
++void amend(int, const Buttons &) {}
++std::uint64_t hash() { return 0; }
++void turn() {}
++void packet_landed(std::uint32_t, std::uint32_t) {}
++void looked(std::uint32_t) {}
++
++#endif
++
++}
+diff --git a/runtime/src/rewind_side.hpp b/runtime/src/rewind_side.hpp
+new file mode 100644
+index 0000000..b8c0cb5
+--- /dev/null
++++ b/runtime/src/rewind_side.hpp
+@@ -0,0 +1,18 @@
++// What the rest of the console tells rewind.cpp, and what it asks of it.
++#pragma once
++
++#include <cstdint>
++
++namespace ps2::state {
++class Stream;
++}
++
++namespace ps2::rewind {
++
++extern std::uint32_t g_reader;  // 0: nobody is asking
++void ee_state(state::Stream &s);  // all that the EE's thread has, but the three memories (system.cpp)
++void turn();
++void packet_landed(std::uint32_t dst, std::uint32_t size);
++void looked(std::uint32_t pad);
++
++}
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 474020c..67a0069 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -12,8 +12,10 @@
+ #include "ipu/ipu.hpp"
+ #include "ps2/disc.hpp"
+ #include "kernel.hpp"
++#include "rewind_side.hpp"
+ #include "ps2/generated.hpp"
+ #include "ps2/memory.hpp"
++#include "ps2/rewind.hpp"
+ #include "ps2/state.hpp"
+ #include "ps2/state_request.hpp"
+ #include "ps2/system.hpp"
+@@ -164,6 +166,7 @@ void apply_patches(bool boot) {
+ }
+ 
+ std::atomic<const char *> g_thread_fault{nullptr};
++bool g_turn = false;  // a frame has ended and rewind::at_frame has to be called
+ 
+ void vblank() {
+     ++g_frames;
+@@ -172,6 +175,7 @@ void vblank() {
+     apply_presses();
+     apply_patches(false);
+     if (g_options.on_vblank) g_options.on_vblank();
++    if (rewind::at_frame) g_turn = true;
+     iop::sio2::flush_cards();
+     if (g_options.trace_iop_modules && g_frames % 25 == 0) std::fprintf(stderr, "[frame] %llu prims %llu\n", static_cast<unsigned long long>(g_frames), static_cast<unsigned long long>(gs::primitives_drawn()));
+     if (!g_options.frames_dir.empty() && g_options.frame_every && g_frames % g_options.frame_every == 0) dump_frame();
+@@ -245,7 +249,7 @@ std::uint64_t scheduled_at(int event) {
+ bool preempt(Cpu &c) {
+     run_due_events();
+     refill(c);
+-    return g_halted || g_state_request || g_state_operation.load(std::memory_order_relaxed) || kernel::must_unwind();
++    return g_halted || g_state_request || g_turn || g_state_operation.load(std::memory_order_relaxed) || kernel::must_unwind();
+ }
+ 
+ void thread_fault(const char *reason) {
+@@ -277,8 +281,8 @@ std::uint32_t video_options() { return g_video_options.load(std::memory_order_re
+ namespace {
+ 
+ constexpr char kStateMagic[8] = {'P', 'S', '2', 'S', 'T', 'A', 'T', 'E'};
+-// Version 7 adds the retained INTC latch and i.Link PHY register state.
+-constexpr std::uint32_t kStateVersion = 10;
++// Version 7 adds the retained INTC latch and i.Link PHY register state; 11, when the last DMA to the IOP ends and the settling of STATX.
++constexpr std::uint32_t kStateVersion = 11;
+ 
+ std::function<void()> event_action(int id, std::uint64_t at) {
+     if (id == hw::kEventVblank) return vblank;
+@@ -342,6 +346,18 @@ void machine_state(state::Stream &s) {
+ 
+ }
+ 
++void rewind::ee_state(state::Stream &s) {
++    s.pod(g_cpu);
++    s.bytes(g_spr, kScratchpadSize);
++    s.pod(g_base), s.pod(g_given), s.pod(g_frames), s.pod(g_iop_synced), s.pod(g_options.pal);
++    s.vec(g_events, [&s](Event &e) {
++        s.pod(e.id);
++        s.pod(e.at);
++        if (s.loading()) e.action = event_action(e.id, e.at);
++    });
++    kernel::state(s), hw::state(s), dmac::state(s), vif::ee_state(s), vu::ee_state(s), ipu::state(s), gs::ee_state(s), gif::ee_state(s), iop::state(s), sif::state(s);
++}
++
+ bool save_state(const std::string &path) {
+     try {
+         state::Writer w;
+@@ -557,6 +573,15 @@ int run() {
+             save_state(g_options.save_state_path);
+         }
+         c.pc &= ~kUnwind;
++        if (g_turn) {
++            g_turn = false;
++            try {
++                rewind::turn();
++            } catch (const std::exception &e) {
++                halt(e.what());
++            }
++            if (g_halted) break;
++        }
+         run_due_events();
+         kernel::service(c);
+         if (g_halted) break;
+@@ -648,6 +673,15 @@ void run_vu_thread(bool render) {
+                 g_vu_fence.fetch_add(1);
+                 gs::queue::notify(g_vu_fence);
+                 break;
++            case gs::queue::kKeep:
++            case gs::queue::kBack: {
++                const bool back = h.type == gs::queue::kBack;
++                vif::keep_vu_side(h.arg0, back);
++                gif::keep_vu_side(h.arg0, back);
++                vu::keep_vu1(h.arg0, back);
++                gs::queue::render().post(static_cast<gs::queue::Type>(h.type), h.arg0, 0, nullptr, 0);
++                break;
++            }
+             case gs::queue::kStop:
+                 in.pop(h);
+                 return;
+diff --git a/runtime/src/vif.cpp b/runtime/src/vif.cpp
+index 4a8bca5..0922631 100644
+--- a/runtime/src/vif.cpp
++++ b/runtime/src/vif.cpp
+@@ -569,9 +569,9 @@ void write(int unit, std::uint32_t reg, std::uint32_t value) {
+ 
+ namespace ps2::vif {
+ 
+-void state(ps2::state::Stream &s) {
+-    s.tag("vif");
+-    for (Unit *u : {&g_units[0], &g_units[1], &g_vu_side}) {
++namespace {
++void units(ps2::state::Stream &s, std::initializer_list<Unit *> which) {
++    for (Unit *u : which) {
+         s.pod(u->stat);
+         s.pod(u->err);
+         s.pod(u->mark);
+@@ -593,5 +593,18 @@ void state(ps2::state::Stream &s) {
+         s.vec(u->pending);
+     }
+ }
++}
++
++void state(ps2::state::Stream &s) {
++    s.tag("vif");
++    units(s, {&g_units[0], &g_units[1], &g_vu_side});
++}
++void ee_state(ps2::state::Stream &s) { units(s, {&g_units[0], &g_units[1]}); }
++void keep_vu_side(std::uint32_t slot, bool back) {
++    static std::vector<Unit> kept;
++    if (kept.size() <= slot) kept.resize(slot + 1u);
++    if (back) g_vu_side = kept[slot];
++    else kept[slot] = g_vu_side;
++}
+ 
+ }
+diff --git a/runtime/src/vif.hpp b/runtime/src/vif.hpp
+index 6f9c6af..d61d8ef 100644
+--- a/runtime/src/vif.hpp
++++ b/runtime/src/vif.hpp
+@@ -10,6 +10,8 @@ class Stream;
+ namespace ps2::vif {
+ 
+ void state(ps2::state::Stream &s);
++void ee_state(ps2::state::Stream &s);               // rewind.cpp
++void keep_vu_side(std::uint32_t slot, bool back);  // the VU1 thread's own unit
+ 
+ void reset();
+ void reset_vu_side();
+diff --git a/runtime/src/vu_micro.cpp b/runtime/src/vu_micro.cpp
+index 981199c..015e96c 100644
+--- a/runtime/src/vu_micro.cpp
++++ b/runtime/src/vu_micro.cpp
+@@ -1337,8 +1337,107 @@ struct RunReport {
+ };
+ }
+ 
++namespace {
++void run_reference(int n, std::uint32_t address);
++struct RanVu0 {
++    std::uint64_t compiled = 0, interpreted = 0, checked = 0, different = 0;
++    ~RanVu0() {
++        if (std::getenv("PS2_VU0_CHECK"))
++            std::fprintf(stderr, "[vu0] compiled %llu interpreted %llu checked %llu different %llu\n", static_cast<unsigned long long>(compiled), static_cast<unsigned long long>(interpreted),
++                         static_cast<unsigned long long>(checked), static_cast<unsigned long long>(different));
++    }
++} g_ran0;
++
++// VU0 programs as native code, found by what their code is, like those of VU1. What was not translated runs in the interpreter.
++std::unordered_map<std::uint64_t, ProgramFn> g_programs0;
++struct Candidate0 {
++    std::vector<std::uint32_t> runs;  // pairs: where, how many bytes
++    std::vector<std::uint8_t> code;
++    ProgramFn function;
++};
++struct Entry0 {
++    std::uint32_t generation = 0;
++    ProgramFn function = nullptr;
++    std::vector<Candidate0> candidates;
++};
++Entry0 g_entries0[512];
++
++ProgramFn lookup0(std::uint32_t address) {
++    Entry0 &e = g_entries0[(address & 4095u) >> 3];
++    if (e.generation == g_generation[0]) return e.function;
++    e.generation = g_generation[0];
++    for (const Candidate0 &c : e.candidates) {
++        const std::uint8_t *code = c.code.data();
++        bool same = true;
++        for (std::size_t i = 0; same && i < c.runs.size(); i += 2) {
++            same = !std::memcmp(g_vu0_code + c.runs[i], code, c.runs[i + 1]);
++            code += c.runs[i + 1];
++        }
++        if (same) return e.function = c.function;
++    }
++    std::vector<std::uint32_t> pcs = reachable(g_vu0_code, 4095u, address);
++    const std::uint64_t key = program_key(g_vu0_code, pcs, address & 4095u);
++    const auto it = g_programs0.find(key);
++    e.function = it == g_programs0.end() ? nullptr : it->second;
++    if (!e.function)
++        if (const char *dir = std::getenv("PS2_VU0_RECORD")) {
++            std::filesystem::create_directories(dir);
++            std::ofstream(std::filesystem::path(dir) / std::format("{:016X}_{:04X}.bin", key, address & 4095u), std::ios::binary).write(reinterpret_cast<const char *>(g_vu0_code), 4096);
++        }
++    std::sort(pcs.begin(), pcs.end());
++    Candidate0 c;
++    c.function = e.function;
++    for (const std::uint32_t pc : pcs) {
++        if (!c.runs.empty() && c.runs[c.runs.size() - 2] + c.runs.back() == pc) c.runs.back() += 8;
++        else c.runs.push_back(pc), c.runs.push_back(8);
++        c.code.insert(c.code.end(), g_vu0_code + pc, g_vu0_code + pc + 8);
++    }
++    e.candidates.push_back(std::move(c));
++    return e.function;
++}
++
++// PS2_VU0_CHECK=1: every call also runs in the interpreter, and the registers and the memory of both are compared. PS2_VU0_INJECT=<n> spoils
++// call n, to see that it is noticed.
++void check0(ProgramFn fn, std::uint32_t address) {
++    static const std::uint64_t spoil = std::getenv("PS2_VU0_INJECT") ? std::strtoull(std::getenv("PS2_VU0_INJECT"), nullptr, 10) : 0;
++    alignas(64) static std::uint8_t before[4096], after[4096];
++    const Vu0Regs r0 = g_cpu.vu0;
++    std::memcpy(before, g_vu0_mem, 4096);
++    fn(g_cpu.vu0, g_vu0_mem);
++    if (++g_ran0.checked == spoil) g_vu0_mem[100] ^= 1;
++    const Vu0Regs r1 = g_cpu.vu0;
++    std::memcpy(after, g_vu0_mem, 4096);
++    g_cpu.vu0 = r0;
++    std::memcpy(g_vu0_mem, before, 4096);
++    run_reference(0, address);
++    if ((std::memcmp(&r1, &g_cpu.vu0, sizeof r1) || std::memcmp(after, g_vu0_mem, 4096)) && ++g_ran0.different <= 5)
++        std::fprintf(stderr, "[vu0] DIFFERENT: entry %04X, call %llu, memory %d\n", address, static_cast<unsigned long long>(g_ran0.checked), std::memcmp(after, g_vu0_mem, 4096) != 0);
++}
++}
++
++void register_programs0(const Program *programs, std::uint32_t count) {
++    g_programs0.clear();
++    for (std::uint32_t i = 0; i < count; ++i)
++        if (programs[i].function) g_programs0[programs[i].key] = programs[i].function;
++    for (Entry0 &e : g_entries0) e = {};
++}
++void interpret0(std::uint32_t pc) { run_reference(0, pc); }
++
+ void run(int n, std::uint32_t address) {
+     const RunReport report(n, address);
++    if (n == 0 && !g_programs0.empty()) {
++        static const bool native = !std::getenv("PS2_VU_INTERPRET"), check = std::getenv("PS2_VU0_CHECK") != nullptr;
++        if (const ProgramFn fn = native ? lookup0(address) : nullptr) {
++            ++g_ran0.compiled;
++            return check ? check0(fn, address) : fn(g_cpu.vu0, g_vu0_mem);
++        }
++        ++g_ran0.interpreted;
++    }
++    run_reference(n, address);
++}
++
++namespace {
++void run_reference(int n, std::uint32_t address) {
+     static const bool exact = std::getenv("PS2_VU_EXACT") != nullptr;
+     if (n == 1 && !exact) {
+         interpret(n, address);
+@@ -1400,6 +1499,7 @@ void run(int n, std::uint32_t address) {
+     }
+     std::fprintf(stderr, "[vu%d] program at 0x%04X did not end\n", n, address);
+ }
++}
+ 
+ }
+ 
+@@ -1410,9 +1510,42 @@ void vcallms(Cpu &, std::uint32_t address) { vu::run(0, address); }
+ }
+ 
+ __attribute__((weak)) void register_generated_vu() {}
++__attribute__((weak)) void register_generated_vu0() {}
+ 
+ namespace ps2::vu {
+ 
++void ee_state(ps2::state::Stream &s) {
++    s.pod(g_top[0]);
++    s.pod(g_itop[0]);
++    if (s.saving()) s.bytes(g_vu0_code, sizeof g_vu0_code);
++    else {
++        static std::uint8_t code[sizeof g_vu0_code];
++        s.bytes(code, sizeof code);
++        if (std::memcmp(code, g_vu0_code, sizeof code)) std::memcpy(g_vu0_code, code, sizeof code), code_changed(0);
++    }
++    s.bytes(g_vu0_mem, sizeof g_vu0_mem);
++}
++
++void keep_vu1(std::uint32_t slot, bool back) {
++    struct Kept {
++        Vu0Regs regs;
++        std::uint32_t top, itop;
++        std::uint8_t code[16384], mem[16384];
++    };
++    static std::vector<Kept> kept;
++    if (kept.size() <= slot) kept.resize(slot + 1u);
++    Kept &k = kept[slot];
++    if (back) {
++        g_vu1 = k.regs, g_top[1] = k.top, g_itop[1] = k.itop;
++        std::memcpy(g_vu1_mem, k.mem, sizeof k.mem);
++        if (std::memcmp(g_vu1_code, k.code, sizeof k.code)) std::memcpy(g_vu1_code, k.code, sizeof k.code), code_changed(1);
++    } else {
++        k.regs = g_vu1, k.top = g_top[1], k.itop = g_itop[1];
++        std::memcpy(k.mem, g_vu1_mem, sizeof k.mem);
++        std::memcpy(k.code, g_vu1_code, sizeof k.code);
++    }
++}
++
+ void state(ps2::state::Stream &s) {
+     s.tag("vu");
+     s.pod(g_vu1);
+diff --git a/runtime/src/vu_micro.hpp b/runtime/src/vu_micro.hpp
+index 3143074..b28944d 100644
+--- a/runtime/src/vu_micro.hpp
++++ b/runtime/src/vu_micro.hpp
+@@ -11,6 +11,8 @@ class Stream;
+ namespace ps2::vu {
+ 
+ void state(ps2::state::Stream &s);
++void ee_state(ps2::state::Stream &s);           // rewind.cpp: VU0
++void keep_vu1(std::uint32_t slot, bool back);  // on the VU1 thread
+ 
+ void reset();
+ void run(int unit, std::uint32_t address);

@@ -2,6 +2,93 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] — 2027-01-01
+
+What has been tested and what has not: see "Known limitations" and "Playing online" in the README. Online play has been tested with two copies of the game on
+one PC and simulated lines; not between separate PCs, nor over the real Internet. This version has no public meeting server.
+
+### NTSC-U edition
+- The American edition (SLUS-21059) has its own native program, `tekken5us.exe`, beside PAL's. The launcher tells the edition by the disc image; the
+  player chooses nothing. Settings, memory card, cheats and captures of NTSC-U are in `user/ntsc-u`; PAL's stay where they were.
+
+### Online: IronNet Delay
+- VS battle between two players of the same edition, straight from one PC to the other: no account. A room is opened in the launcher and
+  joined from the list of the local network, with an invitation link or with its code. The game's own character and stage selection, handicap and rematch are used.
+- **Quick match**: one button. It looks on the local network and, when there is one, in a meeting server, with every disc the player has checked; near
+  opponents first, farther ones if it takes long. The line is measured before the fight, which begins by itself; if it is bad, it goes on looking.
+- **IronNet Directory** (`ironnet/server/`, `ironnet-directory.exe`): a small meeting server that any community can host; none is needed on a local network. It
+  introduces the players and steps aside: the match goes straight from one PC to the other whenever there is a way, and then goes on if the server stops. It keeps everything in
+  memory and writes no names or addresses. Public rooms, private ones by invitation (the server never has their key) and quick matches. See
+  `docs/IRONNET_DIRECTORY.md`.
+- **Nobody opens ports.** With a meeting server both routers are opened at once from inside, by IPv4 or IPv6, also behind an operator's shared address
+  (CG-NAT). If no straight way opens in two seconds, the server carries the match, closed from end to end. All of it by itself.
+- **Hide my IP address** (Online, More options): the opponent never gets it, nor its player the opponent's; the match goes through the meeting server.
+- The meeting server is also for Linux, with its own build, a systemd service and tests (`ironnet/CMakeLists.txt`).
+- If another program has the room's usual port, another one is used.
+- Invitations that go by a meeting server do not carry the PC's address. Open and public rooms begin by themselves and stay open for the next player.
+- On the local network, rooms and players show by themselves (nickname, edition, version, ping, free or not) while the Online page is open. An open
+  room is entered with one click; a private one only says that it is there. Nothing is sent before the player accepts it the first time.
+- Invitation links (`t5ironnet://join/...`) open the launcher, which always asks before entering. The code is still there as a backup.
+- Each session leaves a record by itself on both computers, without names, addresses or codes; `tools/ironnet_compare.py` compares the two.
+- Encrypted and authenticated (Noise NNpsk0 with X25519, AES-256-GCM and SHA-256 from Windows' own library). Who has not got the code gets no answer.
+- The input delay is measured (1 to 8 frames) or chosen by hand, the same for both. F1 shows ping, stability and delay. If the line changes, it is
+  adjusted in the selection between two fights, in the same frame for both, and never during one.
+- Nobody can stop a fight: START does nothing while a round is played. It still skips presentations and replays and chooses clothes in the selection.
+- Every fighter is open, Devil Jin included, whatever each player has unlocked offline. The saves are not read for it, nor changed.
+- Each player keeps their own graphics API, internal resolution, window, output size, filters, "fill the window" and language of the messages. What the
+  game itself reads (its language, 4:3 or 16:9) is the room's.
+- The memory card is not read or written, cheats are off and their file is not read, and any mode other than VS battle ends the match for both. The
+  two consoles are compared every frame; a difference, another version, another edition or a lost line end it with its reason.
+- IronNet is now one library for any game (`ironnet/`, with its own guide and tests). One meeting server can serve several games and keeps them apart.
+- This version does not play with earlier development ones: what travels has changed.
+
+### Online: IronNet Rollback and Adaptive (experimental)
+- Delay is still the way of playing unless **both** players choose another one in Online, More options.
+- **Rollback**: less delay. Buttons that come a frame late are usually put in their place before the game looks at them, without running anything again. When the
+  game had already looked, or they come later, up to two frames (three, if the first had been looked at) run again: then the picture comes later and may be seen to jerk.
+  Repeated frames are not heard or shown, and both consoles are compared with sure buttons only.
+- **Adaptive**: begins by delay and measures the whole way to the screen on both computers: processor, drawing, graphics card, late pictures and how often the
+  game looks too soon. It changes, between two fights, only if no more than two jerks a minute would be seen on the slower one. If not, it stays with delay.
+
+### Engine
+- The four VU0 programs of the game are compiled, in SSE2, SSE4.1 and AVX2, exact as the interpreter, which stays for anything else.
+- Playing offline does not run any of this.
+- The game's memory has a fixed address. If another program has taken it, the game starts again by itself, three times at most; if it still cannot, it says why in the
+  player's language instead of closing without a word.
+
+### Speed
+- The console's registers keep their place in memory whatever else the program has (`host/play/layout.cpp`), so that
+  adding code elsewhere does not leave them across two cache lines, which cost NTSC-U 3.6 % more work per frame in a development build.
+
+### Diagnostics
+- `--memory-log <file>`: where the memory of the program is, once a second. Nothing of it exists without the option.
+
+### Launcher
+- New look and structure: a main menu, pages that open one from another, and a folder for its pictures (`docs/TEMAS_LAUNCHER.md`). No scroll bars at
+  1280 x 720 or more.
+- IronAdvisor and IronCheats are called Benchmark and Cheats in the menus. Their files and names inside are the same.
+- An edition used for the first time starts with the picture, sound and button settings of the other one.
+- A disc image of any other game or edition is named and refused, and the one in use stays.
+- While the game runs the launcher has no window, pictures or timers.
+- **Advanced options** (Settings, System) shows the technical settings: graphics technology, picture sync, sound delay, processor mode, technical log and the connection by
+  hand. They are out of sight otherwise, unless one has been changed. Texts without jargon, in the launcher and in the game's own menu.
+- The main menu shows the Tekken 5 logo (Bandai Namco Entertainment's; see `NOTICE`).
+- The Online page says that there is no public server when none has been set.
+- README and installation guide in the five languages, in the repository and in the package.
+- The notice says what this is, in the five languages: an independent project by fans, and the two editions it supports.
+
+### Picture
+- Progressive 525p, 60 Hz, is how both editions start, with the settings of earlier versions too. PAL therefore runs at 60 Hz instead of 50. The
+  interlaced modes are still in the settings for whoever asks for them.
+- Burning Temple: the heat haze covers the whole picture. It stopped at the middle row, and in the progressive mode that showed as a cut across the
+  screen. Both editions, the three graphics APIs; no other stage changes.
+
+### Speed
+- Both programs are compiled with a profile of the game itself (`docs/PGO.md`): about a tenth less work for the main thread, with the same pictures,
+  sound and state. The programs are larger for it.
+- PAL: five more graphics microprograms of Tekken 5 run as native code instead of being interpreted, with the same result bit for bit. Two rare ones
+  stay in the interpreter.
+
 ## [0.2.0] — Technical Preview — 2026-12-25
 
 ### Four more games of the disc

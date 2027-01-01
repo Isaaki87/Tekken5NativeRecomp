@@ -18,7 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSC = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe"
 REFS = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
-ASSEMBLIES = ["mscorlib", "System", "System.Core", "System.Drawing", "System.Windows.Forms", "System.IO.Compression", "System.IO.Compression.FileSystem", "System.Web.Extensions", "System.Xaml", "WindowsBase", "PresentationCore", "PresentationFramework"]
+ASSEMBLIES = ["mscorlib", "System", "System.Core", "System.Drawing", "System.Security", "System.Windows.Forms", "System.IO.Compression", "System.IO.Compression.FileSystem", "System.Web.Extensions", "System.Xaml", "WindowsBase", "PresentationCore", "PresentationFramework"]
 API = "https://api.github.com/repos/Isaaki87/Tekken5NativeRecomp"
 CLANG = "23.1.4"
 
@@ -66,7 +66,6 @@ def main():
         f'        public const string Channel = "{o.channel}";\n'
         f'        public const string ReleasesApi = "{o.api}";\n'
         f'        public const string Clang = "{CLANG}";\n'
-        f'        public const string DiscSha256 = "aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce";\n'
         f'        public const string PublicKey = "{key}";\n'
         "    }\n}\n", encoding="utf-8", newline="\n")
     sources = sorted((ROOT / "launcher").rglob("*.cs")) + [gen]
@@ -74,6 +73,8 @@ def main():
     icon = ROOT / "launcher" / "t5.ico"
     if icon.exists():
         extra += ["-win32icon:" + str(icon), f"-resource:{icon},t5.ico"]
+    logo = ROOT / "launcher" / "native_recomp.png"
+    extra.append(f"-resource:{logo},native_recomp.png")
     menu_words(out / "menu.tsv")
     extra.append(f"-resource:{out / 'menu.tsv'},menu.tsv")
     csc(out / "Tekken5Launcher.exe", sources, "winexe", extra)

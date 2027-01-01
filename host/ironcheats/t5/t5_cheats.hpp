@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
-// IronCheats for Tekken 5 PAL (SCES-53202): the cheats the menu offers, and the runtime that applies them at the
-// game's own points (probes the translator puts in the code: data/ironcheats/t5_sces53202.probes). Every point checks
+// IronCheats for Tekken 5, PAL and NTSC-U: the cheats the menu offers, and the runtime that applies them at the
+// game's own points (probes the translator puts in the code: data/ironcheats/*.probes). Every point checks
 // the original instructions around it first; any difference (another edition, other code) and that point does
 // nothing. With the general switch off, every point only returns.
 #pragma once
@@ -9,6 +9,7 @@
 #include "ironcheats/core/cheats.hpp"
 #include "ironcheats/core/saveguard.hpp"
 #include "ironcheats/t5/t5_rules.hpp"
+#include "region/edition.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -28,9 +29,9 @@ inline constexpr const char *kInfiniteTime = "infinite_time";
 std::vector<CheatInfo> cheats();
 inline constexpr std::int64_t kMultiplierPresets[] = {250, 500, 1000, 1500, 2000, 3000, 5000, 10000};
 
-// The progress block (the game's save data, a copy of the memory card file BESCES-53202): fight money and the count
+// The progress block (the game's save data, a copy of the memory card file BESCES-53202 or BASLUS-21059): fight money and the count
 // that opens the hidden fighters, one per completion, all at 9.
-inline constexpr std::uint32_t kProgressBlock = 0x003F8AD0u, kProgressSize = 0x5780u;
+inline constexpr std::uint32_t kProgressBlock = ::t5::region::kPal ? 0x003F8AD0u : 0x003E4530u, kProgressSize = 0x5780u;
 inline constexpr std::uint32_t kMoneyAt = kProgressBlock + 0x108u, kUnlockCountAt = kProgressBlock + 0x24u;
 inline constexpr std::uint32_t kAllFighters = 9u;
 inline constexpr std::uint32_t kMaxMoney = 99'999'999u;  // the screen's eight digits

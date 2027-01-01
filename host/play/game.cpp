@@ -2,7 +2,9 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 #include "game.hpp"
 #include "menu_text.hpp"
+#include "online.hpp"
 #include "runtime_video.hpp"
+#include "region/edition.hpp"
 
 #include "game_disc.hpp"
 
@@ -15,6 +17,7 @@
 #endif
 
 #include "ps2/memory.hpp"
+#include "ps2/rewind.hpp"
 #include "ipu/ipu.hpp"
 #include "ps2/system.hpp"
 
@@ -99,7 +102,7 @@ void set_env(const char *name, const char *value) {
 }
 
 std::uint16_t FastBoot::step(std::uint64_t frame) {
-    constexpr std::uint32_t kState = 0x756C8C;  // StarBlade's main state, read by its loop at 0x4A83F4
+    constexpr std::uint32_t kState = region::kLoadingState;  // StarBlade's main state
     constexpr std::uint16_t kDemo = 3;
     constexpr std::uint64_t kGiveUp = 1500;
     const std::uint16_t state = guest_u16(kState);
@@ -161,18 +164,23 @@ static void seed_package_shaders(const std::filesystem::path &user, const std::s
 
 bool Game::prepare(std::string &error) {
     auto &o = ps2::g_options;
+    if constexpr (!region::kPal) o.pal = false;  // until the game sets its mode
     if (!extract_boot(s_.iso, user_ / "cache", boot_, error)) return false;
-    if (!configure_video(o, video_, s_.aspect, s_.video)) {
+    // Online the console's own width and language are the room's: the game reads both. How the picture fills the window stays this player's.
+    const std::string console_width = !a_.online ? s_.aspect : a_.online->wide() ? "16:9" : "4:3";
+    if (a_.online && s_.aspect != "fill") s_.aspect = console_width;
+    if (!configure_video(o, video_, console_width, s_.video)) {
         error = "Unsupported aspect ratio or video mode";
         return false;
     }
     o.disc_path = s_.iso;
-    requested_width_ = s_.aspect == "16:9" ? 1 : s_.aspect == "4:3" ? 0 : -1;
+    requested_width_ = console_width == "16:9" ? 1 : console_width == "4:3" ? 0 : -1;
     o.frame_every = 0;
     ps2::time_vu_programs() = false;
     static constexpr std::pair<const char *, int> kLanguages[] = {{"en", 1}, {"fr", 2}, {"es", 3}, {"de", 4}, {"it", 5}};
     for (const auto &[name, code] : kLanguages)
         if (s_.language == name) o.osd_language = code;
+    if (a_.online) o.osd_language = a_.online->language();
     if (s_.memory_card) {
         const fs::path card = user_ / "memcard1.ps2";
         std::string note;
@@ -216,7 +224,8 @@ bool Game::prepare(std::string &error) {
         return false;
     }
     std::vector<std::string> arguments = video_.arguments();
-    arguments.insert(arguments.begin(), boot_.string());
+    // The game keeps this name in its memory. Online both consoles must be the same one, whatever the folder of each player.
+    arguments.insert(arguments.begin(), a_.online ? std::string("C:\\tekken5\\") + region::kDisc.boot : boot_.string());
     install_modes();
     ps2::boot(entry, arguments);
 
@@ -265,6 +274,9 @@ bool Game::prepare(std::string &error) {
     if (!a_.mute) {
         std::string why;
         if (!sound_.open(s_.audio_ms, s_.volume, why)) std::fprintf(stderr, "[play] no sound: %s\n", why.c_str());
+        else if (a_.online) ps2::set_audio_sink([this](const std::int16_t *samples, std::size_t frames) {  // a repeated frame has already been heard
+            if (first_output_.load() != UINT64_MAX && !a_.online->repeating()) sound_.push(samples, frames);
+        });
         else ps2::set_audio_sink([this](const std::int16_t *samples, std::size_t frames) {
             if (first_output_.load() != UINT64_MAX) sound_.push(samples, frames);
         });
@@ -278,6 +290,7 @@ bool Game::prepare(std::string &error) {
 void Game::start() {
     if (!a_.plain_scheduling) schedule_as_game();
     telemetry_.start(measure_);
+    if (!a_.memory_log.empty() && !(memory_ = std::make_unique<MemoryLog>())->start(a_.memory_log)) std::fprintf(stderr, "[play] cannot write %s\n", a_.memory_log.string().c_str()), memory_.reset();
     RunOptions run;
     parse_threads(s_.threads, run.threads);
     run.mark = a_.mark;
@@ -427,6 +440,11 @@ void Game::gs_thread() {
 
 // GS thread, after the drawing of each VBlank.
 void Game::show(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase phase) {
+    if (a_.online && !a_.online->first_time(frame)) return;
+    if (memory_ && frame % 32 == 0) {
+        const coregs::RenderCounters c = r.render_counters();
+        memory_->renderer({frame, c.textures_cached, c.gpu_scaled_image_bytes, c.gpu_chunks, c.gpu_submissions, c.gpu_upload_bytes, c.textures, c.scaled_refreshes});
+    }
     if (const std::uint64_t size = size_.exchange(0)) r.resize_window(static_cast<std::uint32_t>(size >> 32), static_cast<std::uint32_t>(size));
     if (aspect_changed_.exchange(false)) r.set_display_aspect(true, aspect_);
     if (shot_.exchange(false) || std::find(a_.shots.begin(), a_.shots.end(), frame) != a_.shots.end()) screenshot(r, frame, phase);
@@ -438,6 +456,15 @@ void Game::show(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase p
     const auto from = Clock::now();
     r.present(phase);
     const auto now = Clock::now();
+    if (a_.online && a_.online->rolling()) {
+        double card = 0;
+        if (frame % 60 == 0) {
+            const coregs::RenderCounters c = r.render_counters();
+            if (card_frame_ && c.gpu_busy_ns > card_ns_) card = static_cast<double>(c.gpu_busy_ns - card_ns_) / 1e6 / static_cast<double>(frame - card_frame_);
+            card_ns_ = c.gpu_busy_ns, card_frame_ = frame;
+        }
+        a_.online->shown(frame, card);
+    }
     if (shown_ != Clock::time_point{} && frame > a_.mark) {
         DrawSample s;
         s.frame = static_cast<std::uint32_t>(frame);
@@ -477,6 +504,11 @@ void Game::give_input() {
         PadState s = input_.take(p);
         input_.set_rumble(p, ps2::pad_rumble(p));
         if (p == 0 && !ps2::g_options.presses.empty()) continue;  // a test's own button presses
+        if (p == 1 && !a_.presses2.empty()) {
+            s = {};
+            s.connected = true;
+            for (const ps2::Press &x : a_.presses2) if (const auto f = ps2::frame_count(); f >= x.frame && f < x.frame + x.frames) s.buttons |= x.buttons;
+        }
         if (std::strcmp(mode_running(), "DW.BIN") == 0) s.keys_on_stick();
         ps2::set_pad_connected(p, s.connected);
         ps2::set_pad_buttons(s.buttons, p);
@@ -500,7 +532,7 @@ bool Game::boot_step(std::uint64_t frame) {
     return true;
 }
 
-// PAL SCES_532.02. IPU_CTRL and IPU_BP reads do not consume the bitstream.
+// IPU_CTRL and IPU_BP reads do not consume the bitstream.
 // After setup, require a populated input FIFO and consumed bits in a picture.
 // Publish one common lower bound for PCM and the asynchronous GS queue.
 void Game::observe_movie(std::uint64_t frame) {
@@ -513,8 +545,31 @@ void Game::observe_movie(std::uint64_t frame) {
         const auto result = sync_native_aspect(ps2::g_ram, ps2::kRamSize, requested_width_ != 0);
         std::fprintf(stderr, "[display] width %d -> %d (-1 means unsupported layout)\n", result, requested_width_);
     }
-    if (first_output_ != 0) first_output_ = frame;
+    if (first_output_ != 0 && !a_.online) first_output_ = frame;
     std::fprintf(stderr, "[display] movie %llu ctrl=%x bp=%x\n", static_cast<unsigned long long>(frame), ctrl, bp);
+}
+
+// Online, before the match: the way to the selection, as fast as this computer can and with nothing to see. true: go on.
+bool Game::online_vblank(std::uint64_t frame) {
+    if (!a_.online->prepare(frame)) return false;
+    if (a_.online->playing()) first_output_ = frame;  // now there is something to see and to hear
+    return true;
+}
+
+// Between two frames, with IronNet Rollback.
+void Game::online_turn() {
+    const bool fresh = !a_.online->repeating();
+    if (!a_.online->turn(quit_)) {
+        quit_ = true;
+        sound_.pause(true);
+        ps2::halt("window closed");
+    } else if (fresh) follow_the_other();
+}
+
+// Whoever waits is ahead: a quarter of the wait goes into its clock, so that two computers whose frames begin at bad moments for
+// each other are in step again in a few frames, and a single late packet hardly moves it.
+void Game::follow_the_other() {
+    if (const double w = a_.online->waited(); w > 0.3 && w < 100) due_ += std::chrono::nanoseconds(static_cast<std::int64_t>(w * 0.25e6));
 }
 
 bool Game::wait_while_paused() {
@@ -531,6 +586,10 @@ bool Game::wait_while_paused() {
 
 // Emulation thread: the only place where the host touches the guest, at a point fixed in guest time.
 void Game::vblank() {
+    if (a_.online && a_.online->rolling()) {
+        if (a_.online->repeating()) return;
+        a_.online->ended();
+    }
     const std::uint64_t frame = ps2::frame_count();
     const auto arrived = Clock::now();
     video_.step(frame);
@@ -554,11 +613,20 @@ void Game::vblank() {
     hz_ = ps2::g_options.pal ? 50 : 60;
     bool fresh = false;  // the count of time starts again here
     if (!booted_) fresh = boot_step(frame);
-    else give_input();
+    else if (!a_.online) give_input();
+    const bool hurry = a_.no_pace || (a_.online && !a_.online->playing());
+    if (a_.online && !quit_ && !a_.online->playing() && booted_) {
+        if (!online_vblank(frame)) quit_ = true;
+        fresh = a_.online->playing();
+        if (a_.online->rolling()) ps2::rewind::at_frame = [this] { online_turn(); };
+    }
     runner_->count_vblank();
+    if (!a_.rams.empty() && std::find(a_.rams.begin(), a_.rams.end(), frame) != a_.rams.end())
+        std::ofstream(user_ / ("ram_" + std::to_string(frame) + ".bin"), std::ios::binary).write(reinterpret_cast<const char *>(ps2::g_ram), ps2::kRamSize);
     stamp_[frame % kStamps].store(arrived.time_since_epoch().count(), std::memory_order_release);  // until it is released
-    if (s_.threads != "1") backlog_.seen(ps2::post_present(a_.no_pace ? Backlog::kUsual : backlog_.most()));
+    if (s_.threads != "1") backlog_.seen(ps2::post_present(hurry ? Backlog::kUsual : backlog_.most()));
     if (quit_ || (a_.quit_at && frame >= a_.quit_at)) {
+        if (a_.online) a_.online->leave();
         // A game being saved is finished first: a second without writing, five at most. Then the card goes to disk.
         if (!ps2::memcard_dirty() || ++closing_ > 250) {
             if (ps2::memcard_dirty()) ps2::flush_memcard();
@@ -567,20 +635,33 @@ void Game::vblank() {
         }
         return;
     }
-    if (wait_while_paused()) fresh = true;
+    if (!a_.online && wait_while_paused()) fresh = true;
     if (!booted_) return;
 
     // The guest's clock: 50 VBlanks a second in PAL, 60 once the game itself has set its 60 Hz mode. A late VBlank
     // does not move the next one, so the mean speed is exact; after a stop of 100 ms the count starts again.
     float late = 0;
     if (fresh || due_ == Clock::time_point{}) due_ = Clock::now();
-    else if (!a_.no_pace) {
+    else if (!hurry) {
         due_ += std::chrono::nanoseconds(ps2::g_options.pal ? 20000000 : 16666667);
+        if (a_.online) due_ += std::chrono::nanoseconds(static_cast<std::int64_t>(a_.online->ahead() * 1e6));
         const auto now = Clock::now();
         if (now > due_) {
             late = FloatMs(now - due_).count();
             if (late > 100) due_ = now;
         } else sleep_until(due_);
+    }
+    if (a_.online && a_.online->playing()) {
+        const PadState mine = input_.take(0);
+        input_.set_rumble(0, ps2::pad_rumble(a_.online->player()));
+        if (a_.online->rolling()) a_.online->hand(mine);
+        else if (!a_.online->step(mine, quit_)) {
+            quit_ = true;
+            sound_.pause(true);
+            ps2::halt("window closed");
+            return;
+        }
+        else follow_the_other();
     }
     const auto released = Clock::now();
     stamp_[frame % kStamps].store(released.time_since_epoch().count(), std::memory_order_release);
@@ -615,10 +696,12 @@ int Game::join() {
     if (gs_.joinable()) gs_.join();
     if (shots_.joinable()) shots_.join();
     ps2::set_audio_sink(nullptr);
+    ps2::rewind::at_frame = nullptr;
     const SoundStats sound = sound_.stats();
     sound_.close();
     card_.close();
     telemetry_.stop();
+    memory_.reset();
     if (a_.final_state) std::fprintf(stderr, "[t5] final state %s\n", state_line().c_str());
     const auto u = [](std::uint64_t v) { return static_cast<unsigned long long>(v); };
     std::fprintf(stderr, "[play] %s; %llu frames, %llu late VBlanks; sound: %.2f s made, %llu underruns, %llu overruns, rate %.4f..%.4f; card stored %llu times\n", ps2::halt_reason().c_str(), u(ps2::frame_count()),

@@ -26,15 +26,25 @@ std::vector<CheatInfo> cheats() {
 
 namespace {
 
-// The game's code around each point, as SCES-53202 has it: a point acts only when every word is there.
+// The game's code around each point: a point acts only when every word is there.
 struct Site {
     std::uint32_t pc;
     std::uint32_t before, at, after;
 };
+#ifdef T5_EDITION_US
+// SLUS-21059. The same three points; its flags are read through $gp and into v0, and a2 is already added up.
+constexpr Site kNoDamageBranch{0x001F59DCu, 0x8F829738u, 0x14400008u, 0x03C0282Du};  // lw v0,-0x68c8(gp); bnez v0; move a1,fp
+constexpr Site kDamage{0x001F59F0u, 0x96220228u, 0x00061400u, 0x03C21023u};          // lhu v0,0x228(s1); sll v0,a2,16; subu v0,fp,v0
+constexpr Site kTimerBranch{0x0020A224u, 0x8F829744u, 0x14400004u, 0x3C03003Bu};     // lw v0,-0x68bc(gp); bnez v0; lui v1,0x3b
+constexpr std::uint32_t kFighter[kPlayers] = {0x003A8AD0u, 0x003A93A0u};
+constexpr int kFlag = 2;  // the register each branch tests
+#else
 constexpr Site kNoDamageBranch{0x001FFD44u, 0x8C43F568u, 0x1460000Au, 0x03C0282Du};  // lw v1,-0xa98(v0); bnez v1; move a1,fp
 constexpr Site kDamage{0x001FFD5Cu, 0x02953021u, 0x00061400u, 0x03C21023u};          // addu a2,s4,s5; sll v0,a2,16; subu v0,fp,v0
 constexpr Site kTimerBranch{0x002150A8u, 0x8C43F574u, 0x14600007u, 0x3C03003Cu};     // lw v1,-0xa8c(v0); bnez v1; lui v1,0x3c
 constexpr std::uint32_t kFighter[kPlayers] = {0x003BCC30u, 0x003BD500u};
+constexpr int kFlag = 3;  // the register each branch tests
+#endif
 
 std::uint32_t word(std::uint32_t a) {
     std::uint32_t w = 0;
@@ -48,7 +58,7 @@ int fighter(std::uint32_t a) {
     a &= 0x1FFFFFFFu;
     return a == kFighter[0] ? 0 : a == kFighter[1] ? 1 : -1;
 }
-constexpr int kV1 = 3, kA2 = 6, kS1 = 17, kS4 = 20, kS5 = 21, kFp = 30;
+constexpr int kA2 = 6, kS1 = 17, kS4 = 20, kS5 = 21, kFp = 30;
 
 bool handler(ps2::Cpu &c, std::uint32_t pc) { return Runtime::get().on_probe(c, pc); }
 
@@ -90,8 +100,8 @@ bool Runtime::on_probe(ps2::Cpu &c, std::uint32_t pc) {
         if (victim < 0 || !skip_damage(combat, victim)) return true;
         if (static_cast<std::int64_t>(reg(c, kS4)) + reg(c, kS5) <= 0) return true;  // nothing to take this frame: the game as it is
         if (!intact(kNoDamageBranch)) { refused_.fetch_add(1, std::memory_order_relaxed); return true; }
-        if (reg(c, kV1) == 0) {  // the game's own no-damage word decides the branch: it takes that path
-            set_reg(c, kV1, 1);
+        if (reg(c, kFlag) == 0) {  // the game's own no-damage word decides the branch: it takes that path
+            set_reg(c, kFlag, 1);
             effects_.fetch_add(1, std::memory_order_relaxed);
             if (trace_) trace_(victim, reg(c, kS4) + reg(c, kS5), -1);
         }
@@ -114,8 +124,8 @@ bool Runtime::on_probe(ps2::Cpu &c, std::uint32_t pc) {
     case kTimerBranch.pc:
         if (!freeze_timer(combat)) return true;
         if (!intact(kTimerBranch)) { refused_.fetch_add(1, std::memory_order_relaxed); return true; }
-        if (reg(c, kV1) == 0) {
-            set_reg(c, kV1, 1);
+        if (reg(c, kFlag) == 0) {
+            set_reg(c, kFlag, 1);
             effects_.fetch_add(1, std::memory_order_relaxed);
         }
         return true;

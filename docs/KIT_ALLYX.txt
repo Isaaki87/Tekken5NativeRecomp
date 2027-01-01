@@ -1,42 +1,62 @@
-TEKKEN 5 NATIVE RECOMP - VERSIÓN PRIVADA DE PRUEBAS PARA ROG ALLY X
+TEKKEN 5 NATIVE RECOMP 1.0.0-dev (DESARROLLO, F4) - KIT PRIVADO PARA ROG ALLY X - PAL Y NTSC-U
 
-Solo para tu uso. No compartas esta carpeta: el programa está compilado a partir del código del juego.
-Necesitas tu propia imagen de disco de Tekken 5 PAL (SCES-53202). No se incluye y nunca se modifica.
+Solo para tu uso. No compartas esta carpeta: lleva el programa compilado del juego, el logotipo oficial y dos personajes
+sacados de tu disco. No lleva ninguna ISO. Necesitas tus propias imágenes; el launcher nunca las modifica.
+
+HAY DOS CARPETAS, Y NO SE MEZCLAN
+  ESTABLE             el motor de siempre, con los cinco programas VU1 y Burning Temple corregido. Es la referencia.
+  EXPERIMENTAL-PGO    el mismo motor, compilado con perfiles de uso (PGO). Debe verse, oírse y jugarse igual, y gastar menos.
+Cada una tiene su launcher, sus ajustes, sus partidas y sus registros. Si algo falla solo en la experimental, dilo.
+Si solo ves una carpeta, este kit no lleva la experimental.
 
 EMPEZAR
-1. Copia la carpeta entera a la consola, en un sitio donde se pueda escribir (por ejemplo, Documentos).
-2. Copia la ISO donde quieras. Si está en esta misma carpeta, el juego la encuentra y empieza solo.
-3. Pon la Ally X en modo de mando (Gamepad) en Armoury Crate y abre tekken5.exe.
-4. Si sale el menú: Disco (ISO), elige el archivo y después JUGAR.
-Windows puede avisar de que el programa no está firmado. No hace falta instalar nada.
+1. Copia la carpeta entera a la consola, en una carpeta NUEVA donde se pueda escribir (por ejemplo C:\Juegos\Tekken5-030).
+   No la mezcles con tu instalación de la v0.2.0: así esa se queda como está.
+2. Copia tus dos ISO a la consola: PAL (SCES-53202) y NTSC-U (SLUS-21059).
+3. Pon la Ally X en modo mando (Gamepad) en Armoury Crate y abre ESTABLE\Tekken5Launcher.exe.
+   Windows puede avisar de que el programa no está firmado.
+4. Elige una ISO. El launcher reconoce la región solo; la primera vez comprueba el disco entero.
+5. Para pasar a la otra región: Y en el menú (o Configuración, Disco) y elige la otra ISO.
 
-CON EL MANDO
-  Abrir el menú durante el juego   pulsar los dos sticks a la vez (L3 + R3),
-                                   o mantener Ver + Menú (Select + Start) un segundo
-  En el menú                       cruceta o stick; A aceptar; B volver; LB/RB saltar
-  Salir                            menú, SALIR DEL JUEGO (la última línea; desde la primera, arriba)
-Con teclado: F1 menú, F11 ventana, F12 captura.
-La vibración se activa también dentro del juego: OPCIONES, CONFIGURACIÓN DEL MANDO.
+PARTIDAS
+Este kit empieza sin partidas. Si quieres probar con las tuyas de PAL, copia (no muevas) memcard1.ps2 desde la carpeta
+user de tu instalación actual a la carpeta user de ESTABLE. Cada región tiene su tarjeta:
+  PAL      user\memcard1.ps2
+  NTSC-U   user\ntsc-u\memcard1.ps2
 
-PERFILES (puntos de partida sin certificar en la Ally X; todo se puede cambiar)
-  Ahorro        interna x1, salida 720p
-  Equilibrado   interna x2, salida 1080p (inicial)
-  Calidad       interna x3, salida 1080p, nitidez suave
-Los cambios marcados en el menú se aplican con REINICIAR EL JUEGO.
+MANDO EN EL LAUNCHER   cruceta o stick, A aceptar, B volver, Y cambiar de disco
+MENÚ EN EL JUEGO       los dos sticks pulsados, o Select y Start un segundo
 
-MODO DE VÍDEO (los tres son del propio Tekken 5)
-  PAL 50 Hz             el original de esta edición
-  PAL 60 Hz             el de sus AJUSTES DE PANTALLA, aquí recordado entre partidas
-  Progresivo 525p       60 Hz sin entrelazado
-No hay progresivo a 50 Hz: el juego no lo tiene. La velocidad del combate es la original en cada modo.
-La pantalla de la Ally X va a 120 Hz, que es múltiplo de 60 pero no de 50: para probar la fluidez conviene 60 Hz o 525p.
-Para 16:9: menú, Imagen y pantalla, Formato 16:9; y en el juego OPCIONES, AJUSTES DE PANTALLA, PANORÁMICO.
+EL REGISTRO ES AUTOMÁTICO
+Cada vez que sales del juego (desde su menú, no cortando la consola) se guarda una carpeta con la fecha en user\diag
+(PAL) o user\ntsc-u\diag (NTSC-U):
+  summary.json    resumen: velocidad, fotogramas tarde, memoria, sonido, reloj del procesador
+  frames.csv      cada fotograma
+  presents.csv    cada imagen mostrada
+  seconds.csv     cada segundo: procesador, memoria y energía
+La energía solo se anota si Windows tiene un sensor que responda. Con batería se anota la descarga de la consola entera;
+enchufada, solo lo que mida el procesador si lo ofrece. Un -1 quiere decir "sin medida": no es un cero.
+Se apaga en el menú del juego, Modo diagnóstico.
 
-QUÉ PROBAR Y QUÉ ENVIAR
-Juega unos 10 minutos con cada perfil, primero enchufada y después con batería, anotando el modo de energía (Silencio,
-Rendimiento o Turbo). Cada partida deja sola un registro en user\registros, con los momentos en que algo fue mal.
-Para medir con detalle, activa Sistema y diagnóstico, Modo diagnóstico: guarda cada fotograma en user\diag al salir.
-Si algo falla: la carpeta user\registros y una captura.
+QUÉ PROBAR (anota la región, el modo de energía y si está enchufada)
+1. Launcher: ¿se maneja entero con el mando? ¿Se lee bien en la pantalla de 7 pulgadas? ¿Hay algo cortado?
+2. Benchmark en cada región y en cada carpeta, con el mismo modo de energía. Mide Vulkan, DirectX 12 y DirectX 11.
+3. Diez minutos de Arcade en cada región. ¿Tirones, cortes de sonido, imágenes raras? Con NTSC-U, a 60 Hz.
+4. Burning Temple (el templo en llamas): ya no debe verse un corte horizontal a media pantalla.
+5. Guardar, salir, volver a entrar y cargar, en cada región.
+6. Al salir del juego, ¿vuelve el launcher? ¿Responde el mando a la primera?
+7. Suspender la consola con el juego abierto y despertarla.
+8. ESTABLE contra EXPERIMENTAL-PGO, con batería: diez minutos del mismo modo, en Silencio, con el mismo brillo. Repite en
+   orden contrario: la batería y la temperatura cambian el resultado.
 
-TUS DATOS están en la carpeta user: configuración, tarjeta de memoria (memcard1.ps2), capturas y registros. Para pasar a
-otra versión, copia esa carpeta. No borres memcard1.ps2: son tus partidas.
+QUÉ ENVIAR
+El archivo que crea el launcher en Configuración, Sistema, Diagnóstico (uno con cada región elegida), los
+ironadvisor.json del Benchmark (user y user\ntsc-u), las carpetas diag y tus notas, diciendo si son de ESTABLE o de
+EXPERIMENTAL-PGO. No envíes user\cache: contiene partes del disco.
+
+LO QUE YA SE SABE
+- Online todavía no existe: aparece desactivado. IronNet sigue en laboratorio y no va en este kit.
+- El arte del launcher es provisional. Los personajes salen al azar, pero hoy solo hay dos.
+- StarBlade no está incluido.
+- Las actualizaciones automáticas están apagadas en este kit, y conviene dejarlas así.
+- Ninguna región está certificada en la Ally X con esta versión: para eso es esta prueba.

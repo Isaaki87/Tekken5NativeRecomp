@@ -34,6 +34,9 @@ public:
     void count_vblank();      // the measuring part of vblank() alone, for a host with a clock of its own
     static void drawn(std::uint64_t frame);  // the thread that feeds the GS, after that frame's VBlank
     void report() const;
+#ifdef T5_ROLLBACK_LAB
+    static std::int64_t drawn_at(std::uint64_t frame);  // the last time it was, of the last 65536; 0: never
+#endif
     static double cpu_ms(int thread);  // CPU time of a thread of run(), 0 when it has none of its own
 
 private:

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Tekken 5 Native Recomp contributors
 // What the window and the command line both do: the installed versions, the player's settings, the game, updates.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -90,11 +91,16 @@ namespace T5Launcher
             }
         }
 
+        public Edition Edition { get { return P.Edition; } }
+
         public string Iso
         {
             get { return new Ini(P.GameIni).Get("iso", ""); }
             set
             {
+                // The image says which edition it is. One that is not of either stays with the edition in use, whose check refuses it.
+                var e = Edition.Of(value);
+                if (e != null) Use(e);
                 var g = GameSettings.Open(P);
                 if (g.Get("iso", null) == value) return;  // the player's file is rewritten only for a change
                 g.Set("iso", value);
@@ -102,10 +108,30 @@ namespace T5Launcher
             }
         }
 
+        // From now on the program, settings and saves of that edition.
+        public void Use(Edition e)
+        {
+            if (P.Edition == e) return;
+            var from = new GameSettings(P);
+            bool had = File.Exists(P.GameIni);
+            P.Edition = e;
+            SetSetting("edition", e.Id);
+            if (had && !File.Exists(P.GameIni)) from.CopyTo(P);  // an edition used for the first time starts with the player's own picture, sound and buttons
+            Log.Write("edition in use: " + e.Serial);
+        }
+
+        // The disc chosen before for an edition, "" when none or it is not there any more.
+        public string IsoOf(Edition e)
+        {
+            string iso = new Ini(Path.Combine(P.User, e.Folder, "tekken5.ini")).Get("iso", "");
+            return iso != "" && File.Exists(iso) ? iso : "";
+        }
+
         // Which version is in use; a version whose files.json is not signed is never used.
         public bool Open()
         {
             new Installer(P).CleanUp();
+            P.Edition = Edition.ById(Setting("edition", "pal"));
             S = new State(P);
             if (Paths.Managed) OpenManaged();
             else AdoptExtracted();
@@ -183,33 +209,32 @@ namespace T5Launcher
 
         public SemVer Installed { get { return SemVer.Parse(S.Current); } }
 
-        public string GameExe { get { return Path.Combine(P.Version(S.Current), "tekken5.exe"); } }
+        public string GameExe { get { return Path.Combine(P.Version(S.Current), Edition.Exe); } }
 
         // The version in use carries the game built (model A): no build tools, only the player's disc is checked.
         public bool Prebuilt { get { return Files != null && Files.PrebuiltGame != null; } }
 
-        string hashedPath, hashedSha;
-        long hashedSize, hashedTime;
+        readonly Dictionary<string, string> hashed = new Dictionary<string, string>();  // path, size and time; of each edition's program
 
         // SHA-256 of the game, computed again only when the file changed (the window asks often).
         string GameSha256()
         {
             var fi = new FileInfo(GameExe);
             if (!fi.Exists) return null;
-            if (hashedPath != fi.FullName || hashedSize != fi.Length || hashedTime != fi.LastWriteTimeUtc.Ticks)
-            {
-                hashedSha = T5Launcher.Files.Sha256(fi.FullName);
-                hashedPath = fi.FullName;
-                hashedSize = fi.Length;
-                hashedTime = fi.LastWriteTimeUtc.Ticks;
-            }
-            return hashedSha;
+            string key = fi.FullName + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks, sha;
+            if (!hashed.TryGetValue(key, out sha)) hashed[key] = sha = T5Launcher.Files.Sha256(fi.FullName);
+            return sha;
         }
 
         // The game of this version is the file its signed list names (built package), or the one generated here.
         public bool GameReady()
         {
-            if (Prebuilt) return GameSha256() == Files.PrebuiltGame.Sha256;
+            if (Prebuilt)
+            {
+                var game = Files.Find("app/" + S.Current + "/" + Edition.Exe);
+                return game != null && GameSha256() == game.Sha256;
+            }
+            if (Edition != Edition.Pal) return false;  // the kit of the versions built on the player's PC knows one edition
             var rec = new Ini(Path.Combine(P.Version(S.Current), "generated.ini"));
             return File.Exists(GameExe) && rec.Get("version") == S.Current && rec.Get("sha256") == GameSha256();
         }
@@ -227,13 +252,13 @@ namespace T5Launcher
             try
             {
                 if (P.Data != null) File.Delete(P.Ready);
-                if (!GameReady()) throw new GenerationException(Lang.T("not_verified", "tekken5.exe"));
+                if (!GameReady()) throw new GenerationException(Lang.T("not_verified", Edition.Exe));
                 gen.VerifyDisc(Iso, null, cancel);
                 if (P.Data != null)
                 {
                     var r = new Ini(P.Ready);
                     r.Set("version", S.Current);
-                    r.Set("sha256", Files.PrebuiltGame.Sha256);
+                    r.Set("sha256", GameSha256());
                     r.Set("prebuilt", "1");
                     r.Set("disc", "verified");
                     r.Save();
@@ -257,24 +282,50 @@ namespace T5Launcher
         // setup: the game's own menu first, at one of its pages (host/play/menu.cpp; 0: the first one).
         public Process StartGame(bool setup, int page = 0)
         {
-            if (!GameReady()) throw new InvalidOperationException(Lang.T("not_verified", "tekken5.exe"));
+            if (!GameReady()) throw new InvalidOperationException(Lang.T("not_verified", Edition.Exe));
             if (Prebuilt && !setup && !DiscReady) throw new InvalidOperationException(Lang.T(string.IsNullOrEmpty(Iso) ? "disc_none" : "disc_bad"));
             var g = GameSettings.Open(P);
             g.Set("language", Lang.Code);
             g.Save();
-            var psi = new ProcessStartInfo(GameExe, "--user-dir \"" + P.User + "\"" + (setup ? " --setup" + (page > 0 ? " --menu-page " + page : "") : ""))
+            var psi = new ProcessStartInfo(GameExe, "--user-dir \"" + P.Game + "\"" + (setup ? " --setup" + (page > 0 ? " --menu-page " + page : "") : ""))
             {
                 UseShellExecute = false,
                 WorkingDirectory = P.Version(S.Current),
             };
             Log.Write("start " + GameExe + (setup ? " --setup" : "") + ", language " + Lang.Code);
+            psi.EnvironmentVariables["T5_LAUNCHER"] = "1";  // the window says what the game would
             return Process.Start(psi);
         }
+
+        // The same game, for an online room: it answers by its standard output. Its settings are only read.
+        public ProcessStartInfo OnlineGame()
+        {
+            if (!GameReady()) throw new InvalidOperationException(Lang.T("not_verified", Edition.Exe));
+            if (Prebuilt && !DiscReady) throw new InvalidOperationException(Lang.T(string.IsNullOrEmpty(Iso) ? "disc_none" : "disc_bad"));
+            GameSettings.Open(P);  // the disc chosen here, in the game's settings
+            Log.Write("start " + GameExe + " --online");
+            var psi = new ProcessStartInfo(GameExe, "--online --user-dir \"" + P.Game + "\"") { WorkingDirectory = P.Version(S.Current) };
+            psi.EnvironmentVariables["T5_LAUNCHER"] = "1";
+            return psi;
+        }
+
+        // The same with the other edition, for a quick match that looks with both. null: its disc has not been chosen, or not been checked yet.
+        public ProcessStartInfo OnlineGame(Edition e)
+        {
+            var was = P.Edition;
+            try { P.Edition = e; return Prebuilt && GameReady() && DiscReady ? OnlineGame() : null; }
+            finally { P.Edition = was; }
+        }
+
+        // Only looks at who is on the local network: no disc is needed for that.
+        public ProcessStartInfo LookAround() { return new ProcessStartInfo(GameExe, "--lan") { WorkingDirectory = P.Version(S.Current) }; }
+        public static string Self { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
+        public string OnlineLogs { get { return Path.Combine(P.Logs, "online"); } }
 
         // After the game: a language chosen in its own menu becomes the launcher's too.
         public bool AdoptGameLanguage()
         {
-            string game = new Ini(P.GameIni).Get("language", "");
+            string game = new Ini(P.GameIni).Get("language", "");  // of the edition that was played
             if (Array.IndexOf(Lang.Codes, game) < 0 || game == Lang.Code) return false;
             SetSetting("language", game);
             Lang.Set(game);
@@ -381,7 +432,7 @@ namespace T5Launcher
             if (Environment.GetEnvironmentVariable("T5_TEST_FAIL") == "generation") throw new UpdateException("test failure at generation");
             string from = P.Version(S.Current);
             var rec = new Ini(Path.Combine(from, "generated.ini"));
-            File.Copy(GameExe, Path.Combine(staging, "tekken5.exe"), true);
+            File.Copy(Path.Combine(from, "tekken5.exe"), Path.Combine(staging, "tekken5.exe"), true);
             foreach (var dll in rec.Get("runtime").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
                 if (File.Exists(Path.Combine(from, dll))) File.Copy(Path.Combine(from, dll), Path.Combine(staging, dll), true);
             if (T5Launcher.Files.Sha256(Path.Combine(staging, "tekken5.exe")) != rec.Get("sha256")) throw new UpdateException(Lang.T("err_hash", "tekken5.exe"));

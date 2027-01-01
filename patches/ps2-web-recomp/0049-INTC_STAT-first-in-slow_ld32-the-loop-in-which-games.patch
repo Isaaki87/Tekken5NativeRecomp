@@ -1,0 +1,44 @@
+diff --git a/runtime/src/hw.cpp b/runtime/src/hw.cpp
+index 3eb027e..b8e8e50 100644
+--- a/runtime/src/hw.cpp
++++ b/runtime/src/hw.cpp
+@@ -219,6 +219,9 @@ void spin_wait_timer(Cpu &c, std::uint32_t address, std::uint64_t below, std::in
+     c.budget -= static_cast<std::int32_t>(k * cost);
+ }
+ 
++// What read32 gives for INTC_STAT.
++[[gnu::aligned(64)]] std::uint32_t intc_stat() { return g_intc_stat | (kernel::interruptible() ? g_intc_latched : 0u); }
++
+ std::uint32_t read32(std::uint32_t a) {
+     if (a == kIntcStat) return g_intc_stat | (kernel::interruptible() ? g_intc_latched : 0u);
+     if (a == kIntcMask) return g_intc_mask;
+diff --git a/runtime/src/hw.hpp b/runtime/src/hw.hpp
+index 40c4798..221a73e 100644
+--- a/runtime/src/hw.hpp
++++ b/runtime/src/hw.hpp
+@@ -50,6 +50,7 @@ void gs_set_imr(std::uint64_t value);
+ void gs_set_crt(std::uint32_t interlace, std::uint32_t mode, std::uint32_t field);
+ 
+ std::uint32_t read32(std::uint32_t a);
++std::uint32_t intc_stat();  // what read32 gives for INTC_STAT
+ void write32(std::uint32_t a, std::uint32_t v);
+ std::uint64_t read64(std::uint32_t a);
+ void write64(std::uint32_t a, std::uint64_t v);
+diff --git a/runtime/src/memory.cpp b/runtime/src/memory.cpp
+index 37b36fa..90ecd8b 100644
+--- a/runtime/src/memory.cpp
++++ b/runtime/src/memory.cpp
+@@ -178,7 +178,12 @@ std::uint32_t physical(std::uint32_t a) {
+ 
+ std::uint8_t slow_ld8(std::uint32_t a) { return read_slow<std::uint8_t>(a); }
+ std::uint16_t slow_ld16(std::uint32_t a) { return read_slow<std::uint16_t>(a); }
+-std::uint32_t slow_ld32(std::uint32_t a) { return read_slow<std::uint32_t>(a); }
++// Games wait for the next picture asking INTC_STAT again and again (half of every frame of Arcade History): it goes first, and where the program
++// leaves this function in a cache line does not change what a frame costs.
++[[gnu::aligned(64)]] std::uint32_t slow_ld32(std::uint32_t a) {
++    if (a == 0x1000F000u) return hw::intc_stat();
++    return read_slow<std::uint32_t>(a);
++}
+ std::uint64_t slow_ld64(std::uint32_t a) { return read_slow<std::uint64_t>(a); }
+ 
+ void slow_ld128(std::uint32_t a, Reg128 &out) {

@@ -6,6 +6,7 @@
 //   Tekken5Launcher.exe        this program; replaced by an update only after the new version is complete
 //   app/<version>/             one folder per installed version: tools, build kit, files.json(.sig), tekken5.exe once generated
 //   user/                      tekken5.ini (disc path, graphics, language), memory card, captures, logs, launcher.ini
+//   user/ntsc-u/               the same for the NTSC-U edition: its tekken5.ini, memory card, captures (Edition.cs)
 //   work/                      cache of the local generation: protected content of the player's disc, never shared
 //   downloads/                 partial and verified downloads
 //   state.ini                  current and previous version
@@ -54,7 +55,10 @@ namespace T5Launcher
         public string Downloads { get { return Path.Combine(Root, "downloads"); } }
         public string State { get { return Path.Combine(Root, "state.ini"); } }
         public string LauncherIni { get { return Path.Combine(User, "launcher.ini"); } }
-        public string GameIni { get { return Path.Combine(User, "tekken5.ini"); } }
+        // The edition in use, and where the game of that edition keeps its settings and saves.
+        public Edition Edition = Edition.Pal;
+        public string Game { get { return Edition.Folder == "" ? User : Path.Combine(User, Edition.Folder); } }
+        public string GameIni { get { return Path.Combine(Game, "tekken5.ini"); } }
         public string Logs { get { return Path.Combine(User, "registros"); } }
         public string RootLauncher { get { return Path.Combine(Root, "Tekken5Launcher.exe"); } }
     }
@@ -80,6 +84,8 @@ namespace T5Launcher
             }
             return fallback;
         }
+
+        public IEnumerable<string> Keys { get { return lines.Where(l => l.IndexOf('=') > 0 && !l.TrimStart().StartsWith("#")).Select(l => l.Substring(0, l.IndexOf('=')).Trim()).Distinct().ToList(); } }
 
         public void Set(string key, string value)
         {

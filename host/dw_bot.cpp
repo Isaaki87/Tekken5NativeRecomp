@@ -4,6 +4,8 @@
 // stands, prefers the ground he has trodden least and fights what stops him. The pad is all it drives.
 #include "dw_bot.hpp"
 
+#include "region/edition.hpp"
+
 #include "iop/sio2.hpp"
 #include "ps2/memory.hpp"
 #include "ps2/system.hpp"
@@ -28,18 +30,20 @@ template <class T> bool read(std::uint32_t address, T &out) {
     return true;
 }
 
+constexpr std::uint32_t kJin = region::kPal ? 0x2ACB70u : 0x2AAB70u;
+
 bool jin(double &x, double &z) {  // where he stands; false while no level is on
     std::uint32_t p = 0, q = 0;
     float at[4];
     static const bool aimed = std::getenv("T5_BOT_AIM") != nullptr;  // (a boss room has no map)
-    if (!read(0x41DCB8u, p) || !read(p + 0x168u, q) || (!q && !aimed) || !read(0x2ACB70u, at) || at[3] != 1.0f) return false;
+    if (!read(region::kPal ? 0x41DCB8u : 0x41CDD0u, p) || !read(p + 0x168u, q) || (!q && !aimed) || !read(kJin, at) || at[3] != 1.0f) return false;
     x = at[0], z = at[2];
     return true;
 }
 
 double camera() {  // the angle that turns a tilt of the stick into a direction on the ground, from the view matrix
     float right[4], back[4];
-    if (!read(0x2AECE0u, right) || !read(0x2AED00u, back)) return 0;
+    if (!read(kJin + 0x2170u, right) || !read(kJin + 0x2190u, back)) return 0;
     return std::atan2(-back[2], -right[2]) + kPi / 2;
 }
 

@@ -13,6 +13,7 @@
 #include "input.hpp"
 #include "settings.hpp"
 #include "sound.hpp"
+#include "memory_log.hpp"
 #include "telemetry.hpp"
 
 #include "../isa.hpp"
@@ -20,6 +21,7 @@
 #include "../video_mode.hpp"
 
 #include "coregs/coregs.h"
+#include "ps2/system.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -36,7 +38,13 @@
 
 namespace t5::play {
 
+class Online;
+
 struct Arguments {
+    Online *online = nullptr;  // --online: the match being played with another computer
+    std::uint64_t net_break = ~0ull;  // test
+    std::filesystem::path memory_log;
+    bool online_wanted = false;
     std::filesystem::path user;
     std::string iso;
     bool setup = false, no_pace = false, plain_scheduling = false, final_state = false, mute = false, input_test = false, pad_test = false, window_test = false;
@@ -47,7 +55,8 @@ struct Arguments {
     std::filesystem::path diagnostics;  // folder; also turns the measurements on
     std::filesystem::path menu_capture;
     int menu_page = 0;
-    std::vector<std::uint64_t> shots, pauses, menus;
+    std::vector<std::uint64_t> shots, pauses, menus, rams;  // rams: the console's memory to a file at those frames
+    std::vector<ps2::Press> presses2;  // --press-file2: what the second player presses
     std::uint64_t stall = 0;  // test: the GS thread stops at this frame
     int stall_ms = 0;
     std::string load_state;   // IronBenchmark: go on from a saved state instead of the start-up
@@ -106,6 +115,9 @@ private:
     void screenshot(coregs::Renderer &r, std::uint64_t frame, coregs::PresentPhase phase);
     void vblank();
     void give_input();
+    bool online_vblank(std::uint64_t frame);
+    void online_turn();
+    void follow_the_other();
     bool boot_step(std::uint64_t frame);
     bool wait_while_paused();
     void measure(std::uint64_t frame, Clock::time_point arrived, Clock::time_point released, float late);
@@ -116,6 +128,7 @@ private:
     Input &input_;
     Sound sound_;
     Telemetry telemetry_;
+    std::unique_ptr<MemoryLog> memory_;  // only with --memory-log
     CardStore card_;
 #if T5_IRONCHEATS
     ironcheats::SaveGuard guard_;
@@ -129,6 +142,7 @@ private:
     bool measure_ = false;
     std::atomic<bool> watched_{false};
     std::atomic<double> hz_{50};
+    std::uint64_t card_ns_ = 0, card_frame_ = 0;  // GS thread: the graphics card up to then
     VideoMode video_;
 
     std::atomic<std::uint64_t> size_{0};  // new window size for the GS thread: width << 32 | height

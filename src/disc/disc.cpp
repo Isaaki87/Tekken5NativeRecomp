@@ -185,9 +185,10 @@ std::vector<ArchiveEntry> read_archive_index(std::span<const std::uint8_t> heade
     return out;
 }
 
+template <const region::Disc &D>
 GameImage compose_main_image(Iso &iso) {
-    const Bytes boot = iso.read(iso.file("SCES_532.02"));
-    if (sha256(boot) != kBootSha256) throw std::runtime_error("SCES_532.02 is not the supported executable");
+    const Bytes boot = iso.read(iso.file(D.boot));
+    if (sha256(boot) != D.boot_sha) throw std::runtime_error(std::string(D.boot) + " is not the supported executable");
     const File &archive = iso.file("TK5DATA3.BIN");
     const std::uint64_t base = std::uint64_t{archive.lba} * kSector;
     const auto index = read_archive_index(iso.read(base, kSector), archive.size);
@@ -218,8 +219,8 @@ GameImage compose_main_image(Iso &iso) {
         image.segments.push_back({name + ".text", address, Bytes(b.begin(), cut), true});
         image.segments.push_back({name + ".data", code_end, Bytes(cut, b.end()), false});
     };
-    split("main", kMainAddress, module(5, kMainSha256), kMainCodeEnd);
-    split("second", kSecondAddress, module(6, kSecondSha256), kSecondCodeEnd);
+    split("main", D.main_address, module(5, D.main_sha), D.main_code_end);
+    split("second", D.second_address, module(6, D.second_sha), D.second_code_end);
     std::sort(image.segments.begin(), image.segments.end(), [](const Segment &a, const Segment &b) { return a.address < b.address; });
     for (std::size_t i = 0; i < image.segments.size(); ++i) {
         const Segment &s = image.segments[i];
@@ -227,6 +228,15 @@ GameImage compose_main_image(Iso &iso) {
         if (i && image.segments[i - 1].address + image.segments[i - 1].bytes.size() > s.address) throw std::runtime_error(s.name + " overlaps " + image.segments[i - 1].name);
     }
     return image;
+}
+template GameImage compose_main_image<region::kPalDisc>(Iso &);
+template GameImage compose_main_image<region::kUsDisc>(Iso &);
+
+const region::Disc *edition_of(const Iso &iso) {
+    for (const region::Disc *d : {&region::kPalDisc, &region::kUsDisc})
+        for (const File &f : iso.files())
+            if (f.name == d->boot) return d;
+    return nullptr;
 }
 
 Bytes to_elf(const GameImage &image) {

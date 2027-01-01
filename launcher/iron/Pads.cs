@@ -15,17 +15,17 @@ namespace IronLauncher
         [DllImport("xinput1_4.dll")]
         static extern uint XInputGetState(uint index, out State state);
 
-        static readonly ushort[] Masks = { 0x0001, 0x0002, 0x0004, 0x0008, 0x1000, 0x2000, 0x0100, 0x0200 };  // in the order of Nav
+        static readonly ushort[] Masks = { 0x0001, 0x0002, 0x0004, 0x0008, 0x1000, 0x2000, 0x0100, 0x0200, 0x8000 };  // in the order of Nav
         readonly bool[] present = new bool[4];
         int turn;
         bool missing;
 
         public int Count { get; private set; }
 
-        // Which of the eight orders is held on any controller.
+        // Which of the nine orders is held on any controller.
         public bool[] Read()
         {
-            var now = new bool[8];
+            var now = new bool[Masks.Length];
             Count = 0;
             if (missing) return now;
             ++turn;
@@ -37,7 +37,7 @@ namespace IronLauncher
                 catch (DllNotFoundException) { missing = true; return now; }
                 if (!present[i]) continue;
                 ++Count;
-                for (int b = 0; b < 8; ++b) now[b] |= (s.Buttons & Masks[b]) != 0;
+                for (int b = 0; b < Masks.Length; ++b) now[b] |= (s.Buttons & Masks[b]) != 0;
                 now[0] |= s.Y > 18000;
                 now[1] |= s.Y < -18000;
                 now[2] |= s.X < -18000;

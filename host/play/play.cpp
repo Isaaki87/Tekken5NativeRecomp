@@ -6,6 +6,7 @@
 #include "menu.hpp"
 #include "menu_text.hpp"
 #include "monitor.hpp"
+#include "online.hpp"
 
 #include "../irongs_observer.hpp"
 #include "../modes.hpp"
@@ -53,14 +54,14 @@ void complain(const std::string &spanish) {
 
 int usage() {
     std::fputs("usage: tekken5 [--iso <file>] [--user-dir <dir>] [--setup] [--fast-boot 0|1] [--diag <dir>]\n"
-               "tests: [--frames <n>] [--quit-at <n>] [--press <frame>:<button>[:<frames>]]... [--press-file <file>] [--input-test] [--pad-test] [--window-test] [--shot <frame>]... [--pause <frame>]... [--stall <frame>:<ms>]\n"
+               "tests: [--frames <n>] [--quit-at <n>] [--press <frame>:<button>[:<frames>]]... [--press-file <file>] [--press-file2 <file>] [--ram <frame>]... [--memory-log <csv>] [--input-test] [--pad-test] [--window-test] [--shot <frame>]... [--pause <frame>]... [--stall <frame>:<ms>]\n"
                "       [--no-pace] [--mute] [--rtc <seconds since 1970>] [--mark <frame>] [--final-state] [--plain-scheduling] [--menu-capture <png>] [--menu-page <n>] [--pad-script setup|quit|restart] [--save-state <frame>:<file>]\n", stderr);
     return 2;
 }
 
 bool parse(int argc, char **argv, Arguments &a) {
     auto &o = ps2::g_options;
-    const std::pair<const char *, bool *> flags[] = {{"--setup", &a.setup}, {"--no-pace", &a.no_pace}, {"--mute", &a.mute}, {"--final-state", &a.final_state}, {"--input-test", &a.input_test}, {"--pad-test", &a.pad_test}, {"--window-test", &a.window_test}, {"--plain-scheduling", &a.plain_scheduling}};
+    const std::pair<const char *, bool *> flags[] = {{"--setup", &a.setup}, {"--no-pace", &a.no_pace}, {"--mute", &a.mute}, {"--final-state", &a.final_state}, {"--input-test", &a.input_test}, {"--pad-test", &a.pad_test}, {"--window-test", &a.window_test}, {"--plain-scheduling", &a.plain_scheduling}, {"--online", &a.online_wanted}};
     for (int i = 1; i < argc; ++i) {
         const std::string s = argv[i];
         const auto flag = std::find_if(std::begin(flags), std::end(flags), [&s](const auto &f) { return s == f.first; });
@@ -75,6 +76,7 @@ bool parse(int argc, char **argv, Arguments &a) {
         else if (s == "--user-dir") a.user = v;
         else if (s == "--fast-boot") a.fast_boot = number() != 0;
         else if (s == "--diag") a.diagnostics = v;
+        else if (s == "--memory-log") a.memory_log = v;
         else if (s == "--frames") o.max_frames = number();
         else if (s == "--quit-at") a.quit_at = number();
         else if (s == "--mark") a.mark = number();
@@ -86,15 +88,17 @@ bool parse(int argc, char **argv, Arguments &a) {
         else if (s == "--menu-page") a.menu_page = std::atoi(v);
         else if (s == "--save-state") o.save_state_frame = number(), o.save_state_path = std::strchr(v, ':') ? std::strchr(v, ':') + 1 : "";
         else if (s == "--load-state") a.load_state = v;
+        else if (s == "--net-break") a.net_break = number();
         else if (s == "--rtc") o.rtc = std::strtoll(v, nullptr, 10);
-        else if (s == "--press-file") {
+        else if (s == "--ram") a.rams.push_back(number());
+        else if (s == "--press-file" || s == "--press-file2") {
             std::ifstream in(v);
             for (std::string line; std::getline(in, line);) {
                 if (!line.empty() && line.back() == '\r') line.pop_back();
                 if (line.empty() || line[0] == '#') continue;
                 ps2::Press p;
                 if (!ps2::parse_press(line, p)) return false;
-                o.presses.push_back(p);
+                (s == "--press-file" ? o.presses : a.presses2).push_back(p);
             }
         } else if (s == "--press") {
             ps2::Press p;
@@ -302,6 +306,7 @@ private:
     void open_menu();
     void watch();
     void hold();
+    void leave_online();
     std::string header();
     void event(const SDL_Event &e);
     void title();
@@ -324,6 +329,8 @@ private:
     const Settings running_;  // as the game was started
     Monitor monitor_;
     Journal journal_;
+    Badge net_badge_;
+    Uint64 net_badge_at_ = 0;
     Second last_{};
     int unsettled_ = 1;       // summaries with a start or a pause inside
     Uint64 both_at_ = 0;      // Select and Start held together since
@@ -377,7 +384,14 @@ void Session::show_cheats() {
 }
 #endif
 
+// Online the game cannot stop for one of the two: F1 shows or hides the line, and leaving takes two presses (or holding Select and Start).
+void Session::leave_online() {
+    if (a_.online->asked()) game_.request_quit();
+    else a_.online->ask_to_leave();
+}
+
 void Session::open_menu() {
+    if (a_.online) return a_.online->toggle();
     game_.set_paused(true);
     const Settings before = s_;
     monitor_.hide();
@@ -417,6 +431,7 @@ void Session::event(const SDL_Event &e) {
     case SDL_EVENT_KEY_DOWN:
         if (e.key.repeat) return;
         if (e.key.scancode == SDL_SCANCODE_F1) return open_menu();
+        if (a_.online && e.key.scancode == SDL_SCANCODE_ESCAPE) return leave_online();
         if (e.key.scancode == SDL_SCANCODE_F12) return game_.screenshot_next();
         if (e.key.scancode == SDL_SCANCODE_F11 || (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) {
             const bool full = (SDL_GetWindowFlags(game_.window()) & SDL_WINDOW_FULLSCREEN) != 0;
@@ -473,7 +488,10 @@ void Session::hold() {
     if (!both_at_) return;
     SDL_Gamepad *pad = SDL_GetGamepadFromID(both_);
     if (!pad || !SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK) || !SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START)) both_at_ = 0;
-    else if (SDL_GetTicks() - both_at_ > 1000) open_menu();
+    else if (a_.online) {
+        if (SDL_GetTicks() - both_at_ > 3000) game_.request_quit();
+        else if (SDL_GetTicks() - both_at_ > 1000) a_.online->ask_to_leave();
+    } else if (SDL_GetTicks() - both_at_ > 1000) open_menu();
 }
 
 std::string Session::header() {
@@ -533,11 +551,16 @@ int Session::run(bool &restart) {
         }
         input_.drive_rumble();
         hold();
+        if (a_.online && SDL_GetTicks() - net_badge_at_ > 250) {
+            net_badge_at_ = SDL_GetTicks();
+            net_badge_.show(game_.window(), SDL_GetWindowFlags(game_.window()) & SDL_WINDOW_MINIMIZED ? std::vector<std::string>{} : a_.online->badge(s_.language));
+        }
         watch();
         tests();
         title();
     }
     monitor_.hide();
+    net_badge_.hide();
 #if T5_IRONCHEATS
     badge_.hide();
     {
@@ -599,10 +622,16 @@ LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
 #endif
 
 int play(const Arguments &a, const fs::path &base, bool &restart) {
+    // Each edition has its own card, settings and records: a PAL save is no use to NTSC-U, nor the other way.
+#ifdef T5_EDITION_US
+    const fs::path user = a.user.empty() ? base / "user" / "ntsc-u" : a.user;
+#else
     const fs::path user = a.user.empty() ? base / "user" : a.user;
+#endif
     std::error_code ec;
     fs::create_directories(user, ec);
     keep_messages(user / "registros");
+    if (reinterpret_cast<std::uintptr_t>(&ps2::g_cpu) % 64) std::fputs("[play] the console's registers are across two cache lines: see play/layout.cpp\n", stderr);
     MenuContext menu;
     menu.settings_file = user / "tekken5.ini";
     menu.capture = a.menu_capture;
@@ -615,6 +644,36 @@ int play(const Arguments &a, const fs::path &base, bool &restart) {
     const std::string known = s.iso;
     if (!a.iso.empty()) s.iso = a.iso;
     if (s.iso.empty()) s.iso = find_disc(base);
+    std::unique_ptr<Online> online;
+    if (a.online_wanted) {
+        // The player's settings are only read: nothing of a match is written in them. No card, no cheats, no saved state. What both consoles
+        // must have in common (language, 4:3 or 16:9, date) comes from the room, in Game::prepare(); the rest is each player's own.
+        if (s.iso.empty() || !check_disc(s.iso).ok) { std::puts("@end disc"); return std::fflush(stdout), 1; }
+        online = Online::lobby();
+        if (!online) return 0;
+        s.video = "525p";
+        s.fast_boot = true;
+        s.memory_card = false;
+        if (online->may_repeat()) s.threads = "ee-vu-gs";  // what can go back
+        ps2::g_options.rtc = online->clock();
+        online->presses.swap(ps2::g_options.presses);
+        online->break_at = a.net_break;
+        Arguments with = a;
+        with.online = online.get();
+        with.load_state.clear(), with.fast_boot = -1, with.presses2.clear(), with.pauses.clear();
+        menu.in_game = true;
+        Input input;
+        input.apply(s);
+        input.open_present();
+#if T5_IRONCHEATS
+        ironcheats::t5::Runtime::get().values().reset();  // their file is not even read
+        ironcheats::t5::Runtime::get().values().set_enabled(false);
+#endif
+        const int code = Session(with, s, user, input, menu).run(restart);
+        restart = false;
+        input.close();
+        return code;
+    }
 #if T5_IRONCHEATS
     // IronCheats: everything off unless user/ironcheats.ini says otherwise; a bad line keeps its value off.
     const fs::path cheats_file = user / "ironcheats.ini";
@@ -661,6 +720,7 @@ int main(int argc, char **argv) {
         std::puts(coregs::caps::json(coregs::caps::probe_all()).c_str());
         return std::fflush(stdout), 0;
     }
+    if (argc >= 2 && std::string(argv[1]) == "--lan") return t5::play::Online::look_around();
     ps2::g_options.rtc = -1;  // the console's clock is the computer's
     Arguments a;
     if (!parse(argc, argv, a)) return usage();

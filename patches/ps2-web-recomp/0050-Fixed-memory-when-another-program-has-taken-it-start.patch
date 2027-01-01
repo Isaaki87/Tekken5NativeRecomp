@@ -1,0 +1,74 @@
+diff --git a/runtime/src/memory.cpp b/runtime/src/memory.cpp
+index 90ecd8b..22bd1d8 100644
+--- a/runtime/src/memory.cpp
++++ b/runtime/src/memory.cpp
+@@ -19,14 +19,64 @@ namespace ps2 {
+ 
+ #ifdef PS2_FIXED_MEMORY
+ namespace {
+-// Before any other variable of the program that could ask for memory. Nothing else of a 64-bit program lives there; if something did, it says so.
++// Before any other variable of the program that could ask for memory. Nothing else of a 64-bit program lives there. If something put in this process
++// by another program does, where it lands changes from one process to the next: the program is started again, three times at most, and this one
++// only waits for it. If there is no way, it says so; kNoMemory is for whoever started it.
++constexpr unsigned kNoMemory = 53;
+ struct Memory {
+     Memory() {
+         if (VirtualAlloc(reinterpret_cast<void *>(kFixedMemory), kFixedMemorySize + 65536u, MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH, PAGE_READWRITE)) return;
+-        std::fprintf(stderr, "[ee] the memory at 0x40000000 is taken by another program in this process (error %lu)\n", GetLastError());
+-        if (!std::getenv("T5_NO_DIALOGS"))
+-            MessageBoxW(nullptr, L"Another program (an overlay or a security tool) is using the memory this game needs. Close it and start the game again.", nullptr, MB_ICONERROR);
+-        ExitProcess(3);
++        const DWORD error = GetLastError();
++        wchar_t tried[4] = L"";
++        const int tries = GetEnvironmentVariableW(L"T5_MEMORY_TRIES", tried, 4) == 1 ? tried[0] - L'0' : 0;
++        std::fprintf(stderr, "[ee] the memory at 0x40000000 is taken by another program in this process (error %lu, try %d)\n", error, tries + 1);
++        if (tries < 3) again(tries + 1);
++        if (!std::getenv("T5_NO_DIALOGS") && !std::getenv("T5_LAUNCHER")) say();
++        ExitProcess(kNoMemory);
++    }
++    // The same program and words; what it reads and writes goes through, and it ends if this one is ended.
++    static void again(int tries) {
++        const wchar_t number[2] = {static_cast<wchar_t>(L'0' + tries), 0};
++        SetEnvironmentVariableW(L"T5_MEMORY_TRIES", number);
++        static wchar_t path[32768];
++        const DWORD n = GetModuleFileNameW(nullptr, path, 32768);
++        STARTUPINFOW start{};
++        GetStartupInfoW(&start);
++        start.lpReserved2 = nullptr;
++        start.cbReserved2 = 0;
++        start.dwFlags |= STARTF_USESTDHANDLES;
++        start.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
++        start.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
++        start.hStdError = GetStdHandle(STD_ERROR_HANDLE);
++        PROCESS_INFORMATION child{};
++        if (!n || n >= 32768 || !CreateProcessW(path, GetCommandLineW(), nullptr, nullptr, TRUE, CREATE_SUSPENDED, nullptr, nullptr, &start, &child)) return;
++        if (const HANDLE job = CreateJobObjectW(nullptr, nullptr)) {
++            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
++            limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
++            SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limit, sizeof limit);
++            AssignProcessToJobObject(job, child.hProcess);
++        }
++        AllowSetForegroundWindow(child.dwProcessId);
++        ResumeThread(child.hThread);
++        // Whoever speaks to the game by these must see them closed when the game closes them, not when this one ends.
++        CloseHandle(start.hStdInput);
++        CloseHandle(start.hStdOutput);
++        CloseHandle(start.hStdError);
++        WaitForSingleObject(child.hProcess, INFINITE);
++        DWORD code = kNoMemory;
++        GetExitCodeProcess(child.hProcess, &code);
++        ExitProcess(code);
++    }
++    static void say() {
++        const wchar_t *text = L"Another program (an on-screen overlay or a security tool) is using the memory this game needs. Close it and start the game again.";
++        switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
++        case LANG_SPANISH: text = L"Otro programa (una superposici\u00F3n en pantalla o una herramienta de seguridad) ocupa la memoria que necesita el juego. Ci\u00E9rralo y abre el juego otra vez."; break;
++        case LANG_FRENCH: text = L"Un autre programme (une superposition \u00E0 l'\u00E9cran ou un outil de s\u00E9curit\u00E9) utilise la m\u00E9moire n\u00E9cessaire au jeu. Fermez-le et relancez le jeu."; break;
++        case LANG_GERMAN: text = L"Ein anderes Programm (ein Overlay oder ein Sicherheitsprogramm) belegt den Speicher, den das Spiel braucht. Schlie\u00DFe es und starte das Spiel erneut."; break;
++        case LANG_ITALIAN: text = L"Un altro programma (un overlay o uno strumento di sicurezza) occupa la memoria che serve al gioco. Chiudilo e riavvia il gioco."; break;
++        default: break;
++        }
++        MessageBoxW(nullptr, text, L"Tekken 5 Native Recomp", MB_ICONERROR);
+     }
+ } g_memory;
+ }

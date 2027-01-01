@@ -12,7 +12,7 @@ struct DiscCheck {
     bool ok = false;
     std::string message;  // for the player
 };
-// Tekken 5 PAL (SCES-53202) only: the executable and the two code modules are compared by SHA-256 with the ones this
+// The edition of this build only (src/region/edition.hpp): the executable and the two code modules are compared by SHA-256 with the ones this
 // program was translated from, and the data files must be there. Reads a few megabytes, never writes.
 DiscCheck check_disc(const std::filesystem::path &iso);
 // The whole image against the known dump: it takes a while.
