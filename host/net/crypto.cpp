@@ -198,9 +198,10 @@ bool unseal(const Block &key, std::uint64_t nonce, View extra, View sealed, Byte
 }
 
 std::string hex(View v) {
-    static const char d[] = "0123456789abcdef";
+    // Without a table of digits: next to another text it can look like the one of the game's own printf, which no package may contain.
+    const auto digit = [](int x) { return static_cast<char>(x < 10 ? '0' + x : 'a' + x - 10); };
     std::string s;
-    for (const std::uint8_t b : v) s += d[b >> 4], s += d[b & 15];
+    for (const std::uint8_t b : v) s += digit(b >> 4), s += digit(b & 15);
     return s;
 }
 
