@@ -45,7 +45,11 @@ namespace T5Launcher
             game = new Process { StartInfo = psi, EnableRaisingEvents = true };
             game.OutputDataReceived += (s, e) =>
             {
-                if (e.Data == null) { game.WaitForExit(); Exit = game.ExitCode; if (Ended != null) Ended(); }  // nothing more will come
+                if (e.Data == null)  // nothing more will come
+                {
+                    Exit = game.WaitForExit(20000) ? game.ExitCode : -1;  // with a limit: without one it would wait for this very call
+                    if (Ended != null) Ended();
+                }
                 else if (Hear(e.Data) && Changed != null) Changed();
             };
             game.Start();

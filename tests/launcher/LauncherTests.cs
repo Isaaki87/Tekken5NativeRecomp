@@ -193,6 +193,11 @@ namespace T5Launcher
             Check(r.Hear("@end refused edition") && r.End == "refused_edition" && Lang.Has("on_e_" + r.End), "the end");
             foreach (var x in "other_left lost desync mode code version port address disc script network refused_protocol refused_engine refused_game refused_edition refused_cheats refused_connection".Split(' ')) Check(Lang.Has("on_e_" + x), "a text for " + x);
             foreach (var x in "opening router router_ok router_no waiting calling begin loading ready".Split(' ')) Check(Lang.Has("on_s_" + x), "a text for the state " + x);
+            var real = new OnlineRoom(false);
+            var over = new ManualResetEvent(false);
+            real.Ended += () => over.Set();
+            real.Open(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "--child 7") { CreateNoWindow = true }, new Dictionary<string, string>());
+            Check(over.WaitOne(15000) && real.Exit == 7, "the end of the game is noticed");
             var want = new Dictionary<string, string> { { "code", "A\nrole=host\rx" } };
             Check(OnlineRoom.Orders(false, want) == "role=guest\ncode=A role=host x\ngo\n", "a pasted code cannot add orders");
         }
