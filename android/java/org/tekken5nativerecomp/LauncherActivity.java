@@ -196,7 +196,7 @@ public class LauncherActivity extends Activity {
         s.append(Texts.get("edition")).append(": ").append(Store.editionName(e)).append("\n");
         if (store.disc(e) == null) s.append(Texts.get("no_disc"));
         else s.append(Texts.get("disc_ok")).append(": ").append(store.discName(e));
-        if (!Diagnostics.hasVulkan12(this)) s.append("\n\n").append(Texts.get("vulkan_missing"));
+        if (!Diagnostics.hasVulkan11(this)) s.append("\n\n").append(Texts.get("vulkan_missing"));
         status.setText(s.toString());
     }
 

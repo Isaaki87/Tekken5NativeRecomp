@@ -28,12 +28,11 @@ import java.util.zip.ZipOutputStream;
 /**
  * What a report needs, in one zip the player saves wherever they like (the storage access framework: nothing leaves the device on
  * its own). It carries the device (maker, model, chip, Android version, Vulkan), the app and edition, the settings, the controllers
- * seen, the game's own records (sistema.log: graphics device and capabilities, initialisation errors, the engine's last state), the
+ * seen, the game's own records (registros/sistema.log: graphics device and capabilities, initialisation errors, the engine's last state), the
  * last exits of the game's process as Android recorded them, and any Java failure. It never carries the memory cards, the disc, its
  * location, or anything about the player's accounts.
  */
 final class Diagnostics {
-    static final String VULKAN_1_2 = "Vulkan 1.2";
 
     /** A Java failure in the game's process is written to the edition's folder before the process ends. */
     static void catchJavaCrashes(File user) {
@@ -61,6 +60,11 @@ final class Diagnostics {
     static String vulkanText(int v) {
         if (v == 0) return "none";
         return (v >> 22) + "." + ((v >> 12) & 0x3ff) + "." + (v & 0xfff);
+    }
+
+    /** IronGS on Android needs Vulkan 1.1 (Preview 2; Preview 1 needed 1.2). */
+    static boolean hasVulkan11(Context c) {
+        return c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x401000);
     }
 
     static boolean hasVulkan12(Context c) {
@@ -112,7 +116,7 @@ final class Diagnostics {
             s.append("device: ").append(device()).append("\n");
             s.append("ABIs: ").append(String.join(", ", Build.SUPPORTED_ABIS)).append("\n");
             int v = vulkanVersion(c);
-            s.append("Vulkan declared: ").append(vulkanText(v)).append(hasVulkan12(c) ? " (1.2: yes)" : " (1.2: no)").append("\n");
+            s.append("Vulkan declared: ").append(vulkanText(v)).append(hasVulkan11(c) ? " (1.1: yes" : " (1.1: no").append(hasVulkan12(c) ? ", 1.2: yes)" : ", 1.2: no)").append("\n");
             s.append("memory class: ").append(((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryClass()).append(" MB\n\n");
             s.append("edition (last): ").append(store.edition()).append("\n");
             for (String e : new String[] {Store.PAL, Store.US})
@@ -144,14 +148,15 @@ final class Diagnostics {
             z.putNextEntry(new ZipEntry("android.txt"));
             z.write(s.toString().getBytes(StandardCharsets.UTF_8));
             z.closeEntry();
-            String[] files = {"tekken5.ini", "sistema.log", "sistema_anterior.log", "android_crash.txt"};
+            String[] files = {"tekken5.ini", "android_crash.txt"};
             for (String e : new String[] {Store.PAL, Store.US}) {
                 File dir = new File(store.base(), Store.US.equals(e) ? "ntsc-u" : "pal");
                 if (!dir.isDirectory()) continue;
                 for (String f : files) add(z, new File(dir, f), e + "/" + f);
-                File[] sessions = dir.listFiles((d, name) -> name.startsWith("sesion_") && name.endsWith(".txt"));
-                if (sessions != null)
-                    for (File f : sessions) add(z, f, e + "/" + f.getName());
+                // The game's records are in registros/ (sistema.log, sistema_anterior.log, the session journals).
+                File[] records = new File(dir, "registros").listFiles((d, name) -> name.endsWith(".log") || name.endsWith(".txt") || name.endsWith(".csv"));
+                if (records != null)
+                    for (File f : records) add(z, f, e + "/registros/" + f.getName());
             }
         }
     }

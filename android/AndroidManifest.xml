@@ -3,16 +3,16 @@
      the touch controls. The disc is read through the storage access framework, so no storage permission either. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.tekken5nativerecomp"
-    android:versionCode="10000001"
-    android:versionName="1.0.0-android-preview.1"
+    android:versionCode="10000002"
+    android:versionName="1.0.0-android-preview.2"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- IronGS needs Vulkan 1.2; declared as not required so that the launcher can say so on a device without it. -->
-    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x402000" android:required="false" />
+    <!-- IronGS needs Vulkan 1.1 on Android; declared as not required so that the launcher can say so on a device without it. -->
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
