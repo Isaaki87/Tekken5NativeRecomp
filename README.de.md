@@ -29,7 +29,7 @@ Es ist weder ein Emulator noch ein Remake: Das Programm des Spiels selbst wurde 
 
 ## Inhalt
 
-- **Was es bietet:** [Dual Edition](#dual-edition-zwei-versionen-ein-erlebnis) · [IronCheats](#ironcheats-spiel-wie-du-willst) · [IronNet](#ironnet-eine-neue-mehrspieler-dimension) · [Integrated Launcher](#integrated-launcher-alles-an-einem-ort) · [Originalinhalt](#originalinhalt-bewahrt) · [Neuheiten](#neu-in-100)
+- **Was es bietet:** [Dual Edition](#dual-edition-zwei-versionen-ein-erlebnis) · [IronCheats](#ironcheats-spiel-wie-du-willst) · [IronNet](#ironnet-eine-neue-mehrspieler-dimension) · [So spielst du online](#so-spielst-du-online) · [Integrated Launcher](#integrated-launcher-alles-an-einem-ort) · [Originalinhalt](#originalinhalt-bewahrt) · [Neuheiten](#neu-in-100)
 - **Installieren und spielen:** [Plattformen und Anforderungen](#plattformen-und-systemanforderungen) · [Linux Preview](#linux-preview-1-experimentell) · [Android Preview](#android-arm64-preview-1-experimentell) · [Installation](#installation-und-einrichtung) · [Update](#update-von-früheren-versionen) · [Bild und Steuerung](#bildeinstellungen-und-steuerung) · [Probleme lösen](#häufige-probleme-lösen) · [Bekannte Einschränkungen](#bekannte-einschränkungen)
 - **Wie es gemacht ist:** [Technik](#die-technik-dahinter) · [Leistung](#leistung-und-kompatibilität) · [Bauen](#aus-dem-quellcode-bauen) · [Lizenzen und rechtliche Hinweise](#lizenzen-danksagung-und-rechtliche-hinweise)
 
@@ -72,32 +72,57 @@ Alles ist aus, bis du es einschaltest. Cheats wirken nur in Tekken 5, nicht in A
 
 <p align="center"><img src="docs/assets/readme/ironnet.svg" alt="Zwei Computer tauschen die Tasten der Spieler aus und halten dieselbe Zeit" width="100%"></p>
 
-Duelle zwischen zwei PCs, verschlüsselt und **ohne Konto**. Beide Spieler brauchen dieselbe Ausgabe und dieselbe Programmversion.
+Kämpfe gegen eine andere Person, jeder an seinem eigenen PC. **Du brauchst kein Konto.**
 
-- **Schnelles Spiel**: ein Knopf, und der Kampf beginnt von selbst, sobald es einen Gegner gibt.
-- **Räume**, offen oder mit Einladung. Die in deinem lokalen Netz erscheinen von selbst.
-- **Einladungen** per Link oder Code. Ein Link betritt nie einen Raum, ohne dich zu fragen.
-- **Direkt von PC zu PC**, wann immer es einen Weg gibt. Ein Treffdienst kann den Kampf übertragen, wenn es keinen gibt oder wenn du deine IP-Adresse verbergen willst.
-- **Revanche**, ohne das Duell zu verlassen, und niemand kann mitten im Kampf pausieren.
-- **Alle Kämpfer sind offen**, wenn du online spielst, egal was du freigeschaltet hast. Deine Memory Card bleibt unberührt, und die Cheats sind aus.
-- **Eine eigene Bibliothek**, bereit für andere Native-Recomp-Projekte.
+### So spielst du online
+
+**Bevor es losgeht, braucht ihr beide:**
+
+- Die Windows-Version, **1.0.0 oder neuer, und beide dieselbe**. Version 0.2.0 und ältere haben kein Online-Spiel, die Vorschauversionen für Linux und Android auch nicht.
+- Die **gleiche Ausgabe** des Spiels: beide PAL oder beide NTSC-U.
+- Das Spiel läuft bei euch schon: Wenn du auf Spielen drücken und kämpfen kannst, bist du bereit.
+
+**Im selben Haus oder im selben Netz**
+
+1. Öffnet beide den Launcher und geht zu **Online**.
+2. Beim ersten Mal steht dort, was der andere Spieler sehen wird. Wählt **Nur suchen**. Fragt Windows um Erlaubnis, erlaubt es nur für private Netze.
+3. Drückt beide auf **Schnelles Spiel**. Der Kampf beginnt von selbst.
+
+**Jeder bei sich zu Hause**
+
+1. Ihr braucht einen *Treffdienst*: die Stelle im Internet, an der sich die beiden PCs finden. Das Projekt hat zurzeit keinen öffentlichen; eine Spieler-Community kann dir ihre Textzeile geben.
+2. Öffnet beide **Online**, **Weitere Optionen**, **Treffdienst** und fügt dieselbe Zeile ein.
+3. Drücke auf **Schnelles Spiel**, um gegen irgendjemanden zu spielen, oder folge den nächsten Schritten, um gegen einen Freund zu spielen.
+
+**So lädst du einen Freund ein**
+
+1. Drücke auf **Raum erstellen**.
+2. Drücke bei **Einladungslink** auf **Kopieren** und schicke ihn deinem Freund in einer privaten Nachricht.
+3. Dein Freund geht zu **Online**, **Mit Einladung beitreten** und fügt ihn ein. Beginnt der Kampf nicht von selbst, drücke auf **Kampf beginnen**.
+
+**Während des Spiels**
+
+- Wähle deinen Kämpfer wie immer. Online sind alle offen, auch die, die du nicht freigeschaltet hast.
+- Niemand kann mitten im Kampf pausieren. Für eine Revanche macht ihr im Duell einfach weiter.
+- Zum Verlassen drückst du zweimal Esc oder hältst am Controller Select und Start gedrückt.
+- Dein Spielstand bleibt unberührt, und die Cheats sind aus.
 
 > [!WARNING]
-> **Zurzeit gibt es keinen öffentlichen Server.** Ohne ihn findet IronNet Spieler in deinem eigenen Netz. Um sie über das Internet zu finden, braucht es einen Treffdienst, den jede Community betreiben kann; seine Zeile fügst du unter Online, Weitere Optionen ein: [so betreibt man einen](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
+> **Das Online-Spiel wird noch getestet.** Wir haben es nur mit zwei Kopien des Spiels auf einem PC ausprobiert, nicht zwischen zwei Wohnungen. Es kann scheitern oder keine Verbindung finden.
 >
-> **Über das echte Internet ist es nicht zertifiziert.** Getestet wurde mit zwei Kopien des Spiels auf einem PC und simulierten Leitungen: guten, langsamen und verlustbehafteten. Das ist nicht dasselbe wie zwei Spieler in zwei Wohnungen: Weder zwei getrennte PCs noch das echte Internet wurden getestet.
+> **Spiele mit Leuten, denen du vertraust.** Die beiden PCs verbinden sich meist direkt, dein Gegner kann also deine IP-Adresse sehen. Mit einem Treffdienst kannst du das unter Online, Weitere Optionen, **Meine IP-Adresse verbergen** vermeiden.
 
-### Verzögerung, Rollback und Adaptiv
+Möchtest du einen Treffdienst für deine Community betreiben? [So geht es](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
+
+### Welchen Modus wählen
+
+**Wenn du unsicher bist, ändere nichts:** Der Launcher nutzt schon den empfohlenen. Die anderen stehen unter Online, Weitere Optionen, und ihr müsst beide denselben wählen.
 
 <p align="center"><img src="docs/assets/readme/ironnet-sync.svg" alt="Delay (Verzögerung) wartet auf jede Taste; Rollback geht zurück und wiederholt zwei Bilder, wenn eine zu spät kommt; Adaptive (Adaptiv) wechselt die Methode nur zwischen zwei Kämpfen" width="100%"></p>
 
-- **Verzögerung, auch Delay (empfohlen).** Beide PCs warten ein paar Bilder auf die Tasten des anderen. Das ergibt das ruhigste Bild. Die Verzögerung wird von selbst gemessen, oder du stellst sie von Hand ein.
-- **Rollback (experimentell).** Weniger Verzögerung. Kommt eine Taste zu spät, geht das Spiel zurück, setzt sie an ihren Platz und wiederholt diese Bilder; das Bild kann dabei ruckeln.
-- **Adaptiv, auch Adaptive (experimentell).** Beginnt mit Verzögerung und kann zwischen zwei Kämpfen zu Rollback wechseln, nie während eines Kampfes, wenn auf keinem der beiden PCs Ruckler zu sehen wären. In unseren Tests blieb es fast immer bei Verzögerung.
-
-Rollback und Adaptiv brauchen mehr Prozessorleistung und werden nur benutzt, wenn beide Spieler unter Online, Weitere Optionen dasselbe wählen. Andernfalls läuft der Kampf mit Verzögerung.
-
-Spielst du ohne einen Treffdienst, der sie verbirgt, kann dein Gegner deine IP-Adresse sehen, weil sich die beiden PCs direkt verbinden.
+- **Verzögerung, auch Delay (empfohlen).** Das ruhigste Bild. Sie passt sich von selbst an eure Verbindung an.
+- **Rollback (experimentell).** Die Tasten reagieren schneller, aber das Bild kann ruckeln.
+- **Adaptiv, auch Adaptive (experimentell).** Beginnt mit Verzögerung und kann zwischen zwei Kämpfen zu Rollback wechseln, nie während eines Kampfes.
 
 ## Integrated Launcher: alles an einem Ort
 
@@ -260,7 +285,7 @@ Controller werden beim Anstecken erkannt, mit Vibration und für zwei Spieler.
 - **Das Spiel ist langsam oder ruckelt.** Senke die interne Auflösung, nimm Bilinear, schließe andere Programme und starte Benchmark noch einmal.
 - **Der Ton setzt aus.** Erhöhe unter Erweiterte Optionen die Tonverzögerung ein wenig.
 - **Das Bild wechselt nicht zu 16:9.** Starte das Spiel neu und prüfe das Bildformat im Menü des Spiels selbst.
-- **Online erscheint niemand.** Beide Spieler brauchen dieselbe Version, dieselbe Edition und die geöffnete Seite Online. Erlaube das Spiel in der Windows-Firewall, nur für private Netze.
+- **Online erscheint niemand.** Prüft, ob ihr beide dieselbe Version, dieselbe Ausgabe und die Seite Online offen habt. Spielt jeder bei sich zu Hause, braucht ihr beide denselben Treffdienst. Erlaube das Spiel in der Windows-Firewall, nur für private Netze.
 - **Die Memory Card.** Das Spiel behält eine eigene Sicherheitskopie. Unter Einstellungen, Memory Card kannst du zu einer früheren Kopie zurückkehren.
 
 Um ein Problem zu melden, öffne ein [Issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) mit der Datei, die Einstellungen, System, *Diagnosebericht* erstellt.

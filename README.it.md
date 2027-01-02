@@ -29,7 +29,7 @@ Non è un emulatore e non è un remake: il programma stesso del gioco è stato t
 
 ## Indice
 
-- **Che cosa offre:** [Dual Edition](#dual-edition-due-versioni-unesperienza) · [IronCheats](#ironcheats-gioca-a-modo-tuo) · [IronNet](#ironnet-una-nuova-dimensione-multigiocatore) · [Integrated Launcher](#integrated-launcher-tutto-in-un-unico-posto) · [Contenuto originale](#contenuto-originale-preservato) · [Novità](#novità-della-100)
+- **Che cosa offre:** [Dual Edition](#dual-edition-due-versioni-unesperienza) · [IronCheats](#ironcheats-gioca-a-modo-tuo) · [IronNet](#ironnet-una-nuova-dimensione-multigiocatore) · [Come giocare online](#come-giocare-online) · [Integrated Launcher](#integrated-launcher-tutto-in-un-unico-posto) · [Contenuto originale](#contenuto-originale-preservato) · [Novità](#novità-della-100)
 - **Installare e giocare:** [Piattaforme e requisiti](#piattaforme-e-requisiti) · [Linux Preview](#linux-preview-1-sperimentale) · [Android Preview](#android-arm64-preview-1-sperimentale) · [Installazione](#installazione-e-configurazione) · [Aggiornamento](#aggiornamento-dalle-versioni-precedenti) · [Immagine e comandi](#impostazioni-dellimmagine-e-comandi) · [Soluzione dei problemi](#soluzione-dei-problemi-più-comuni) · [Limiti noti](#limiti-noti)
 - **Com'è fatto:** [Ingegneria](#sotto-il-cofano) · [Prestazioni](#prestazioni-e-compatibilità) · [Compilare](#compilare-dal-codice-sorgente) · [Licenze e avviso legale](#licenze-crediti-e-avviso-legale)
 
@@ -72,32 +72,57 @@ Tutto è spento finché non lo accendi tu. I trucchi agiscono solo in Tekken 5, 
 
 <p align="center"><img src="docs/assets/readme/ironnet.svg" alt="Due computer si scambiano i pulsanti dei giocatori e tengono la stessa ora" width="100%"></p>
 
-Incontri VS tra due PC, cifrati e **senza account**. Entrambi i giocatori devono avere la stessa edizione e la stessa versione del programma.
+Combatti contro un'altra persona, ognuno sul proprio PC. **Non serve nessun account.**
 
-- **Partita veloce**: un pulsante, e l'incontro comincia da solo quando c'è un avversario.
-- **Stanze**, aperte o su invito. Quelle della tua rete locale compaiono da sole.
-- **Inviti** tramite link o codice. Un link non entra mai in una stanza senza chiedertelo.
-- **Direttamente da un PC all'altro** ogni volta che c'è una strada. Un servizio d'incontro può far passare la partita quando non c'è, o quando vuoi nascondere il tuo indirizzo IP.
-- **Rivincita** senza uscire dalla modalità VS, e nessuno può mettere in pausa nel mezzo di un incontro.
-- **Tutti i personaggi sono aperti** online, qualunque cosa tu abbia sbloccato. La tua memory card non viene toccata e i trucchi sono spenti.
-- **Una libreria propria**, pronta per altri progetti Native Recomp.
+### Come giocare online
+
+**Prima di cominciare, servono a entrambi:**
+
+- La versione per Windows, **1.0.0 o successiva, e la stessa per tutti e due**. La 0.2.0 e le precedenti non hanno l'online, e nemmeno le anteprime per Linux e Android.
+- La **stessa edizione** del gioco: entrambi PAL o entrambi NTSC-U.
+- Il gioco già funzionante: se puoi premere Gioca e combattere, sei pronto.
+
+**Nella stessa casa o nella stessa rete**
+
+1. Aprite entrambi il launcher e andate in **Online**.
+2. La prima volta spiega che cosa vedrà l'altro giocatore. Scegliete **Solo cercare**. Se Windows chiede il permesso, accettatelo solo per le reti private.
+3. Premete entrambi **Partita veloce**. L'incontro comincia da solo.
+
+**Ognuno a casa propria**
+
+1. Serve un *servizio d'incontro*: il posto su Internet dove i due PC si trovano. Oggi il progetto non ne ha uno pubblico; una comunità di giocatori può darti la sua riga di testo.
+2. Aprite entrambi **Online**, **Altre opzioni**, **Servizio d'incontro**, e incollate la stessa riga.
+3. Premi **Partita veloce** per giocare contro chiunque, o segui i passi qui sotto per giocare contro un amico.
+
+**Per invitare un amico**
+
+1. Premi **Crea una stanza**.
+2. Premi **Copia** accanto a **Link d'invito** e mandalo al tuo amico in un messaggio privato.
+3. Il tuo amico va in **Online**, **Entra con un invito**, e lo incolla. Se l'incontro non comincia da solo, premi **Inizia l'incontro**.
+
+**Durante la partita**
+
+- Scegli il personaggio come sempre. Online sono tutti aperti, anche quelli che non hai sbloccato.
+- Nessuno può mettere in pausa nel mezzo di un incontro. Per la rivincita, basta continuare in modalità VS.
+- Per uscire, premi Esc due volte, o tieni premuti Select e Start sul controller.
+- I tuoi salvataggi non vengono toccati e i trucchi sono spenti.
 
 > [!WARNING]
-> **Oggi non c'è nessun server pubblico.** Senza, IronNet trova giocatori nella tua rete. Per trovarli su Internet serve un servizio d'incontro, che qualsiasi comunità può ospitare; la sua riga si incolla in Online, Altre opzioni: [come ospitarne uno](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
+> **L'online è ancora in prova.** L'abbiamo provato solo con due copie del gioco su un solo PC, non tra due case. Può non funzionare o non collegarsi.
 >
-> **Non è certificato su Internet reale.** È stato provato con due copie del gioco su un solo PC e connessioni simulate, buone, lente e con perdite. Non è la stessa cosa di due giocatori, ognuno a casa propria: non sono stati provati né due PC separati né Internet reale.
+> **Gioca con persone di cui ti fidi.** I due PC di solito si collegano direttamente, quindi il tuo avversario può vedere il tuo indirizzo IP. Con un servizio d'incontro puoi evitarlo in Online, Altre opzioni, **Nascondi il mio indirizzo IP**.
 
-### Ritardo, Rollback e Adattivo
+Vuoi ospitare un servizio d'incontro per la tua comunità? [Ecco come si fa](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
+
+### Quale modalità scegliere
+
+**Se hai dubbi, non cambiare niente:** il launcher usa già quella consigliata. Le altre sono in Online, Altre opzioni, e dovete scegliere entrambi la stessa.
 
 <p align="center"><img src="docs/assets/readme/ironnet-sync.svg" alt="Delay (Ritardo) aspetta ogni pulsante; Rollback torna indietro e ripete due fotogrammi quando uno arriva tardi; Adaptive (Adattivo) cambia metodo solo tra due incontri" width="100%"></p>
 
-- **Ritardo, o Delay (consigliato).** I due PC aspettano alcuni fotogrammi i pulsanti dell'altro. È l'immagine più stabile. Il ritardo si misura da solo, oppure puoi fissarlo a mano.
-- **Rollback (sperimentale).** Meno ritardo. Quando un pulsante arriva tardi, il gioco torna indietro, lo mette al suo posto e ripete quei fotogrammi, quindi l'immagine può andare a scatti.
-- **Adattivo, o Adaptive (sperimentale).** Comincia con Ritardo e può passare a Rollback tra due incontri, mai durante uno, se su nessuno dei due PC si vedrebbero scatti. Nelle nostre prove è rimasto quasi sempre su Ritardo.
-
-Rollback e Adattivo chiedono più processore e si usano solo se entrambi i giocatori scelgono lo stesso in Online, Altre opzioni. Altrimenti si gioca con Ritardo.
-
-Se giochi senza un servizio d'incontro che lo nasconda, il tuo avversario può vedere il tuo indirizzo IP, perché i due PC si collegano direttamente.
+- **Ritardo, o Delay (consigliato).** L'immagine più stabile. Si adatta da solo alla vostra connessione.
+- **Rollback (sperimentale).** I pulsanti rispondono prima, ma l'immagine può andare a scatti.
+- **Adattivo, o Adaptive (sperimentale).** Comincia con Ritardo e può passare a Rollback tra due incontri, mai durante uno.
 
 ## Integrated Launcher: tutto in un unico posto
 
@@ -260,7 +285,7 @@ I controller vengono riconosciuti quando li colleghi, con la vibrazione e per du
 - **Il gioco è lento o va a scatti.** Abbassa la risoluzione interna, usa Bilineare, chiudi gli altri programmi e ripeti il Benchmark.
 - **L'audio si interrompe.** Aumenta un po' il ritardo dell'audio in Opzioni avanzate.
 - **L'immagine non passa a 16:9.** Riavvia il gioco e controlla il formato nelle opzioni video del gioco stesso.
-- **Online non appare nessuno.** Entrambi i giocatori devono avere la stessa versione, la stessa edizione e la pagina Online aperta. Consenti il gioco nel firewall di Windows, solo per le reti private.
+- **Online non appare nessuno.** Controllate di avere entrambi la stessa versione, la stessa edizione e la pagina Online aperta. In case diverse, serve a entrambi lo stesso servizio d'incontro. Consenti il gioco nel firewall di Windows, solo per le reti private.
 - **La memory card.** Il gioco tiene una propria copia di sicurezza. In Impostazioni, Memory card, puoi tornare a una copia precedente.
 
 Per segnalare un problema, apri una [segnalazione](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) con il file creato da Impostazioni, Sistema, *Rapporto diagnostico*.

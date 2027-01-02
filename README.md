@@ -29,7 +29,7 @@ It is not an emulator and it is not a remake: the game's own program has been tr
 
 ## Contents
 
-- **What it offers:** [Dual Edition](#dual-edition-two-versions-one-experience) · [IronCheats](#ironcheats-play-your-way) · [IronNet](#ironnet-a-new-multiplayer-dimension) · [Integrated Launcher](#integrated-launcher-everything-in-one-place) · [Original content](#original-content-preserved) · [What's new](#whats-new-in-100)
+- **What it offers:** [Dual Edition](#dual-edition-two-versions-one-experience) · [IronCheats](#ironcheats-play-your-way) · [IronNet](#ironnet-a-new-multiplayer-dimension) · [How to play online](#how-to-play-online) · [Integrated Launcher](#integrated-launcher-everything-in-one-place) · [Original content](#original-content-preserved) · [What's new](#whats-new-in-100)
 - **Install and play:** [Platforms and requirements](#platforms-and-requirements) · [Linux Preview](#linux-preview-1-experimental) · [Android Preview](#android-arm64-preview-1-experimental) · [Installation](#installation-and-setup) · [Updating](#updating-from-earlier-versions) · [Picture and controls](#picture-settings-and-controls) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations)
 - **How it is made:** [Engineering](#the-engineering-inside) · [Performance](#performance-and-compatibility) · [Building](#building-from-source) · [Licences and legal notice](#licences-credits-and-legal-notice)
 
@@ -72,32 +72,57 @@ Everything is off until you turn it on. Cheats act in Tekken 5 only, not in Arca
 
 <p align="center"><img src="docs/assets/readme/ironnet.svg" alt="Two computers exchange the players' buttons and keep the same time" width="100%"></p>
 
-VS battles between two PCs, encrypted and **without an account**. Each player needs the same edition and the same version of the program.
+Fight another person, each on their own PC. **No account is needed.**
 
-- **Quick match**: one button, and the fight begins by itself when there is an opponent.
-- **Rooms**, open or by invitation. Those of your local network show by themselves.
-- **Invitations** by link or by code. A link never enters a room without asking you.
-- **Straight from one PC to the other** whenever there is a way. A meeting service can carry the match when there is none, or when you want to hide your IP address.
-- **Rematch** without leaving VS battle, and nobody can pause in the middle of a fight.
-- **Every fighter is open** online, whatever you have unlocked. Your memory card is not touched, and cheats are off.
-- **A library of its own**, ready for other Native Recomp projects.
+### How to play online
+
+**Before you start, both of you need:**
+
+- The Windows version, **1.0.0 or later, and the same one**. Version 0.2.0 and earlier ones do not have online play, and neither do the Linux and Android previews.
+- The **same edition** of the game: both PAL or both NTSC-U.
+- The game already working on your own: if you can press Play and fight, you are ready.
+
+**In the same house, or on the same network**
+
+1. Both of you open the launcher and go to **Online**.
+2. The first time, it explains what the other player will see. Choose **Only look**. If Windows asks for permission, allow it for private networks only.
+3. Both of you press **Quick match**. The fight begins by itself.
+
+**Each in their own house**
+
+1. You need a *meeting service*: the place on the Internet where the two PCs find each other. The project does not have a public one today; a community of players can give you its line of text.
+2. Both of you open **Online**, **More options**, **Meeting service**, and paste the same line.
+3. Press **Quick match** to play against anybody, or follow the next steps to play against a friend.
+
+**To invite a friend**
+
+1. Press **Create a room**.
+2. Press **Copy** next to **Invitation link** and send it to your friend in a private message.
+3. Your friend goes to **Online**, **Join with an invitation**, and pastes it. If the match does not begin by itself, press **Start the match**.
+
+**During the match**
+
+- Choose your fighter as always. All of them are open online, even those you have not unlocked.
+- Nobody can pause in the middle of a fight. For a rematch, just go on in VS battle.
+- To leave, press Esc twice, or hold Select and Start on the controller.
+- Your saved game is not touched, and cheats are off.
 
 > [!WARNING]
-> **There is no public server today.** Without one, IronNet finds players on your own network. To find them over the Internet you need a meeting service, which any community can host; you paste its line in Online, More options: [how to host one](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
+> **Online play is still being tested.** We have only tried it with two copies of the game on one PC, not between two houses. It may fail or not connect.
 >
-> **It is not certified over the real Internet.** It has been tested with two copies of the game on one PC and simulated lines, good, slow and with losses. That is not the same as two players in two houses: neither two separate PCs nor the real Internet have been tested.
+> **Play with people you trust.** The two PCs usually connect directly, so your opponent can see your IP address. With a meeting service you can avoid it in Online, More options, **Hide my IP address**.
 
-### Delay, Rollback and Adaptive
+Do you want to host a meeting service for your community? [Here is how](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/IRONNET_DIRECTORY.md).
+
+### Which mode to choose
+
+**If you are not sure, change nothing:** the launcher already uses the recommended one. The others are in Online, More options, and both of you have to choose the same one.
 
 <p align="center"><img src="docs/assets/readme/ironnet-sync.svg" alt="Delay waits for each button; Rollback goes back and repeats two frames when one comes late; Adaptive changes method only between two fights" width="100%"></p>
 
-- **Delay (recommended).** Both PCs wait a few frames for the other's buttons. It is the steadiest picture. The delay is measured by itself, or you can set it by hand.
-- **Rollback (experimental).** Less delay. When a button comes late, the game goes back, puts it in its place and repeats those frames, so the picture may jerk.
-- **Adaptive (experimental).** Begins with Delay and may change to Rollback between two fights, never during one, if neither PC would show jerks. In our tests it nearly always stayed with Delay.
-
-Rollback and Adaptive need more processor and are used only if both players choose the same one in Online, More options. Otherwise the match uses Delay.
-
-If you play without a meeting service that hides it, your opponent can see your IP address, because the two PCs connect directly.
+- **Delay (recommended).** The steadiest picture. It adapts to your connection by itself.
+- **Rollback (experimental).** Your buttons answer sooner, but the picture may jerk.
+- **Adaptive (experimental).** Begins with Delay and may change to Rollback between two fights, never during one.
 
 ## Integrated Launcher: everything in one place
 
@@ -260,7 +285,7 @@ Controllers are recognised when you plug them in, with vibration and for two pla
 - **The game is slow or jerky.** Lower the internal resolution, use Bilinear, close other programs and run Benchmark again.
 - **The sound breaks up.** Raise the sound delay a little in Advanced options.
 - **The picture does not change to 16:9.** Restart the game and look at SCREEN RATIO in the game's own DISPLAY SETTINGS.
-- **Nobody appears online.** Both players need the same version, the same edition and the Online page open. Allow the game in the Windows firewall, for private networks only.
+- **Nobody appears online.** Check that both of you have the same version, the same edition and the Online page open. In different houses, both need the same meeting service. Allow the game in the Windows firewall, for private networks only.
 - **The memory card.** The game keeps a backup copy of its own. Settings, Memory card, lets you go back to an earlier copy.
 
 To report a problem, open an [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) with the file made by Settings, System, *Diagnostic report*.
