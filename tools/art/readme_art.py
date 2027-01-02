@@ -485,7 +485,7 @@ def badge(name, left, right, color):
 
 badge("badge-version", "WINDOWS X64 PREVIEW", "V1.0.1", GLOW["badge"])
 badge("badge-platform", "LINUX X64 PREVIEW", "1", PREVIEW)
-badge("badge-android", "ANDROID ARM64 PREVIEW", "1", PREVIEW)
+badge("badge-android", "ANDROID ARM64 BETA", "1", PREVIEW)
 badge("badge-pal", "PAL", "SCES-53202", "#46586a")
 badge("badge-ntsc", "NTSC-U", "SLUS-21059", "#46586a")
 badge("badge-license", "LICENSE", "APACHE-2.0", "#46586a")
@@ -512,11 +512,11 @@ def download_linux():  # the second door, smaller and amber: a preview, not the 
 
 
 @art("download-android")
-def download_android():  # the third door, the same size and amber as Linux: a preview that has not run anywhere yet
-    a = Art(420, 56, "Android ARM64 Preview 1, experimental", plate=False)
+def download_android():  # the third door, the same size and amber as Linux: a beta, never the red of what is stable
+    a = Art(420, 56, "Android ARM64 Beta 1 (v1.0.1), experimental", plate=False)
     a.add(f'<path d="M12 2H418V44L406 54H2V12Z" fill="#18222d" stroke="{AMBER}" stroke-width="2"/><path d="M26 14V34M16 26L26 36L36 26M14 44H38" fill="none" stroke="{AMBER}" stroke-width="4"/>')
-    a.text("ANDROID ARM64 PREVIEW 1", 56, 13, 15, "#ffffff", shadow=False)
-    a.text("EXPERIMENTAL - NOT RUN ON ANY DEVICE YET", 56, 35, 9, AMBER, shadow=False)
+    a.text("ANDROID ARM64 BETA 1 - V1.0.1", 56, 13, 15, "#ffffff", shadow=False)
+    a.text("EXPERIMENTAL - PERFORMANCE NOT OPTIMISED YET", 56, 35, 9, AMBER, shadow=False)
     return a
 
 

@@ -6,13 +6,13 @@
 
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Italiano](README.it.md)
 
-<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, Vorabversion 1.0.1" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Linux x64, Preview 1 (experimentell)" height="26"> <img src="docs/assets/readme/badge-android.svg" alt="Android ARM64, Preview 1 (experimentell)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Apache-Lizenz 2.0" height="26">
+<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, Vorabversion 1.0.1" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Linux x64, Preview 1 (experimentell)" height="26"> <img src="docs/assets/readme/badge-android.svg" alt="Android ARM64, Beta 1 (experimentell)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Apache-Lizenz 2.0" height="26">
 
 <a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1"><img src="docs/assets/readme/download.svg" alt="Version 1.0.1 (Vorabversion) für Windows x64 herunterladen" width="420"></a>
 
 **[Version 1.0.1 herunterladen](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1)** · [So wird sie installiert](#installation-und-einrichtung) · [Versionshinweise](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1)
 
-**Version 1.0.1 für Windows x64 ist eine Vorabversion**: In unseren Tests läuft sie, aber sie wurde noch nicht auf einem frisch installierten Windows oder zwischen zwei getrennten PCs ausprobiert. Die letzte als stabil markierte Version ist [0.2.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v0.2.0), ohne Online-Spiel und ohne NTSC-U. Für die experimentellen Vorschauversionen für [Linux](#linux-preview-1-experimentell) und [Android](#android-arm64-preview-1-experimentell) gibt es derzeit keinen Download.
+**Version 1.0.1 für Windows x64 ist eine Vorabversion**: In unseren Tests läuft sie, aber sie wurde noch nicht auf einem frisch installierten Windows oder zwischen zwei getrennten PCs ausprobiert. Die letzte als stabil markierte Version ist [0.2.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v0.2.0), ohne Online-Spiel und ohne NTSC-U. Für die experimentelle Vorschauversion für [Linux](#linux-preview-1-experimentell) gibt es derzeit keinen Download; [Android ARM64 Beta 1](#android-arm64-beta-1-experimentell) ist eine experimentelle Beta.
 
 </div>
 
@@ -28,7 +28,7 @@ Es ist weder ein Emulator noch ein Remake: Dein PC übersetzt das Programm des S
 ## Inhalt
 
 - **Was es bietet:** [Was eine Recomp ist](#was-eine-recomp-ist) · [Screenshots](#screenshots) · [Dual Edition](#dual-edition-zwei-versionen-ein-erlebnis) · [IronCheats](#ironcheats-spiel-wie-du-willst) · [IronNet](#ironnet-eine-neue-mehrspieler-dimension) · [So spielst du online](#so-spielst-du-online) · [Integrated Launcher](#integrated-launcher-alles-an-einem-ort) · [Originalinhalt](#originalinhalt-bewahrt) · [Neuheiten](#neu-in-101)
-- **Installieren und spielen:** [Plattformen und Anforderungen](#plattformen-und-systemanforderungen) · [Linux Preview](#linux-preview-1-experimentell) · [Android Preview](#android-arm64-preview-1-experimentell) · [Installation](#installation-und-einrichtung) · [Update](#update-von-früheren-versionen) · [Bild und Steuerung](#bildeinstellungen-und-steuerung) · [Probleme lösen](#häufige-probleme-lösen) · [Bekannte Einschränkungen](#bekannte-einschränkungen)
+- **Installieren und spielen:** [Plattformen und Anforderungen](#plattformen-und-systemanforderungen) · [Linux Preview](#linux-preview-1-experimentell) · [Android Beta](#android-arm64-beta-1-experimentell) · [Installation](#installation-und-einrichtung) · [Update](#update-von-früheren-versionen) · [Bild und Steuerung](#bildeinstellungen-und-steuerung) · [Probleme lösen](#häufige-probleme-lösen) · [Bekannte Einschränkungen](#bekannte-einschränkungen)
 - **Mehr:** [Bauen](#aus-dem-quellcode-bauen) · [Lizenzen und rechtliche Hinweise](#lizenzen-danksagung-und-rechtliche-hinweise)
 
 ## Was eine Recomp ist
@@ -187,7 +187,7 @@ Die Hinweise zu dieser Version stehen auf ihrer [Downloadseite](https://github.c
 
 ## Plattformen und Systemanforderungen
 
-**Windows x64** ist die Hauptplattform. Dazu gibt es eine erste [Linux Preview](#linux-preview-1-experimentell) und eine erste [Android Preview](#android-arm64-preview-1-experimentell), beide experimentell und derzeit ohne Download.
+**Windows x64** ist die Hauptplattform. Dazu gibt es eine erste [Linux Preview](#linux-preview-1-experimentell), experimentell und derzeit ohne Download, und die [Android ARM64 Beta 1](#android-arm64-beta-1-experimentell), eine experimentelle Beta.
 
 | | |
 |---|---|
@@ -227,30 +227,41 @@ Dein Disc-Image muss vollständig und unverändert sein. Das ist der SHA-256-Wer
 
 **Diagnoseprotokolle und Tests der Community:** starte das AppImage mit `--diagnostics` oder führe `./tekken5.sh --diagnostics` im Spielordner aus. Es schreibt `registros/launcher.log` in den Datenordner (`~/.local/share/Tekken5NativeRecomp` beim AppImage, `user` neben `tekken5.sh`) und nennt das Protokoll des Spiels, `pal/registros/sistema.log` oder `ntsc-u/registros/sistema.log`. Eröffne ein [Issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) mit deiner Distribution oder SteamOS-Version, deiner Grafikkarte, dem verwendeten Format, was funktioniert hat (Start, Bild, Ton, Controller, Kämpfe, Speichern und Laden, Beenden) und diesen beiden Dateien. Berichte von einem **Steam Deck** werden am dringendsten gebraucht.
 
-### Android ARM64 Preview 1 (experimentell)
+### Android ARM64 Beta 1 (experimentell)
 
 > [!WARNING]
-> **Experimentelle Vorabversion, nicht zertifiziert. Sie lief noch auf keinem Android-Gerät.** Sie ersetzt nicht die Windows-Version, die der Hauptdownload ist.
+> **Experimentelle Beta, keine stabile Version.** Die Leistung ist **noch nicht optimiert**, und ob sie läuft, **hängt vom jeweiligen Gerät ab**: Sie wurde auf einem einzigen Telefon (Snapdragon 695) ausprobiert, und **kein Gerät ist zertifiziert**. Sie ersetzt nicht die Windows-Version, die der Haupt-Download bleibt.
 
-**Für diese Vorschau gibt es derzeit keinen Download.** Sie besteht aus `Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.1.apk` und die zugehörige `.sha256`. Es ist eine App für beide Editionen, PAL und NTSC-U, mit dem Spiel als nativem ARM64-Code: kein PS2-Emulator, kein Wine, keine x86-Übersetzung.
+<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1-android-beta.1"><img src="docs/assets/readme/download-android.svg" alt="Android ARM64 Beta 1 (v1.0.1) herunterladen, experimentell" width="420"></a>
+
+`Tekken5NativeRecomp-v1.0.1-Android-ARM64-beta.1.apk` und die zugehörige `.sha256`. Eine App für beide Ausgaben, PAL und NTSC-U, mit dem Spiel als nativem ARM64-Code: ohne PS2-Emulator, ohne Wine, ohne x86-Übersetzung.
+
+**Die APK enthält keinen Code des Spiels.** Wenn du eine Ausgabe zum ersten Mal spielst, **bereitet das Telefon das Spiel aus deiner eigenen Disc vor**: Es übersetzt das Programm der Disc, prüft, dass die Übersetzung genau die erwartete ist, kompiliert sie mit dem Compiler in der App und prüft die SHA-256 des Ergebnisses, bevor es verwendet wird. Es wird nichts heruntergeladen. Das läuft mit einer Benachrichtigung, du kannst die App also inzwischen verlassen; bricht Android es ab, geht es dort weiter, wo es war. Danach startet das Spiel sofort.
 
 | | |
 |---|---|
 | System | Android 10 (API 29) oder neuer, 64-Bit-ARM (arm64-v8a) |
-| Grafik | **Vulkan 1.2**. Der Launcher warnt, wenn dein Gerät es nicht hat |
-| Berechtigungen | Nur Vibration (Touch-Steuerung). Kein Internet, keine Speicherberechtigung, keine Konten, keine Werbung, keine Telemetrie |
+| Grafik | **Vulkan 1.1**. Der Launcher warnt, wenn dein Gerät es nicht hat |
+| Speicher | Etwa **520 MB frei** während der Vorbereitung; danach bleiben etwa 360 MB |
+| Berechtigungen | Vibration (Touch-Steuerung), Vordergrunddienst, Benachrichtigungen und CPU wach halten während der Vorbereitung. Kein Internet, keine Speicherberechtigung, keine Konten, keine Werbung, keine Telemetrie |
 
-1. Kopiere die APK auf das Gerät und öffne sie; erlaube deinem Dateimanager *unbekannte Apps zu installieren*, wenn Android danach fragt.
-2. Im Launcher **Disc auswählen** und das Abbild deiner eigenen Disc mit der Dateiauswahl von Android wählen. Es kann im internen Speicher, auf einer **microSD-Karte** oder einem USB-Laufwerk liegen; es wird dort gelesen und nie kopiert. Die Edition wird selbst erkannt, und jede Edition behält ihre eigene Disc, Einstellungen und Memory Card.
-3. **Spielen**. *Bild, Ton, Controller und Cheats* öffnet das Menü des Spiels selbst (Bild, Audio, Tastenbelegung, IronCheats).
+1. Kopiere die APK auf das Gerät und öffne sie; erlaube deinem Dateimanager *unbekannte Apps zu installieren*, wenn Android danach fragt. Sie wird über die Android-Vorschauversionen installiert und **behält Memory Cards und Einstellungen**.
+2. Im Launcher **Disc auswählen** und das Abbild deiner eigenen Disc mit der Dateiauswahl von Android wählen (interner Speicher, **microSD-Karte** oder USB-Laufwerk; es wird dort gelesen, nie kopiert). Die Ausgabe wird von selbst erkannt, und jede Ausgabe behält ihre Disc, ihre Einstellungen und ihre Memory Card.
+3. **Spielen**. Beim ersten Mal eine Geschwindigkeit wählen (*Normal*, *Schnell*: alle Kerne, wird wärmer, oder *Sanft*) und das Telefon am Ladegerät lassen. Danach startet das Spiel.
 
-- **Controller:** USB, Bluetooth und eingebaute Controller (Xbox, DualShock 4, DualSense, Android-Handhelds) über SDL3, mit Wiederverbindung und zwei Spielern. Mit Controller muss der Bildschirm nie berührt werden. Spielmenü: Menü-/Guide-Taste, Zurück, L3 + R3 oder Select + Start eine Sekunde lang.
-- **Touch-Steuerung (optional):** *Automatisch* (Standard: nur sichtbar, solange kein Controller verbunden ist), *Ein* oder *Aus*. Steuerkreuz oder Analogstick, vier Tasten, L1/R1, L2/R2, Select, Start und Menü; Deckkraft, Größe und Position lassen sich ändern und zurücksetzen. Sie wird getrennt vom Spielbild gezeichnet und kostet ausgeblendet nichts.
-- **Nicht in dieser Vorabversion:** das Online-Spiel.
+- **Controller:** USB, Bluetooth und eingebaute Controller (Xbox, DualShock 4, DualSense, Android-Handhelds) über SDL3, mit Wiederverbindung und zwei Spielern. Spielmenü: Menü/Guide-Taste, Zurück, L3 + R3 oder eine Sekunde Select + Start.
+- **Touch-Steuerung (optional):** *Automatisch* (nur sichtbar, solange kein Controller verbunden ist), *Ein* oder *Aus*; Deckkraft, Größe und Position lassen sich ändern.
 
-**Bitte teste sie und schicke Diagnosen.** Im Launcher speichert **Diagnose exportieren** ein Zip, wo du willst (Gerät, Android- und Vulkan-Version, Einstellungen, erkannte Controller, die Protokolle des Spiels und etwaige Absturzberichte; nie die Memory Cards, die Disc oder persönliche Daten). Öffne ein [Issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) mit Gerätemodell, Android-Version, Edition, was funktioniert hat (Start, Bild, Ton, Controller, Touch, Kämpfe, Speichern und Laden) und diesem Zip.
+**Bekannte Einschränkungen der Beta 1:**
+- Die Leistung ist noch nicht optimiert; die Geschwindigkeit hängt vom Gerät ab.
+- Die erste Vorbereitung des Spiels dauert lange (Dutzende Minuten auf einem Mittelklasse-Telefon) und erwärmt das Telefon.
+- **Kein Online-Spiel:** IronNet ist unter Android vorerst abgeschaltet.
+- Manche Telefone stoppen Hintergrundarbeit, um Akku zu sparen: Wird die Vorbereitung abgebrochen, erlaube der App, ohne Akkubeschränkungen zu laufen.
+- Auf einem einzigen Telefon ausprobiert; andere Geräte, GPUs und Android-Versionen wurden nicht getestet.
 
-**Quellcode:** der Branch [`android-preview.1`](https://github.com/Isaaki87/Tekken5NativeRecomp/tree/android-preview.1) (v1.0.0 plus die Linux- und Android-Portierung; wie man ihn baut, steht in [docs/ANDROID.md](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/android-preview.1/docs/ANDROID.md)). Die APK ist mit dem eigenen Schlüssel des Projekts signiert, der privat aufbewahrt wird; spätere Android-Versionen werden mit demselben Schlüssel signiert und lassen sich über diese installieren.
+**Bitte teste sie und schicke Diagnosen.** Im Launcher speichert **Diagnose exportieren** ein Zip (Gerät, Android- und Vulkan-Version, Einstellungen, Controller, die Protokolle des Spiels und der Vorbereitung; nie die Memory Cards, die Disc oder persönliche Daten). Eröffne ein [Issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) mit Gerätemodell, Android-Version, Ausgabe, was funktioniert hat, und diesem Zip.
+
+**Quellcode:** der Branch [`android-beta.1`](https://github.com/Isaaki87/Tekken5NativeRecomp/tree/android-beta.1) (Build-Skripte in `tools/android/`). Der Compiler der App ist LLVM 23.1.4, aus den offiziellen Quellen gebaut. Die APK ist mit dem eigenen Schlüssel des Projekts signiert, demselben wie die Vorschauversionen.
 
 ## Installation und Einrichtung
 
@@ -320,7 +331,7 @@ Um ein Problem zu melden, öffne ein [Issue](https://github.com/Isaaki87/Tekken5
 - Arcade History und Devil Within: Nicht jeder Weg wurde in jeder Ausgabe durchgespielt. StarBlade ist nicht verfügbar.
 - Es gibt keinen progressiven Modus mit 50 Hz: Das Originalspiel hat keinen.
 - Ein anderes Bildformat erfordert einen Neustart des Spiels.
-- Version 1.0.1 gibt es nur für Windows, und sie ist eine Vorabversion. Linux Preview 1 lief noch nicht auf echter Hardware. Android ARM64 Preview 1 lief noch auf keinem Android-Gerät.
+- Version 1.0.1 gibt es nur für Windows, und sie ist eine Vorabversion. Linux Preview 1 lief noch nicht auf echter Hardware. Android ARM64 Beta 1 ist eine experimentelle Beta: Die Leistung ist noch nicht optimiert, sie wurde auf einem einzigen Telefon (Snapdragon 695) ausprobiert und kein Gerät ist zertifiziert; die erste Vorbereitung des Spiels dauert lange; kein Online-Spiel.
 
 ## Aus dem Quellcode bauen
 
