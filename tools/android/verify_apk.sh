@@ -20,7 +20,14 @@ unzip -tq "$apk"
 unzip -l "$apk" | tail -n +1
 
 echo "== alignment"
-python3 "$here/apkzip.py" "$apk" --check
+# Model B (extractNativeLibs="true", Preview 3): the system unpacks the libraries, which are compressed; model A maps them from
+# the APK, stored at 16 KB boundaries.
+if "$BT/aapt" dump xmltree "$apk" AndroidManifest.xml | grep -A0 'extractNativeLibs' | grep -q '0xffffffff'; then
+    echo "extractNativeLibs=true: libraries compressed, unpacked at install time"
+    python3 "$here/apkzip.py" "$apk" --check --compress-libs
+else
+    python3 "$here/apkzip.py" "$apk" --check
+fi
 
 echo "== native libraries"
 unzip -q "$apk" 'lib/*' -d "$tmp"
