@@ -6,13 +6,13 @@
 
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Italiano](README.it.md)
 
-<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, preview 1.0.1" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Linux x64, Preview 1 (experimental)" height="26"> <img src="docs/assets/readme/badge-android.svg" alt="Android ARM64, Beta 1 (experimental)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Apache License 2.0" height="26">
+<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, preview 1.0.1" height="26"> <img src="docs/assets/readme/badge-android.svg" alt="Android ARM64, Beta 1 (experimental)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Apache License 2.0" height="26">
 
 <a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1"><img src="docs/assets/readme/download.svg" alt="Download version 1.0.1 (preview) for Windows x64" width="420"></a>
 
 **[Download version 1.0.1](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1)** · [How to install it](#installation-and-setup) · [Release notes](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1)
 
-**Version 1.0.1 for Windows x64 is a preview**: it works in our tests, but it has not been tried yet on a clean Windows or between two separate PCs. The last version marked as stable is [0.2.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v0.2.0), without online play or NTSC-U. The experimental [Linux preview](#linux-preview-1-experimental) has no download at the moment; [Android ARM64 Beta 1](#android-arm64-beta-1-experimental) is an experimental beta.
+**Version 1.0.1 for Windows x64 is a preview**: it works in our tests, but it has not been tried yet on a clean Windows or between two separate PCs. The last version marked as stable is [0.2.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v0.2.0), without online play or NTSC-U. [Android ARM64 Beta 1](#android-arm64-beta-1-experimental) is an experimental beta; Linux is coming soon.
 
 </div>
 
@@ -28,7 +28,7 @@ It is not an emulator and it is not a remake: your PC translates the game's own 
 ## Contents
 
 - **What it offers:** [What a recomp is](#what-a-recomp-is) · [Screenshots](#screenshots) · [Dual Edition](#dual-edition-two-versions-one-experience) · [IronCheats](#ironcheats-play-your-way) · [IronNet](#ironnet-a-new-multiplayer-dimension) · [How to play online](#how-to-play-online) · [Integrated Launcher](#integrated-launcher-everything-in-one-place) · [Original content](#original-content-preserved) · [What's new](#whats-new-in-101)
-- **Install and play:** [Platforms and requirements](#platforms-and-requirements) · [Linux Preview](#linux-preview-1-experimental) · [Android Beta](#android-arm64-beta-1-experimental) · [Installation](#installation-and-setup) · [Updating](#updating-from-earlier-versions) · [Picture and controls](#picture-settings-and-controls) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations)
+- **Install and play:** [Platforms and requirements](#platforms-and-requirements) · [Android Beta](#android-arm64-beta-1-experimental) · [Installation](#installation-and-setup) · [Updating](#updating-from-earlier-versions) · [Picture and controls](#picture-settings-and-controls) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations)
 - **More:** [Building](#building-from-source) · [Licences and legal notice](#licences-credits-and-legal-notice)
 
 ## What a recomp is
@@ -97,7 +97,7 @@ Fight another person, each on their own PC. **No account is needed.**
 
 **Before you start, both of you need:**
 
-- The Windows version **1.0.1, both of you**. Two different versions cannot play together, and the Linux and Android previews do not have online play.
+- The Windows version **1.0.1, both of you**. Two different versions cannot play together, and Android Beta 1 does not have online play.
 - The **same edition** of the game: both PAL or both NTSC-U.
 - The game already working on your own: if you can press Play and fight, you are ready.
 
@@ -187,7 +187,7 @@ The notes of this version are on its [download page](https://github.com/Isaaki87
 
 ## Platforms and requirements
 
-**Windows x64** is the main platform. There are also a first [Linux Preview](#linux-preview-1-experimental), experimental and without a download at the moment, and [Android ARM64 Beta 1](#android-arm64-beta-1-experimental), an experimental beta.
+**Windows x64** is the main platform. There is also [Android ARM64 Beta 1](#android-arm64-beta-1-experimental), an experimental beta. **Linux: coming soon.**
 
 | | |
 |---|---|
@@ -206,26 +206,6 @@ Your disc image has to be complete and unmodified. This is the SHA-256 of each e
 |---|---|
 | PAL, SCES-53202 | `aeb8f1cf7cd2670538dfefb5947d2dbaffd68f70ec2a5122b2f5d6ff9f8d2cce` |
 | NTSC-U, SLUS-21059 | `a4bf7db314137b8238578a544fe960221da3040f3f4fd4f493de4bb7ef24d7fc` |
-
-### Linux Preview 1 (experimental)
-
-> [!WARNING]
-> **Experimental preview, not certified.** It has **not been run yet on a real Linux PC or a Steam Deck**. It does not replace the Windows version, which is the main download.
-
-**There is no download of this preview at the moment.** It comes as `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (recommended) or `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz`, each with its `.sha256`. These are native Linux programs: no Wine and no Proton.
-
-| | |
-|---|---|
-| System | Linux x86-64: SteamOS 3.6+, Ubuntu 24.04+, Fedora 39+, Arch |
-| Graphics card | Vulkan 1.2, with an up-to-date driver |
-
-1. AppImage: make it executable (`chmod +x`) and put your own disc image next to it. tar.gz: extract it, for example into `~/Games`, and copy your own disc image into its `ISO` folder.
-2. Run the AppImage, or `./tekken5.sh`. It recognises the edition of the disc and starts in full screen at the screen's resolution (1280 x 800 on Steam Deck). With no disc, the game's own menu opens on the file list.
-3. On Steam Deck: in Desktop Mode, Steam, *Add a Non-Steam Game*, the AppImage (or `tekken5.sh`). Do not choose Proton. The package's `STEAM_DECK.md` has the details.
-
-**Not in this preview:** the graphical launcher (the game's own menu takes its place, with a controller), the online room, IronNet Rollback, automatic updates and the benchmark. Its speed has not been measured.
-
-**Diagnostic logs and community testing:** run the AppImage with `--diagnostics`, or `./tekken5.sh --diagnostics` in the game folder. It writes `registros/launcher.log` in the data folder (`~/.local/share/Tekken5NativeRecomp` with the AppImage, `user` next to `tekken5.sh`) and names the game's own log, `pal/registros/sistema.log` or `ntsc-u/registros/sistema.log`. Open an [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) with your distribution or SteamOS version, your graphics card, which format you used, what worked (start-up, picture, sound, controller, fights, save and load, quitting) and those two files. Reports from a **Steam Deck** are the most needed.
 
 ### Android ARM64 Beta 1 (experimental)
 
@@ -331,7 +311,7 @@ To report a problem, open an [issue](https://github.com/Isaaki87/Tekken5NativeRe
 - Arcade History and Devil Within: not every route has been completed in each edition. StarBlade is not available.
 - There is no progressive 50 Hz mode: the original game does not have one.
 - Changing the aspect ratio needs a restart of the game.
-- Version 1.0.1 is only for Windows, and it is a preview. Linux Preview 1 has not been run on real hardware yet. Android ARM64 Beta 1 is an experimental beta: its performance is not optimised yet, it has been tried on a single phone (Snapdragon 695) and no device is certified; preparing the game the first time takes a long while; no online play.
+- Version 1.0.1 is only for Windows, and it is a preview. Android ARM64 Beta 1 is an experimental beta: its performance is not optimised yet, it has been tried on a single phone (Snapdragon 695) and no device is certified; preparing the game the first time takes a long while; no online play.
 
 ## Building from source
 
