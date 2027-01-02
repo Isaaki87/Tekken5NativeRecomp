@@ -27,9 +27,18 @@ Es ist weder ein Emulator noch ein Remake: Dein PC übersetzt das Programm des S
 
 ## Inhalt
 
-- **Was es bietet:** [Dual Edition](#dual-edition-zwei-versionen-ein-erlebnis) · [IronCheats](#ironcheats-spiel-wie-du-willst) · [IronNet](#ironnet-eine-neue-mehrspieler-dimension) · [So spielst du online](#so-spielst-du-online) · [Integrated Launcher](#integrated-launcher-alles-an-einem-ort) · [Originalinhalt](#originalinhalt-bewahrt) · [Neuheiten](#neu-in-101)
+- **Was es bietet:** [Was eine Recomp ist](#was-eine-recomp-ist) · [Dual Edition](#dual-edition-zwei-versionen-ein-erlebnis) · [IronCheats](#ironcheats-spiel-wie-du-willst) · [IronNet](#ironnet-eine-neue-mehrspieler-dimension) · [So spielst du online](#so-spielst-du-online) · [Integrated Launcher](#integrated-launcher-alles-an-einem-ort) · [Originalinhalt](#originalinhalt-bewahrt) · [Neuheiten](#neu-in-101)
 - **Installieren und spielen:** [Plattformen und Anforderungen](#plattformen-und-systemanforderungen) · [Linux Preview](#linux-preview-1-experimentell) · [Android Preview](#android-arm64-preview-1-experimentell) · [Installation](#installation-und-einrichtung) · [Update](#update-von-früheren-versionen) · [Bild und Steuerung](#bildeinstellungen-und-steuerung) · [Probleme lösen](#häufige-probleme-lösen) · [Bekannte Einschränkungen](#bekannte-einschränkungen)
-- **Wie es gemacht ist:** [Technik](#die-technik-dahinter) · [Leistung](#leistung-und-kompatibilität) · [Bauen](#aus-dem-quellcode-bauen) · [Lizenzen und rechtliche Hinweise](#lizenzen-danksagung-und-rechtliche-hinweise)
+- **Mehr:** [Bauen](#aus-dem-quellcode-bauen) · [Lizenzen und rechtliche Hinweise](#lizenzen-danksagung-und-rechtliche-hinweise)
+
+## Was eine Recomp ist
+
+Eine Recomp (kurz für Rekompilierung) nimmt das Originalprogramm eines Konsolenspiels und macht daraus ein Programm für deinen PC.
+
+- **Es ist das Originalspiel**: dieselben Kämpfer, dasselbe Timing und dieselben Modi. Nichts wurde neu gemacht.
+- **Es wird einmal übersetzt**, bevor du spielst. Danach startet und spielt es sich wie jedes andere Windows-Spiel.
+- **Sie ergänzt, was ein PC bieten kann**: höhere Auflösung, Breitbild, heutige Controller, Cheats und Online-Spiel.
+- **Alles kommt von deiner Disc**: Ohne deine eigene Kopie von Tekken 5 gibt es kein Spiel.
 
 ## Dual Edition: zwei Versionen, ein Erlebnis
 
@@ -130,7 +139,7 @@ Zum Spielen brauchst du kein technisches Wissen. Launcher und Spiel sind ein Pro
 
 - **Deine Disc**: Du wählst sie einmal; der Launcher erkennt die Ausgabe und bereitet das Spiel daraus vor.
 - **Dein Bild**: Videomodus, Bildformat, Skalierung sowie interne und Ausgabeauflösung, jede für sich.
-- **IronAdvisor**: Die Seite *Benchmark* misst deinen PC und empfiehlt Einstellungen.
+- **Benchmark**: Er misst deinen PC und empfiehlt Einstellungen.
 - **IronCheats und IronNet**: Beide haben ihre eigene Seite.
 - **Deine Spielstände**: Sie bleiben in deinem Ordner `user`, und jeder dauerhafte Cheat legt vorher eine Kopie der Memory Card an.
 - **Updates**: Der Launcher fragt, bevor er sie installiert, und *Version wiederherstellen* bringt dich zu der zurück, die du hattest.
@@ -167,8 +176,8 @@ Die Hinweise zu dieser Version stehen auf ihrer [Downloadseite](https://github.c
 | | |
 |---|---|
 | System | Windows 10 (Version 1903 oder neuer) oder Windows 11, 64 Bit |
-| Prozessor | 64 Bit mit SSE2; 4 Kerne oder mehr empfohlen. SSE4.1 und AVX2 werden genutzt, wenn vorhanden |
-| Grafikkarte | Vulkan 1.2, DirectX 12 oder DirectX 11 (Stufe 11_0), mit aktuellem Treiber |
+| Prozessor | 64 Bit; 4 Kerne oder mehr empfohlen |
+| Grafikkarte | Vulkan 1.2, DirectX 12 oder DirectX 11, mit aktuellem Treiber |
 | Arbeitsspeicher | 8 GB empfohlen; in unseren Tests belegte das Spiel 440 bis 830 MB |
 | Festplatte | Rund 380 MB für das Programm und 700 MB frei, um jede Ausgabe vorzubereiten, dazu dein Disc-Image (4,1 bis 4,5 GB) |
 | Internet | Nur zum Herunterladen, für Updates und für das Spiel über das Internet |
@@ -185,44 +194,43 @@ Dein Disc-Image muss vollständig und unverändert sein. Das ist der SHA-256-Wer
 ### Linux Preview 1 (experimentell)
 
 > [!WARNING]
-> **Experimentelle Vorschau, nicht zertifiziert.** Sie wurde unter Windows (WSL2) gebaut und **lief noch auf keinem echten Linux-PC und keinem Steam Deck**. Sie ersetzt nicht die Windows-Version, die der Hauptdownload ist.
+> **Experimentelle Vorschau, nicht zertifiziert.** Sie **lief noch auf keinem echten Linux-PC und keinem Steam Deck**. Sie ersetzt nicht die Windows-Version, die der Hauptdownload ist.
 
 **Für diese Vorschau gibt es derzeit keinen Download.** Sie besteht aus `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (empfohlen) oder `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz`, jeweils mit der zugehörigen `.sha256`. Es sind native Linux-Programme: kein Wine und kein Proton.
 
 | | |
 |---|---|
-| System | Linux x86-64 mit glibc 2.38 oder neuer: SteamOS 3.6+, Ubuntu 24.04+, Fedora 39+, Arch |
-| Grafikkarte | Vulkan 1.2 mit Treiber (Mesa RADV oder ANV, NVIDIA). Unter Linux gibt es kein DirectX |
-| Bibliotheken | X11 oder Wayland, PipeWire, PulseAudio oder ALSA. `libvulkan.so.1` und `libcrypto.so.3` (OpenSSL 3) kommen vom System; das AppImage enthält beide nur als Rückfall. FUSE ist optional: das AppImage läuft auch entpackt (`--appimage-extract`, oder `APPIMAGE_EXTRACT_AND_RUN=1`) |
+| System | Linux x86-64: SteamOS 3.6+, Ubuntu 24.04+, Fedora 39+, Arch |
+| Grafikkarte | Vulkan 1.2, mit aktuellem Treiber |
 
 1. AppImage: ausführbar machen (`chmod +x`) und dein eigenes Disc-Image daneben legen. tar.gz: entpacken, zum Beispiel nach `~/Games`, und dein eigenes Disc-Image in den Ordner `ISO` kopieren.
 2. Starte das AppImage oder `./tekken5.sh`. Es erkennt die Edition der Disc und startet im Vollbild mit der Auflösung des Bildschirms (1280 x 800 auf dem Steam Deck). Ohne Disc öffnet sich das Spielmenü in der Dateiliste.
 3. Auf dem Steam Deck: im Desktop-Modus Steam, *Ein Nicht-Steam-Spiel hinzufügen*, das AppImage (oder `tekken5.sh`). Kein Proton wählen. Die Datei `STEAM_DECK.md` im Paket erklärt die Einzelheiten.
 
-**Nicht in dieser Vorschau:** der grafische Launcher (das Spielmenü ersetzt ihn, mit Controller), der Online-Raum, IronNet Rollback, automatische Updates und der Benchmark. Sie ist ohne PGO gebaut, ihre Geschwindigkeit wurde nicht gemessen.
+**Nicht in dieser Vorschau:** der grafische Launcher (das Spielmenü ersetzt ihn, mit Controller), der Online-Raum, IronNet Rollback, automatische Updates und der Benchmark. Ihre Geschwindigkeit wurde nicht gemessen.
 
 **Diagnoseprotokolle und Tests der Community:** starte das AppImage mit `--diagnostics` oder führe `./tekken5.sh --diagnostics` im Spielordner aus. Es schreibt `registros/launcher.log` in den Datenordner (`~/.local/share/Tekken5NativeRecomp` beim AppImage, `user` neben `tekken5.sh`) und nennt das Protokoll des Spiels, `pal/registros/sistema.log` oder `ntsc-u/registros/sistema.log`. Eröffne ein [Issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) mit deiner Distribution oder SteamOS-Version, deiner Grafikkarte, dem verwendeten Format, was funktioniert hat (Start, Bild, Ton, Controller, Kämpfe, Speichern und Laden, Beenden) und diesen beiden Dateien. Berichte von einem **Steam Deck** werden am dringendsten gebraucht.
 
 ### Android ARM64 Preview 1 (experimentell)
 
 > [!WARNING]
-> **Experimentelle Vorabversion, nicht zertifiziert. Sie lief noch auf keinem Android-Gerät.** Sie wurde unter Windows (WSL2) gebaut und nur statisch geprüft: Architektur, Ausrichtung, Manifest, Signatur und Integrität des Archivs. Sie ersetzt nicht die Windows-Version, die der Hauptdownload ist.
+> **Experimentelle Vorabversion, nicht zertifiziert. Sie lief noch auf keinem Android-Gerät.** Sie ersetzt nicht die Windows-Version, die der Hauptdownload ist.
 
 **Für diese Vorschau gibt es derzeit keinen Download.** Sie besteht aus `Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.1.apk` und die zugehörige `.sha256`. Es ist eine App für beide Editionen, PAL und NTSC-U, mit dem Spiel als nativem ARM64-Code: kein PS2-Emulator, kein Wine, keine x86-Übersetzung.
 
 | | |
 |---|---|
 | System | Android 10 (API 29) oder neuer, 64-Bit-ARM (arm64-v8a) |
-| Grafik | **Vulkan 1.2** mit Timeline-Semaphoren und Dual-Source-Blending. Geräte, deren Treiber nur Vulkan 1.1 bietet (zum Beispiel einige ältere Adreno 6xx), können sie noch nicht starten; der Launcher warnt, wenn Vulkan 1.2 fehlt |
+| Grafik | **Vulkan 1.2**. Der Launcher warnt, wenn dein Gerät es nicht hat |
 | Berechtigungen | Nur Vibration (Touch-Steuerung). Kein Internet, keine Speicherberechtigung, keine Konten, keine Werbung, keine Telemetrie |
 
 1. Kopiere die APK auf das Gerät und öffne sie; erlaube deinem Dateimanager *unbekannte Apps zu installieren*, wenn Android danach fragt.
 2. Im Launcher **Disc auswählen** und das Abbild deiner eigenen Disc mit der Dateiauswahl von Android wählen. Es kann im internen Speicher, auf einer **microSD-Karte** oder einem USB-Laufwerk liegen; es wird dort gelesen und nie kopiert. Die Edition wird selbst erkannt, und jede Edition behält ihre eigene Disc, Einstellungen und Memory Card.
-3. **Spielen**. *Bild, Ton, Controller und Cheats* öffnet das Menü des Spiels selbst (IronGS-Bild, Audio, Tastenbelegung, IronCheats).
+3. **Spielen**. *Bild, Ton, Controller und Cheats* öffnet das Menü des Spiels selbst (Bild, Audio, Tastenbelegung, IronCheats).
 
 - **Controller:** USB, Bluetooth und eingebaute Controller (Xbox, DualShock 4, DualSense, Android-Handhelds) über SDL3, mit Wiederverbindung und zwei Spielern. Mit Controller muss der Bildschirm nie berührt werden. Spielmenü: Menü-/Guide-Taste, Zurück, L3 + R3 oder Select + Start eine Sekunde lang.
 - **Touch-Steuerung (optional):** *Automatisch* (Standard: nur sichtbar, solange kein Controller verbunden ist), *Ein* oder *Aus*. Steuerkreuz oder Analogstick, vier Tasten, L1/R1, L2/R2, Select, Start und Menü; Deckkraft, Größe und Position lassen sich ändern und zurücksetzen. Sie wird getrennt vom Spielbild gezeichnet und kostet ausgeblendet nichts.
-- **Nicht in dieser Vorabversion:** IronNet (braucht OpenSSL für Android; nur offline), ein Vulkan-1.1-Pfad, handgeschriebene NEON-Pfade (es wird der exakte portable Pfad verwendet; die x86-Varianten SSE4.1 und AVX2 gibt es auf ARM nicht) und PGO. Die EFU-Befehle der VU nutzen die Mathematikbibliothek von Android, daher können ihre Ergebnisse im letzten Bit von Windows abweichen.
+- **Nicht in dieser Vorabversion:** das Online-Spiel.
 
 **Bitte teste sie und schicke Diagnosen.** Im Launcher speichert **Diagnose exportieren** ein Zip, wo du willst (Gerät, Android- und Vulkan-Version, Einstellungen, erkannte Controller, die Protokolle des Spiels und etwaige Absturzberichte; nie die Memory Cards, die Disc oder persönliche Daten). Öffne ein [Issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) mit Gerätemodell, Android-Version, Edition, was funktioniert hat (Start, Bild, Ton, Controller, Touch, Kämpfe, Speichern und Laden) und diesem Zip.
 
@@ -297,95 +305,6 @@ Um ein Problem zu melden, öffne ein [Issue](https://github.com/Isaaki87/Tekken5
 - Es gibt keinen progressiven Modus mit 50 Hz: Das Originalspiel hat keinen.
 - Ein anderes Bildformat erfordert einen Neustart des Spiels.
 - Version 1.0.1 gibt es nur für Windows, und sie ist eine Vorabversion. Linux Preview 1 lief noch nicht auf echter Hardware. Android ARM64 Preview 1 lief noch auf keinem Android-Gerät.
-
-## Die Technik dahinter
-
-Ab hier richtet sich die Seite an alle, die wissen wollen, wie es funktioniert.
-
-### Native Recomp Engine
-
-<p align="center"><img src="docs/assets/readme/native-recomp-engine.svg" alt="Schema: EE, VU0 und VU1 laufen über rekompilierten Code, die Systemdienste über HLE, der Interpreter ist die Reserve; alles trifft sich in einer Engine" width="100%"></p>
-
-Mehrere Wege, dieselbe Konsole laufen zu lassen, die in einer einzigen Engine zusammenarbeiten:
-
-- **Die exakte Rekompilierung** ist der wichtigste. Das Programm des Hauptprozessors, der Emotion Engine (EE), wird vorab übersetzt, ebenso die bekannten Programme seiner beiden Vektoreinheiten: die vier von VU0 und fast alle von VU1.
-- **Selektives HLE** (High-Level-Emulation: tun, was eine Funktion tut, statt sie auszuführen) ist den Systemdiensten der Konsole vorbehalten. Es kommt nur dort zum Einsatz, wo das Verhalten verstanden und geprüft ist. **In 1.0.1 wird nichts von der Logik des Spiels selbst auf diese Weise ersetzt.**
-- **Der Interpreter als Reserve** führt aus, wovon es keine native Fassung gibt: den Ein- und Ausgabeprozessor der Konsole und jedes Vektorprogramm, das nicht im Verzeichnis steht. Das betrifft zwei seltene Programme von VU1 in PAL. Das Ergebnis ist dasselbe, bei höherem Aufwand.
-
-Jede Änderung an der Engine wird mit der exakten Fassung verglichen: Bild, Ton und Zustand der Konsole, Bild für Bild in den getesteten Szenen.
-
-### IronGS
-
-<p align="center"><img src="docs/assets/readme/irongs.svg" alt="Ein Grafikkern mit drei Zweigen: DirectX 11, DirectX 12 und Vulkan" width="100%"></p>
-
-IronGS bildet den Graphics Synthesizer nach, den Grafikchip der PlayStation 2. Es ist **ein gemeinsamer Kern mit drei Ausgängen**, nicht drei verschiedene Engines: DirectX 11, DirectX 12 und Vulkan ergaben in unseren Vergleichen dasselbe Bild.
-
-- Interne Auflösung von x1 bis x8, mit Zwischenstufen (x1,25, x1,5 und x1,75), und getrennte Ausgabeauflösung.
-- Progressive Ausgabe, ohne den Kammeffekt von Zeilensprung-Video.
-- Übertragungen zur Grafikkarte so geordnet, dass nicht auf sie gewartet werden muss, und ein begrenzter Speicher für Texturen.
-- Die automatische Wahl nimmt die erste Technik, die deine Karte unterstützt.
-
-### Bildskalierung
-
-<p align="center"><img src="docs/assets/readme/image-scaling.svg" alt="Dasselbe Emblem, gezeichnet mit wenigen Pixeln, mit mehr Pixeln und mit sauberen Kanten" width="100%"></p>
-
-| | Was es bewirkt |
-|---|---|
-| Interne Auflösung | Die Größe, in der das Spiel wirklich gezeichnet wird. Mehr Auflösung bedeutet mehr echte Details und mehr Arbeit |
-| Ganze Stufen, x1 bis x8 | Aus jedem Originalpixel wird eine ganze Zahl von Pixeln |
-| Zwischenstufen, x1,25 bis x1,75 | Schritte dazwischen, für Grafikkarten, die x2 nicht schaffen |
-| Ausgabeauflösung | Die Größe deines Fensters oder Bildschirms |
-| Skalierungsfilter | Führt von der einen zur anderen: Bilinear, FSR 1 (rekonstruiert Kanten) oder Lanczos |
-| Schärfe und FXAA | Optional: Die eine hebt Details hervor, mit FSR 1 oder Lanczos; das andere glättet gezackte Kanten |
-
-**IronScaler**, unser eigener Rekonstruktionsfilter, ist ein Laborexperiment. Er hat seine Qualitätsziele nicht erreicht und **ist nicht Teil von 1.0.1**.
-
-### Multi-SIMD
-
-<p align="center"><img src="docs/assets/readme/multi-simd.svg" alt="Ein Prozessor mit drei Arbeitsweisen: SSE2, SSE4.1 und AVX2, das doppelt so viele Daten auf einmal verarbeitet" width="100%"></p>
-
-Vektorbefehle erledigen mehrere Rechnungen auf einmal. Die Engine ist für **SSE2, SSE4.1 und AVX2** gebaut und nimmt beim Start das Beste, was dein Prozessor und Windows erlauben; das Spiel selbst wird auf deinem PC nur dafür kompiliert. Alte Prozessoren können es ausführen, moderne nutzen, was sie haben. Alle drei liefern dasselbe Ergebnis; die Geschwindigkeit auf alten Prozessoren wurde nicht gemessen.
-
-### PGO: profilgesteuerte Optimierung
-
-<p align="center"><img src="docs/assets/readme/pgo.svg" alt="Von allen Wegen durch das Programm leuchtet der meistbenutzte und verläuft gerade" width="100%"></p>
-
-Gespielt wird mit einem besonderen Build, der zählt, welche Wege das Programm nimmt. Mit diesem Profil legt der Compiler dann zusammen, was zusammen läuft, bevorzugt häufige Wege und spart unnötige Sprünge. Was berechnet wird, ändert sich nicht. Der Gewinn steht bei den [Messungen](#leistung-und-kompatibilität), das Verfahren in [docs/PGO.md](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/PGO.md).
-
-### IronAdvisor
-
-<p align="center"><img src="docs/assets/readme/ironadvisor.svg" alt="Eine Anzeige misst den PC und weist auf eine von drei Möglichkeiten" width="100%"></p>
-
-Er steckt hinter der Seite **Benchmark**. Er spielt dieselben Sekunden eines Kampfes mit jeder Grafiktechnik, misst deinen PC und empfiehlt Technik, Auflösung und Skalierung. Das dauert 30 bis 90 Sekunden und ändert nichts ohne deine Zustimmung. Es ist ein guter Ausgangspunkt, kein Versprechen: Eine anspruchsvollere Arena kann mehr verlangen, als gemessen wurde.
-
-### Ton und Synchronisation
-
-<p align="center"><img src="docs/assets/readme/audio-sync.svg" alt="Zwei Uhren, die übereinstimmen, mit einer ruhigen Tonwelle dazwischen" width="100%"></p>
-
-Die Konsole und dein PC haben verschiedene Uhren. Die Engine hält das Spiel auf der Originalfrequenz jedes Modus und lässt den Ton folgen: Die Wiedergabegeschwindigkeit wird um höchstens ein halbes Prozent angepasst, die des Spiels nie. Das Bild kann auf den Bildschirm warten oder nicht, wie du willst, und eine kurze Warteschlange fängt die Pausen der Grafikkarte ab. Das senkt das Risiko von Aussetzern und ungleichmäßiger Bewegung; ganz ausschließen kann sie kein System auf jedem PC.
-
-## Leistung und Kompatibilität
-
-<p align="center"><img src="docs/assets/readme/performance.svg" alt="Arbeit des Hauptthreads pro Bild: 5,30, 5,53 und 3,86 Millisekunden von den 16,67, die bei 60 Hz zur Verfügung stehen" width="100%"></p>
-
-Nativer Code, ein leichterer Renderer und begrenzter Speicher lassen auf unserem Test-PC reichlich Spielraum. Das Diagramm zeigt die Arbeit des Hauptthreads in einem typischen Bild (Median), in Millisekunden, gegenüber der Zeit bei 60 Hz. Weniger ist besser.
-
-| Version 1.0.0, bei normaler Geschwindigkeit mit Ton | Grafik und Prozessor | Arbeit pro Bild | Verspätete Bilder |
-|---|---|---|---|
-| PAL, Survival | DirectX 12, AVX2 | 5,30 ms | 0 von 600 |
-| PAL, Time Attack | DirectX 11, SSE2 | 5,53 ms | 0 von 600 |
-| NTSC-U, Tekken 1 | Vulkan, AVX2 | 3,86 ms | 0 von 549 |
-
-Was PGO allein brachte, als es hinzukam (Version 1.0.0-dev.2, Vulkan automatisch gewählt, AVX2, bei 60 Hz):
-
-| Szene | Ohne PGO | Mit PGO |
-|---|---|---|
-| PAL, Survival | 6,45 ms | 5,62 ms |
-| NTSC-U, ein Kampf | 6,31 ms | 5,41 ms |
-
-**Bedingungen:** Ryzen 7 5700X3D, NVIDIA RTX 4080 SUPER, Windows 11, interne Auflösung x1, progressiv mit 60 Hz, im Fenster, in Szenen von rund zehn Sekunden. Die Threads, die das Bild vorbereiten und zeichnen, arbeiten getrennt und sind in diesen Werten nicht enthalten.
-
-Diese Zahlen beschreiben nur diesen PC. Sie sagen nichts darüber, wie das Spiel auf Handhelds, alten PCs oder anderen Grafikkarten läuft, und wir behaupten nicht, dass es auf allen funktioniert. Hat deiner weniger Leistung, senke zuerst die interne Auflösung; **Benchmark** erledigt das für dich.
 
 ## Aus dem Quellcode bauen
 
