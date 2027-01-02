@@ -6,30 +6,28 @@
 
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Italiano](README.it.md)
 
-<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, version stable 1.0.0" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Linux x64, Preview 1 (expérimentale)" height="26"> <img src="docs/assets/readme/badge-android.svg" alt="Android ARM64, Preview 1 (expérimentale)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Licence Apache 2.0" height="26">
+<img src="docs/assets/readme/badge-version.svg" alt="Windows x64, préversion 1.0.1" height="26"> <img src="docs/assets/readme/badge-platform.svg" alt="Linux x64, Preview 1 (expérimentale)" height="26"> <img src="docs/assets/readme/badge-android.svg" alt="Android ARM64, Preview 1 (expérimentale)" height="26"> <img src="docs/assets/readme/badge-pal.svg" alt="PAL, SCES-53202" height="26"> <img src="docs/assets/readme/badge-ntsc.svg" alt="NTSC-U, SLUS-21059" height="26"> <img src="docs/assets/readme/badge-license.svg" alt="Licence Apache 2.0" height="26">
 
-<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest"><img src="docs/assets/readme/download.svg" alt="Télécharger la version stable 1.0.0 pour Windows x64" width="420"></a>
+<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1"><img src="docs/assets/readme/download.svg" alt="Télécharger la version 1.0.1 (préversion) pour Windows x64" width="420"></a>
 
-**[Télécharger la dernière version](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest)** · [Comment l'installer](#installation-et-réglages) · [Notes de version](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/CHANGELOG.md)
+**[Télécharger la version 1.0.1](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1)** · [Comment l'installer](#installation-et-réglages) · [Notes de version](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1)
 
-<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0"><img src="docs/assets/readme/download-linux.svg" alt="Linux x64 Preview 1, expérimentale : pas encore testée sur du vrai matériel" width="300"></a> <a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0"><img src="docs/assets/readme/download-android.svg" alt="Android ARM64 Preview 1, expérimentale : pas encore lancée sur un appareil Android" width="300"></a>
-
-**Windows x64 est la version stable et le téléchargement principal.** Linux Preview 1 est expérimentale et n'a pas encore été lancée sur du vrai matériel : [à lire d'abord](#linux-preview-1-expérimentale). Android ARM64 Preview 1 est expérimentale et **n'a encore été lancée sur aucun appareil Android** : [à lire d'abord](#android-arm64-preview-1-expérimentale).
+**La version 1.0.1 pour Windows x64 est une préversion** : elle fonctionne dans nos tests, mais elle n'a pas encore été essayée sur un Windows fraîchement installé ni entre deux PC séparés. La dernière version marquée comme stable est la [0.2.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v0.2.0), sans jeu en ligne ni NTSC-U. Les préversions expérimentales [Linux](#linux-preview-1-expérimentale) et [Android](#android-arm64-preview-1-expérimentale) n'ont pas de téléchargement pour le moment.
 
 </div>
 
 Tekken 5 Native Recomp transforme le programme de Tekken 5 pour PlayStation 2 en application Windows native. **Deux éditions, des triches intégrées, le jeu en ligne et un launcher pour tout**, sur un moteur conçu pour ce travail.
 
-Ce n'est ni un émulateur ni un remake : le programme même du jeu a été traduit, à l'avance, en code que votre processeur exécute directement.
+Ce n'est ni un émulateur ni un remake : votre PC traduit le programme même du jeu, une seule fois et avant de jouer, en code que votre processeur exécute directement.
 
 > [!IMPORTANT]
-> **Il vous faut votre propre copie du jeu.** Le paquet contient le launcher, le moteur et les programmes déjà traduits. Il ne contient ni image disque, ni modèles, textures, sons, films, décors ou BIOS : tout cela est lu sur votre image disque pendant que vous jouez.
+> **Il vous faut votre propre copie du jeu.** Le paquet contient le launcher, le moteur et les outils pour préparer le jeu. Il ne contient ni programme du jeu, ni image disque, modèles, textures, sons, films, décors ou BIOS : tout cela vient de votre propre image disque.
 
 *Un projet indépendant réalisé par des fans. Il n'est ni affilié à Bandai Namco Entertainment ou à Sony Interactive Entertainment, ni approuvé ou pris en charge par elles.*
 
 ## Sommaire
 
-- **Ce qu'il propose :** [Dual Edition](#dual-edition--deux-versions-une-expérience) · [IronCheats](#ironcheats--jouez-à-votre-façon) · [IronNet](#ironnet--une-nouvelle-dimension-multijoueur) · [Comment jouer en ligne](#comment-jouer-en-ligne) · [Integrated Launcher](#integrated-launcher--tout-au-même-endroit) · [Contenu d'origine](#contenu-dorigine-préservé) · [Nouveautés](#nouveautés-de-la-100)
+- **Ce qu'il propose :** [Dual Edition](#dual-edition--deux-versions-une-expérience) · [IronCheats](#ironcheats--jouez-à-votre-façon) · [IronNet](#ironnet--une-nouvelle-dimension-multijoueur) · [Comment jouer en ligne](#comment-jouer-en-ligne) · [Integrated Launcher](#integrated-launcher--tout-au-même-endroit) · [Contenu d'origine](#contenu-dorigine-préservé) · [Nouveautés](#nouveautés-de-la-101)
 - **Installer et jouer :** [Plateformes et configuration](#plateformes-et-configuration-requise) · [Linux Preview](#linux-preview-1-expérimentale) · [Android Preview](#android-arm64-preview-1-expérimentale) · [Installation](#installation-et-réglages) · [Mise à jour](#mise-à-jour-depuis-les-versions-précédentes) · [Image et commandes](#réglages-de-limage-et-commandes) · [Problèmes courants](#résolution-des-problèmes-courants) · [Limites connues](#limites-connues)
 - **Comment c'est fait :** [Ingénierie](#sous-le-capot) · [Performances](#performances-et-compatibilité) · [Compiler](#compiler-depuis-les-sources) · [Licences et mentions légales](#licences-crédits-et-mentions-légales)
 
@@ -42,7 +40,7 @@ L'édition européenne et l'édition américaine du jeu, **toutes deux dans un s
 | | PAL (Europe) | NTSC-U (Amérique) |
 |---|---|---|
 | Disque | SCES-53202 | SLUS-21059 |
-| Programme natif | `tekken5.exe` | `tekken5us.exe` |
+| Programme natif | Créé par votre PC | Créé par votre PC |
 | Modes vidéo | Progressif 60 Hz, PAL 60 Hz, PAL 50 Hz | Progressif 60 Hz, NTSC 60 Hz |
 | Vos sauvegardes et réglages | `user` | `user/ntsc-u` |
 
@@ -62,7 +60,7 @@ Des triches conçues pour ce jeu et intégrées au produit, sans outil externe. 
 - **Multiplicateur de dégâts** pour chaque joueur, d'un dixième à dix fois.
 - **KO en un coup** pour chaque joueur.
 - **Temps infini** : le chronomètre du round s'arrête, et la vitesse du jeu ne change pas.
-- **Argent et personnages cachés**, depuis le menu F1. Devil Jin est l'exception : hors ligne, il faut encore l'obtenir dans le jeu.
+- **Tous les personnages**, Devil Jin compris, tant que la triche est active. Depuis le menu F1, vous pouvez aussi garder définitivement l'argent et les personnages cachés dans votre sauvegarde, mais pas Devil Jin : il faut encore l'obtenir dans le jeu.
 
 **Vos sauvegardes sont protégées.** Dès qu'une triche agit, ce que le jeu enregistre pendant cette session n'atteint pas votre carte mémoire, et l'écran le signale. Fermez le jeu : votre carte est restée telle quelle. Pour garder de l'argent ou des personnages, choisissez le changement permanent : il n'est permis que dans une session sans triches de combat, et il fait d'abord une copie vérifiée de votre carte. Vous pouvez revenir à n'importe quelle copie.
 
@@ -78,7 +76,7 @@ Affrontez une autre personne, chacun sur son PC. **Aucun compte n'est nécessair
 
 **Avant de commencer, il vous faut à tous les deux :**
 
-- La version Windows, **1.0.0 ou ultérieure, et la même**. La 0.2.0 et les précédentes n'ont pas de jeu en ligne, et les préversions Linux et Android non plus.
+- La version Windows **1.0.1, tous les deux**. Deux versions différentes ne peuvent pas jouer ensemble, et les préversions Linux et Android n'ont pas de jeu en ligne.
 - La **même édition** du jeu : tous les deux PAL ou tous les deux NTSC-U.
 - Le jeu qui fonctionne déjà chez vous : si vous pouvez appuyer sur Jouer et combattre, vous êtes prêt.
 
@@ -128,17 +126,17 @@ Vous voulez héberger un service de rencontre pour votre communauté ? [Voici co
 
 <p align="center"><img src="docs/assets/readme/integrated-launcher.svg" alt="Un bouton central pour jouer, relié au disque, à l'image, au benchmark, à la protection, au réseau, à la carte mémoire, aux mises à jour et aux réglages" width="100%"></p>
 
-Aucune connaissance technique n'est nécessaire pour jouer. Le launcher est livré avec le jeu, parle **cinq langues** et s'utilise à la **manette, au clavier ou à la souris**.
+Aucune connaissance technique n'est nécessaire pour jouer. Le launcher et le jeu ne font qu'un programme et une fenêtre ; il parle **cinq langues** et s'utilise à la **manette, au clavier ou à la souris**.
 
-- **Vos disques** : il les trouve, les vérifie et reconnaît l'édition.
+- **Votre disque** : vous le choisissez une fois ; le launcher reconnaît l'édition et prépare le jeu à partir de lui.
 - **Votre image** : mode vidéo, format, mise à l'échelle, résolution interne et résolution de sortie, chacun séparément.
 - **IronAdvisor** : la page *Benchmark* mesure votre PC et conseille des réglages.
 - **IronCheats et IronNet** : chacun a sa page.
-- **Vos sauvegardes** : des copies de la carte mémoire, et un retour possible à chacune.
-- **Mises à jour** : installées depuis le launcher, avec *Restaurer la version* pour revenir à celle que vous aviez.
-- **En cas de problème** : un rapport de diagnostic sans votre nom, ni celui de votre PC, ni vos sauvegardes.
+- **Vos sauvegardes** : elles restent dans votre dossier `user`, et chaque triche permanente fait d'abord une copie de la carte mémoire.
+- **Mises à jour** : le launcher demande avant de les installer, et *Restaurer la version* revient à celle que vous aviez.
+- **En cas de problème** : si une nouvelle version ne démarre pas, la précédente revient toute seule.
 
-Ce que seul un expert changerait se trouve dans **Options avancées**, à l'écart tant que vous ne le demandez pas.
+Les **choix automatiques** conviennent à presque tout le monde : vous pouvez jouer sans toucher à un seul réglage.
 
 ## Contenu d'origine, préservé
 
@@ -150,21 +148,21 @@ Le but est de conserver l'expérience d'origine, pas de la remplacer par notre p
 
 Ces modes ont été ouverts et joués dans nos tests, mais tous les parcours n'ont pas été terminés du début à la fin dans chaque édition. **StarBlade** n'est pas disponible : si vous le choisissez, le jeu le signale et Tekken 5 redémarre.
 
-## Nouveautés de la 1.0.0
+## Nouveautés de la 1.0.1
 
-- **L'édition NTSC-U**, avec son propre programme natif.
-- **IronNet**, avec partie rapide, salons et invitations.
-- **Progressif 60 Hz par défaut** dans les deux éditions.
-- **Nouveau launcher**, avec les réglages techniques à l'écart.
-- **Environ un dixième de travail en moins** pour le fil principal du processeur, mesuré sur le PC de test, avec la même image et le même son.
-- **Burning Temple** : la brume de chaleur couvre toute l'image, sans coupure au milieu.
-- **Démarrage plus fiable** : si un autre programme a pris la mémoire nécessaire au jeu, celui-ci réessaie tout seul et, s'il ne peut pas démarrer, vous dit pourquoi.
+- **Votre PC crée le jeu** à partir de votre propre disque. Le téléchargement ne contient plus aucun programme du jeu, et il n'y a rien d'autre à installer.
+- **Une seule fenêtre** : le launcher et le jeu ne font plus qu'un programme.
+- **Nouveau launcher**, conçu pour servir aussi à la manette.
+- **Nouvelle triche : tous les personnages**, Devil Jin compris.
+- **Les mises à jour demandent d'abord**, et rien ne s'installe sans votre accord.
+- **La version précédente revient toute seule** si la nouvelle ne démarre pas.
+- **Pas encore là** : la page des copies de la carte mémoire, le rapport de diagnostic et RecompLauncher.
 
-Tout figure dans la [liste complète des changements](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/CHANGELOG.md) (en anglais).
+Les notes de cette version sont sur sa [page de téléchargement](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1).
 
 ## Plateformes et configuration requise
 
-**Windows x64** est la plateforme stable. Une première [Linux Preview](#linux-preview-1-expérimentale) et une première [Android Preview](#android-arm64-preview-1-expérimentale), toutes deux expérimentales, se trouvent dans la même release.
+**Windows x64** est la plateforme principale. Il existe aussi une première [Linux Preview](#linux-preview-1-expérimentale) et une première [Android Preview](#android-arm64-preview-1-expérimentale), toutes deux expérimentales et sans téléchargement pour le moment.
 
 | | |
 |---|---|
@@ -172,7 +170,7 @@ Tout figure dans la [liste complète des changements](https://github.com/Isaaki8
 | Processeur | 64 bits avec SSE2 ; 4 cœurs ou plus conseillés. SSE4.1 et AVX2 sont utilisés s'ils sont présents |
 | Carte graphique | Vulkan 1.2, DirectX 12 ou DirectX 11 (niveau 11_0), avec un pilote à jour |
 | Mémoire | 8 Go conseillés ; le jeu a utilisé entre 440 et 830 Mo dans nos tests |
-| Disque | Environ 1,5 Go libres pour deux versions installées, plus votre image disque (de 4,1 à 4,5 Go) |
+| Disque | Environ 380 Mo pour le programme et 700 Mo libres pour préparer chaque édition, plus votre image disque (de 4,1 à 4,5 Go) |
 | Internet | Seulement pour télécharger le jeu, le mettre à jour et jouer par Internet |
 
 Il n'y a rien d'autre à installer, et les droits d'administrateur ne sont pas nécessaires. Cette configuration découle de ce que le programme utilise : la vitesse sur des PC modestes n'a pas été mesurée.
@@ -187,9 +185,9 @@ Votre image disque doit être complète et non modifiée. Voici le SHA-256 de ch
 ### Linux Preview 1 (expérimentale)
 
 > [!WARNING]
-> **Préversion expérimentale, non certifiée.** Elle a été compilée sous Windows (WSL2) et **n'a encore été lancée ni sur un vrai PC Linux ni sur un Steam Deck**. Elle ne remplace pas la version Windows, qui reste la version stable et le téléchargement principal.
+> **Préversion expérimentale, non certifiée.** Elle a été compilée sous Windows (WSL2) et **n'a encore été lancée ni sur un vrai PC Linux ni sur un Steam Deck**. Elle ne remplace pas la version Windows, qui est le téléchargement principal.
 
-Téléchargez `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (recommandé) ou `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz`, chacun avec son `.sha256`, depuis la [release v1.0.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). Ce sont des programmes Linux natifs : ni Wine ni Proton.
+**Cette préversion n'a pas de téléchargement pour le moment.** Elle se compose de `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (recommandé) ou `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.tar.gz`, chacun avec son `.sha256`. Ce sont des programmes Linux natifs : ni Wine ni Proton.
 
 | | |
 |---|---|
@@ -208,9 +206,9 @@ Téléchargez `Tekken5NativeRecomp-v1.0.0-Linux-x64-preview.1.AppImage` (recomma
 ### Android ARM64 Preview 1 (expérimentale)
 
 > [!WARNING]
-> **Version préliminaire expérimentale, non certifiée. Elle n'a encore été lancée sur aucun appareil Android.** Elle a été compilée sous Windows (WSL2) et vérifiée seulement de façon statique : architecture, alignement, manifeste, signature et intégrité de l'archive. Elle ne remplace pas la version Windows, qui reste la version stable et le téléchargement principal.
+> **Version préliminaire expérimentale, non certifiée. Elle n'a encore été lancée sur aucun appareil Android.** Elle a été compilée sous Windows (WSL2) et vérifiée seulement de façon statique : architecture, alignement, manifeste, signature et intégrité de l'archive. Elle ne remplace pas la version Windows, qui est le téléchargement principal.
 
-Téléchargez `Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.1.apk` et son `.sha256` depuis la [release v1.0.0](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.0). C'est une seule application pour les deux éditions, PAL et NTSC-U, avec le jeu traduit en code ARM64 natif : sans émulateur PS2, sans Wine et sans traduction x86.
+**Cette préversion n'a pas de téléchargement pour le moment.** Elle se compose de `Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.1.apk` et son `.sha256`. C'est une seule application pour les deux éditions, PAL et NTSC-U, avec le jeu traduit en code ARM64 natif : sans émulateur PS2, sans Wine et sans traduction x86.
 
 | | |
 |---|---|
@@ -228,33 +226,33 @@ Téléchargez `Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.1.apk` et son `.
 
 **Testez-la et envoyez des diagnostics, s'il vous plaît.** Dans le lanceur, **Exporter le diagnostic** enregistre un zip où vous voulez (appareil, versions d'Android et de Vulkan, réglages, manettes vues, journaux du jeu et rapport de plantage éventuel ; jamais les cartes mémoire, le disque ni de données personnelles). Ouvrez une [issue](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) avec le modèle de votre appareil, la version d'Android, l'édition, ce qui a marché (démarrage, image, son, manette, tactile, combats, sauvegarde et chargement) et ce zip.
 
-**Code source :** la branche [`android-preview.1`](https://github.com/Isaaki87/Tekken5NativeRecomp/tree/android-preview.1) (la v1.0.0 plus les portages Linux et Android ; comment la compiler dans [docs/ANDROID.md](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/android-preview.1/docs/ANDROID.md)), aussi en zip de sources dans la release. L'APK est signé avec la clé propre du projet, gardée privée ; les prochaines versions Android seront signées avec la même clé et s'installeront par-dessus celle-ci.
+**Code source :** la branche [`android-preview.1`](https://github.com/Isaaki87/Tekken5NativeRecomp/tree/android-preview.1) (la v1.0.0 plus les portages Linux et Android ; comment la compiler dans [docs/ANDROID.md](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/android-preview.1/docs/ANDROID.md)). L'APK est signé avec la clé propre du projet, gardée privée ; les prochaines versions Android seront signées avec la même clé et s'installeront par-dessus celle-ci.
 
 ## Installation et réglages
 
-1. Téléchargez `Tekken5NativeRecomp-v1.0.0-Windows-x64.zip` depuis [Releases](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/latest). Vous pouvez le vérifier avec `SHA256SUMS.txt`.
+1. Téléchargez `Tekken5NativeRecomp-v1.0.1-Windows-x64.zip` depuis [sa page GitHub](https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1). Vous pouvez le vérifier avec `SHA256SUMS.txt`.
 2. Extrayez le zip entier dans un dossier où vous pouvez écrire, par exemple `C:\Jeux\Tekken5NativeRecomp`. N'utilisez pas `Program Files`.
-3. Ouvrez `Tekken5Launcher.exe`.
-4. Choisissez votre image disque, ou laissez le launcher la chercher. La première fois, il vérifie l'image entière, ce qui prend quelques secondes.
-5. Appuyez sur **Jouer**. Avant la première partie, **Benchmark** propose de mesurer votre PC et de conseiller des réglages. Vous pouvez l'ignorer.
+3. Ouvrez `Tekken5NativeRecomp.exe`.
+4. Appuyez sur **Choisir le disque**, prenez votre image disque, puis appuyez sur **Préparer le jeu**. Votre PC traduit et compile le jeu ; sur notre PC de test, cela a pris de 3 à 6 minutes. Cela se fait une seule fois par édition.
+5. Appuyez sur **Jouer**. Si vous voulez, **Benchmark** mesure votre PC et conseille des réglages.
 
 La carte mémoire, les réglages, les captures et les journaux sont dans le dossier `user`, à côté du launcher. Rien n'est écrit hors du dossier du jeu, sauf les liens d'invitation si vous les activez.
 
 Windows peut afficher un avertissement, car le programme n'est pas signé avec un certificat commercial. Téléchargez-le uniquement depuis cette page et comparez son SHA-256.
 
-Avec [RecompLauncher](https://recomplauncher.com), vous pouvez installer et lancer l'édition PAL ; dans ce cas, RecompLauncher s'occupe des mises à jour.
+[RecompLauncher](https://recomplauncher.com) ne peut pas encore installer ni lancer cette version.
 
 ## Mise à jour depuis les versions précédentes
 
 <p align="center"><img src="docs/assets/readme/updates.svg" alt="Un paquet de mise à jour, une carte mémoire derrière un bouclier et un chemin de retour vers la version précédente" width="100%"></p>
 
-- **Depuis la 0.2.0, la 0.1.0 ou la 0.0.2 :** ouvrez le launcher. Il trouve cette version, la vérifie et l'installe. Vos sauvegardes, vos réglages, la langue et le disque sont conservés.
-- **Depuis la 0.0.1 :** téléchargez le zip et **extrayez-le par-dessus votre dossier de la 0.0.1**. Votre dossier `user` est conservé.
-- **Revenir en arrière :** dans Mises à jour, *Restaurer la version* revient à celle que vous aviez, qui reste installée à côté de la nouvelle.
+- **Depuis n'importe quelle version précédente :** votre launcher ne vous proposera pas celle-ci. Téléchargez le zip et **extrayez-le par-dessus le dossier que vous avez**. Votre dossier `user`, avec vos sauvegardes et réglages, est conservé. Nous l'avons testé par-dessus la 1.0.0 ; si vous venez d'une version plus ancienne, copiez d'abord votre dossier `user`.
+- **Ensuite,** ouvrez `Tekken5NativeRecomp.exe`. L'ancien `Tekken5Launcher.exe` reste dans le dossier, mais il ne lance plus le jeu.
+- **Prochaines préversions :** pour qu'il vous les propose, choisissez *Aussi celles de test* dans Mises à jour, *Versions à recevoir*.
 
 **Chaque mise à jour est signée.** Le launcher vérifie la signature et chaque fichier avant de l'utiliser, et rien ne change avant la fin : en cas d'échec, votre version reste telle quelle.
 
-Deux choses changent avec la mise à jour : l'image démarre en progressif 60 Hz et les réglages techniques sont masqués. Les deux se changent dans les paramètres. Pour plus de tranquillité, faites d'abord une copie dans Paramètres, Carte mémoire.
+Si une nouvelle version en a besoin, le launcher prépare de nouveau le jeu à partir de votre disque. Pour plus de tranquillité, copiez votre dossier `user` avant la mise à jour.
 
 ## Réglages de l'image et commandes
 
@@ -264,7 +262,7 @@ Deux choses changent avec la mise à jour : l'image démarre en progressif 60 Hz
 - **Format d'image** : 4:3, comme l'original ; 16:9, avec la vue large du jeu lui-même ; ou remplir l'écran.
 - **Mode vidéo** : le progressif 60 Hz est conseillé. Le mode PAL 50 Hz tourne à la vitesse originale de ce mode, comme sur la console.
 
-Si le jeu est lent, baissez d'abord la résolution interne, puis utilisez Bilinéaire. Burning Temple et Moonlit Wilderness sont les décors les plus lourds. La technologie graphique, la synchronisation de l'image, le retard du son et le mode du processeur sont dans Paramètres, Système, **Options avancées** ; le choix automatique convient à presque tout le monde.
+Si le jeu est lent, baissez d'abord la résolution interne, puis utilisez Bilinéaire. Burning Temple et Moonlit Wilderness sont les décors les plus lourds. La technologie graphique et la synchronisation de l'image sont dans Configuration, **Image et écran**, et le retard du son dans Son et manette ; le choix automatique convient à presque tout le monde.
 
 | Touche ou bouton | Action |
 |---|---|
@@ -278,27 +276,27 @@ Les manettes sont reconnues dès qu'on les branche, avec les vibrations et pour 
 
 ## Résolution des problèmes courants
 
-- **« Ce n'est pas un disque compatible ».** L'image vient d'une autre région ou est incomplète. Refaites-la à partir de votre propre disque et comparez son SHA-256 avec le tableau ci-dessus.
-- **Le jeu ne s'ouvre pas.** Mettez à jour le pilote de la carte graphique. Si cela continue, choisissez DirectX 11 dans Options avancées, Technologie graphique.
+- **Le launcher n'accepte pas votre disque.** L'image vient d'une autre région ou est incomplète. Refaites-la à partir de votre propre disque et comparez son SHA-256 avec le tableau ci-dessus.
+- **Le jeu ne s'ouvre pas.** Mettez à jour le pilote de la carte graphique. Si cela continue, choisissez DirectX 11 dans Configuration, Image et écran, Technologie graphique.
 - **« Un autre programme utilise la mémoire nécessaire au jeu ».** Fermez les superpositions à l'écran, les enregistreurs et les outils semblables, puis réessayez.
 - **« Un fichier est endommagé ou a été modifié ».** Extrayez de nouveau le zip de cette version dans son dossier. Un antivirus a pu supprimer un fichier.
 - **Le jeu est lent ou saccade.** Baissez la résolution interne, utilisez Bilinéaire, fermez les autres programmes et relancez Benchmark.
-- **Le son se coupe.** Augmentez un peu le retard du son dans Options avancées.
+- **Le son se coupe.** Augmentez un peu le retard du son dans Configuration, Son et manette.
 - **L'image ne passe pas en 16:9.** Redémarrez le jeu et vérifiez le format dans les OPTIONS VIDÉO du jeu lui-même.
 - **Personne n'apparaît en ligne.** Vérifiez que vous avez tous les deux la même version, la même édition et la page Online ouverte. Chacun chez soi, il vous faut le même service de rencontre. Autorisez le jeu dans le pare-feu de Windows, pour les réseaux privés seulement.
-- **La carte mémoire.** Le jeu garde sa propre copie de secours. Paramètres, Carte mémoire, permet de revenir à une copie antérieure.
+- **La carte mémoire.** Le jeu garde sa propre copie de secours. Pendant le jeu, F1, IronCheats, *Restaurer une copie* revient à une copie faite avant une triche permanente.
 
-Pour signaler un problème, ouvrez un [ticket](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) avec le fichier créé par Paramètres, Système, *Rapport de diagnostic*.
+Pour signaler un problème, ouvrez un [ticket](https://github.com/Isaaki87/Tekken5NativeRecomp/issues) et dites ce que vous faisiez, avec quelle édition et quelle carte graphique. Les journaux sont dans `user/registros` ; lisez-les avant de les partager, car ils peuvent montrer les noms de vos dossiers.
 
 ## Limites connues
 
 - Testé sur un PC de bureau sous Windows 11 (Ryzen 7 5700X3D, NVIDIA RTX 4080 SUPER) ; les versions précédentes, aussi sur une ROG Ally X. Non certifié sous Windows 10, sur un Windows fraîchement installé, avec une carte Intel ou avec d'autres cartes AMD.
 - Jeu en ligne : non testé entre des PC séparés ni sur l'Internet réel, et il n'y a pas de serveur public. Rollback et Adaptatif sont expérimentaux.
-- La triche qui ouvre les personnages cachés n'ouvre pas Devil Jin.
+- Le changement permanent qui ouvre les personnages cachés n'ouvre pas Devil Jin ; la triche *Tous les personnages*, si, tant qu'elle est active.
 - Arcade History et Devil Within : tous les parcours n'ont pas été terminés dans chaque édition. StarBlade n'est pas disponible.
 - Il n'y a pas de mode progressif 50 Hz : le jeu original n'en a pas.
 - Changer le format d'image demande de redémarrer le jeu.
-- Stable uniquement sous Windows. Linux Preview 1 n'a pas encore été lancée sur du vrai matériel. Android ARM64 Preview 1 n'a encore été lancée sur aucun appareil Android.
+- La version 1.0.1 n'existe que pour Windows, et c'est une préversion. Linux Preview 1 n'a pas encore été lancée sur du vrai matériel. Android ARM64 Preview 1 n'a encore été lancée sur aucun appareil Android.
 
 ## Sous le capot
 
@@ -311,7 +309,7 @@ Pour signaler un problème, ouvrez un [ticket](https://github.com/Isaaki87/Tekke
 Plusieurs façons de faire fonctionner la même console, qui coopèrent dans un seul moteur :
 
 - **La recompilation exacte** est la voie principale. Le programme du processeur central, l'Emotion Engine (EE), est traduit à l'avance, avec les programmes connus de ses deux unités vectorielles : les quatre de VU0 et presque tous ceux de VU1.
-- **Le HLE sélectif** (émulation de haut niveau : faire ce que fait une fonction au lieu de l'exécuter) est réservé aux services système de la console. Il ne sert que là où le comportement est compris et vérifié. **Dans la 1.0.0, rien de la logique du jeu n'est remplacé de cette façon.**
+- **Le HLE sélectif** (émulation de haut niveau : faire ce que fait une fonction au lieu de l'exécuter) est réservé aux services système de la console. Il ne sert que là où le comportement est compris et vérifié. **Dans la 1.0.1, rien de la logique du jeu n'est remplacé de cette façon.**
 - **L'interpréteur de secours** exécute ce qui n'a pas de version native : le processeur d'entrées-sorties de la console et tout programme vectoriel absent de l'inventaire. C'est le cas de deux programmes rares de VU1 en PAL. Le résultat est le même, à un coût plus élevé.
 
 Chaque changement du moteur est comparé à la version exacte : image, son et état de la console, image par image dans les scènes testées.
@@ -340,13 +338,13 @@ IronGS reproduit le Graphics Synthesizer, la puce graphique de la PlayStation 2.
 | Filtre de mise à l'échelle | Passe de l'une à l'autre : Bilinéaire, FSR 1 (reconstruit les bords) ou Lanczos |
 | Netteté et FXAA | Facultatifs : l'une fait ressortir le détail, avec FSR 1 ou Lanczos ; l'autre adoucit les bords crénelés |
 
-**IronScaler**, notre propre filtre de reconstruction, est une expérience de laboratoire. Il n'a pas atteint ses objectifs de qualité et **ne fait pas partie de la 1.0.0**.
+**IronScaler**, notre propre filtre de reconstruction, est une expérience de laboratoire. Il n'a pas atteint ses objectifs de qualité et **ne fait pas partie de la 1.0.1**.
 
 ### Multi-SIMD
 
 <p align="center"><img src="docs/assets/readme/multi-simd.svg" alt="Un processeur avec trois façons d'exécuter : SSE2, SSE4.1 et AVX2, qui traite deux fois plus de données à la fois" width="100%"></p>
 
-Les instructions vectorielles font plusieurs calculs à la fois. Le programme contient son code compilé pour **SSE2, SSE4.1 et AVX2**, et prend au démarrage la meilleure version que votre processeur et Windows acceptent. Les processeurs anciens peuvent l'exécuter, et les récents tirent parti de ce qu'ils ont. Les trois donnent le même résultat ; la vitesse sur d'anciens processeurs n'a pas été mesurée.
+Les instructions vectorielles font plusieurs calculs à la fois. Le moteur est compilé pour **SSE2, SSE4.1 et AVX2** et prend au démarrage la meilleure que votre processeur et Windows acceptent ; le jeu, lui, est compilé sur votre PC uniquement pour celle-là. Les anciens processeurs peuvent l'exécuter et les modernes profitent de ce qu'ils ont. Les trois donnent le même résultat ; la vitesse sur les anciens processeurs n'a pas été mesurée.
 
 ### PGO : optimisation guidée par profil
 
@@ -391,13 +389,13 @@ Ces chiffres ne décrivent que ce PC. Ils ne disent pas comment le jeu fonctionn
 
 ## Compiler depuis les sources
 
-Le dépôt ne contient pas de code du jeu. Les programmes publiés sont compilés par le responsable du projet à partir de ses propres disques. Le guide de développement se trouve dans [docs/DESARROLLO.md](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/DESARROLLO.md) (en espagnol), et IronNet, la bibliothèque du jeu en ligne, a [le sien](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/ironnet/README.md) (en anglais).
+Le dépôt ne contient pas de code du jeu. Le code publié ici est celui de la 1.0.0 ; celui de la 1.0.1 n'est pas encore publié. Le guide de développement se trouve dans [docs/DESARROLLO.md](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/docs/DESARROLLO.md) (en espagnol), et IronNet, la bibliothèque du jeu en ligne, a [le sien](https://github.com/Isaaki87/Tekken5NativeRecomp/blob/main/ironnet/README.md) (en anglais).
 
 ## Licences, crédits et mentions légales
 
-Le code propre au projet est sous licence Apache 2.0 ([LICENSE](LICENSE)). Il s'appuie sur ps2-web-recomp (MIT), IronGS Core (Apache-2.0 et MIT) et SDL3 (Zlib), et inclut le DirectX Shader Compiler et le runtime Visual C++ de Microsoft. [NOTICE](NOTICE) énumère tous les composants, et leurs licences sont dans le dossier `licenses` de la version. Les illustrations de cette page ont été dessinées pour le projet et ne contiennent rien du jeu.
+Le code propre au projet est sous licence Apache 2.0 ([LICENSE](LICENSE)). Il s'appuie sur ps2-web-recomp (MIT), IronGS Core (Apache-2.0 et MIT) et SDL3 (Zlib), et inclut le DirectX Shader Compiler et le runtime Visual C++ de Microsoft, et le compilateur de LLVM pour préparer le jeu. Le `NOTICE` du téléchargement énumère tous les composants, et leurs licences sont dans le dossier `licenses` de la version. Les illustrations de cette page ont été dessinées pour le projet et ne contiennent rien du jeu.
 
-Les programmes du jeu traduits (`tekken5.exe` et `tekken5us.exe`) dérivent des exécutables originaux. Ils ne sont couverts ni par la licence de ce projet ni par aucune licence libre.
+Le programme traduit que crée votre PC dérive du programme original du jeu. Il n'est couvert ni par la licence de ce projet ni par aucune licence libre : gardez-le pour vous.
 
 Le launcher affiche le logo de Tekken 5 pour indiquer de quel jeu il s'agit. Ce logo appartient à Bandai Namco Entertainment, qui n'a ni autorisé ni approuvé son utilisation ici, et aucune licence de ce projet ne le couvre.
 
