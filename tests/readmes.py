@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Tekken 5 Native Recomp contributors
 """readmes.py [<folder>]: the five READMEs say the same things in the same places, and their links lead somewhere.
 
-Their pictures too: the same ones in the same order, each with its text, and files that hold nothing but a drawing.
+Their pictures too: the same ones in the same order, each with its text, and files that hold nothing but a drawing or a screenshot.
 
 With the folder of an extracted package, only the links are looked at there; absolute links to this repository are looked up in the sources."""
 import pathlib
@@ -67,6 +67,11 @@ if len(set(pictures)) != len(pictures):
 for src in pictures:
     file = WHERE / src
     if not file.is_file():
+        continue
+    if file.suffix == ".jpg":  # a screenshot: only the picture, without data about who made it or where
+        data = file.read_bytes()
+        if data[:2] != b"\xff\xd8" or b"Exif" in data[:4096] or b"xap" in data[:4096] or len(data) > 300000:
+            bad.append("not a clean screenshot: " + src)
         continue
     drawing = file.read_text(encoding="utf-8")
     xml.dom.minidom.parseString(drawing.encode())

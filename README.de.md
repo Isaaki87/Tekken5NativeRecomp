@@ -27,7 +27,7 @@ Es ist weder ein Emulator noch ein Remake: Dein PC übersetzt das Programm des S
 
 ## Inhalt
 
-- **Was es bietet:** [Was eine Recomp ist](#was-eine-recomp-ist) · [Dual Edition](#dual-edition-zwei-versionen-ein-erlebnis) · [IronCheats](#ironcheats-spiel-wie-du-willst) · [IronNet](#ironnet-eine-neue-mehrspieler-dimension) · [So spielst du online](#so-spielst-du-online) · [Integrated Launcher](#integrated-launcher-alles-an-einem-ort) · [Originalinhalt](#originalinhalt-bewahrt) · [Neuheiten](#neu-in-101)
+- **Was es bietet:** [Was eine Recomp ist](#was-eine-recomp-ist) · [Screenshots](#screenshots) · [Dual Edition](#dual-edition-zwei-versionen-ein-erlebnis) · [IronCheats](#ironcheats-spiel-wie-du-willst) · [IronNet](#ironnet-eine-neue-mehrspieler-dimension) · [So spielst du online](#so-spielst-du-online) · [Integrated Launcher](#integrated-launcher-alles-an-einem-ort) · [Originalinhalt](#originalinhalt-bewahrt) · [Neuheiten](#neu-in-101)
 - **Installieren und spielen:** [Plattformen und Anforderungen](#plattformen-und-systemanforderungen) · [Linux Preview](#linux-preview-1-experimentell) · [Android Preview](#android-arm64-preview-1-experimentell) · [Installation](#installation-und-einrichtung) · [Update](#update-von-früheren-versionen) · [Bild und Steuerung](#bildeinstellungen-und-steuerung) · [Probleme lösen](#häufige-probleme-lösen) · [Bekannte Einschränkungen](#bekannte-einschränkungen)
 - **Mehr:** [Bauen](#aus-dem-quellcode-bauen) · [Lizenzen und rechtliche Hinweise](#lizenzen-danksagung-und-rechtliche-hinweise)
 
@@ -39,6 +39,14 @@ Eine Recomp (kurz für Rekompilierung) nimmt das Originalprogramm eines Konsolen
 - **Es wird einmal übersetzt**, bevor du spielst. Danach startet und spielt es sich wie jedes andere Windows-Spiel.
 - **Sie ergänzt, was ein PC bieten kann**: höhere Auflösung, Breitbild, heutige Controller, Cheats und Online-Spiel.
 - **Alles kommt von deiner Disc**: Ohne deine eigene Kopie von Tekken 5 gibt es kein Spiel.
+
+## Screenshots
+
+<p align="center"><img src="docs/assets/readme/shot-fight.jpg" alt="Asuka tritt Nina vor einem Wasserfall, im Breitbild" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-king.jpg" alt="King tritt Jin auf dem Eis, Pinguine schauen zu" width="49%"> <img src="docs/assets/readme/shot-xiaoyu.jpg" alt="Xiaoyu in Rosa tritt nach Steve vor einem Steindrachen" width="49%"></p>
+
+*Version 1.0.1 auf unserem Test-PC: interne Auflösung x4; das erste Bild in 16:9.*
 
 ## Dual Edition: zwei Versionen, ein Erlebnis
 
@@ -63,6 +71,8 @@ Die [genauen Disc-Images](#plattformen-und-systemanforderungen) stehen weiter un
 
 <p align="center"><img src="docs/assets/readme/ironcheats.svg" alt="Ein Bedienfeld, verbunden mit einem Schild, der eine Memory Card schützt" width="100%"></p>
 
+<p align="center"><img src="docs/assets/readme/shot-cheats.jpg" alt="Die Seite Cheats im Launcher" width="49%"> <img src="docs/assets/readme/shot-fighters.jpg" alt="Die Charakterauswahl mit allen Kämpfern offen" width="49%"></p>
+
 Cheats, die für dieses Spiel gemacht und fest eingebaut sind, ohne fremde Werkzeuge. Du findest sie im Launcher und im Menü, das F1 während des Spiels öffnet.
 
 - **Unendliche Energie**, für Spieler 1, Spieler 2 oder beide.
@@ -78,6 +88,8 @@ Alles ist aus, bis du es einschaltest. Cheats wirken nur in Tekken 5, nicht in A
 ## IronNet: eine neue Mehrspieler-Dimension
 
 <p align="center"><img src="docs/assets/readme/ironnet.svg" alt="Zwei Computer tauschen die Tasten der Spieler aus und halten dieselbe Zeit" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-online.jpg" alt="Die Seite Online im Launcher, mit schnellem Spiel und Räumen" width="70%"></p>
 
 Kämpfe gegen eine andere Person, jeder an seinem eigenen PC. **Du brauchst kein Konto.**
 
@@ -135,6 +147,8 @@ Möchtest du einen Treffdienst für deine Community betreiben? [So geht es](http
 
 <p align="center"><img src="docs/assets/readme/integrated-launcher.svg" alt="Ein zentraler Startknopf, verbunden mit der Disc, dem Bild, dem Benchmark, dem Schutz, dem Netz, der Memory Card, den Updates und den Einstellungen" width="100%"></p>
 
+<p align="center"><img src="docs/assets/readme/shot-launcher.jpg" alt="Das Hauptmenü des Launchers, bereit zum Spielen" width="70%"></p>
+
 Zum Spielen brauchst du kein technisches Wissen. Launcher und Spiel sind ein Programm und ein Fenster; es spricht **fünf Sprachen** und lässt sich mit **Controller, Tastatur oder Maus** bedienen.
 
 - **Deine Disc**: Du wählst sie einmal; der Launcher erkennt die Ausgabe und bereitet das Spiel daraus vor.
@@ -150,6 +164,8 @@ Die **automatische Wahl** passt für fast alle: Du kannst spielen, ohne eine ein
 ## Originalinhalt, bewahrt
 
 <p align="center"><img src="docs/assets/readme/original-content.svg" alt="Fünf Glaskapseln bewahren die Spiele der Disc: 1, 2, 3, 5 und DW" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-tekken1.jpg" alt="Tekken 1: Paul gegen Kazuya" width="32%"> <img src="docs/assets/readme/shot-tekken2.jpg" alt="Tekken 2: Law gegen Anna" width="32%"> <img src="docs/assets/readme/shot-tekken3.jpg" alt="Tekken 3: Paul gegen Nina" width="32%"></p>
 
 Alles kommt von derselben Disc und läuft nativ: **Tekken 5**, **Devil Within** und **Arcade History** mit den Arcade-Fassungen von **Tekken 1, Tekken 2 und Tekken 3**.
 
@@ -312,7 +328,7 @@ Das Repository enthält keinen Code des Spiels. Der hier veröffentlichte Quellc
 
 ## Lizenzen, Danksagung und rechtliche Hinweise
 
-Der eigene Code des Projekts steht unter der Apache-Lizenz 2.0 ([LICENSE](LICENSE)). Er baut auf ps2-web-recomp (MIT), IronGS Core (Apache-2.0 und MIT) und SDL3 (Zlib) auf und enthält den DirectX Shader Compiler und die Visual-C++-Laufzeit von Microsoft sowie den Compiler von LLVM, um das Spiel vorzubereiten. Die `NOTICE` im Download führt alle Bestandteile auf, ihre Lizenzen liegen im Ordner `licenses` der Version. Die Bilder dieser Seite wurden für das Projekt gezeichnet und enthalten nichts aus dem Spiel.
+Der eigene Code des Projekts steht unter der Apache-Lizenz 2.0 ([LICENSE](LICENSE)). Er baut auf ps2-web-recomp (MIT), IronGS Core (Apache-2.0 und MIT) und SDL3 (Zlib) auf und enthält den DirectX Shader Compiler und die Visual-C++-Laufzeit von Microsoft sowie den Compiler von LLVM, um das Spiel vorzubereiten. Die `NOTICE` im Download führt alle Bestandteile auf, ihre Lizenzen liegen im Ordner `licenses` der Version. Die Zeichnungen dieser Seite entstanden für das Projekt. Die Screenshots zeigen das laufende Spiel: Was darauf zu sehen ist, gehört Bandai Namco Entertainment, und keine Lizenz dieses Projekts deckt es ab.
 
 Das übersetzte Programm, das dein PC erzeugt, ist vom Originalprogramm des Spiels abgeleitet. Dafür gilt weder die Lizenz dieses Projekts noch eine andere freie Lizenz: Behalte es für dich.
 

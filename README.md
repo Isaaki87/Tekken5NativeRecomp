@@ -27,7 +27,7 @@ It is not an emulator and it is not a remake: your PC translates the game's own 
 
 ## Contents
 
-- **What it offers:** [What a recomp is](#what-a-recomp-is) · [Dual Edition](#dual-edition-two-versions-one-experience) · [IronCheats](#ironcheats-play-your-way) · [IronNet](#ironnet-a-new-multiplayer-dimension) · [How to play online](#how-to-play-online) · [Integrated Launcher](#integrated-launcher-everything-in-one-place) · [Original content](#original-content-preserved) · [What's new](#whats-new-in-101)
+- **What it offers:** [What a recomp is](#what-a-recomp-is) · [Screenshots](#screenshots) · [Dual Edition](#dual-edition-two-versions-one-experience) · [IronCheats](#ironcheats-play-your-way) · [IronNet](#ironnet-a-new-multiplayer-dimension) · [How to play online](#how-to-play-online) · [Integrated Launcher](#integrated-launcher-everything-in-one-place) · [Original content](#original-content-preserved) · [What's new](#whats-new-in-101)
 - **Install and play:** [Platforms and requirements](#platforms-and-requirements) · [Linux Preview](#linux-preview-1-experimental) · [Android Preview](#android-arm64-preview-1-experimental) · [Installation](#installation-and-setup) · [Updating](#updating-from-earlier-versions) · [Picture and controls](#picture-settings-and-controls) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations)
 - **More:** [Building](#building-from-source) · [Licences and legal notice](#licences-credits-and-legal-notice)
 
@@ -39,6 +39,14 @@ A recomp (short for recompilation) takes the original program of a console game 
 - **It is translated once**, before you play. From then on it opens and plays like any other Windows game.
 - **It adds what a PC can give**: more resolution, widescreen, today's controllers, cheats and online play.
 - **It comes from your disc**: without your own copy of Tekken 5 there is no game.
+
+## Screenshots
+
+<p align="center"><img src="docs/assets/readme/shot-fight.jpg" alt="Asuka kicks Nina beside a waterfall, in widescreen" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-king.jpg" alt="King kicks Jin on the ice, with penguins watching" width="49%"> <img src="docs/assets/readme/shot-xiaoyu.jpg" alt="Xiaoyu in a pink dress kicks at Steve in front of a stone dragon" width="49%"></p>
+
+*Version 1.0.1 running on our test PC: internal resolution x4; the first picture, in 16:9.*
 
 ## Dual Edition: two versions, one experience
 
@@ -63,6 +71,8 @@ The [exact disc images](#platforms-and-requirements) are listed below. Other reg
 
 <p align="center"><img src="docs/assets/readme/ironcheats.svg" alt="A control panel joined to a shield that keeps a memory card safe" width="100%"></p>
 
+<p align="center"><img src="docs/assets/readme/shot-cheats.jpg" alt="The Cheats page of the launcher" width="49%"> <img src="docs/assets/readme/shot-fighters.jpg" alt="The character selection with every fighter open" width="49%"></p>
+
 Cheats made for this game, inside the product: no outside tools. They are in the launcher and in the menu that F1 opens while you play.
 
 - **Infinite health**, for player 1, player 2 or both.
@@ -78,6 +88,8 @@ Everything is off until you turn it on. Cheats act in Tekken 5 only, not in Arca
 ## IronNet: a new multiplayer dimension
 
 <p align="center"><img src="docs/assets/readme/ironnet.svg" alt="Two computers exchange the players' buttons and keep the same time" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-online.jpg" alt="The Online page of the launcher, with quick match and rooms" width="70%"></p>
 
 Fight another person, each on their own PC. **No account is needed.**
 
@@ -135,6 +147,8 @@ Do you want to host a meeting service for your community? [Here is how](https://
 
 <p align="center"><img src="docs/assets/readme/integrated-launcher.svg" alt="A central play button joined to the disc, the picture, the benchmark, the protection, the network, the memory card, the updates and the settings" width="100%"></p>
 
+<p align="center"><img src="docs/assets/readme/shot-launcher.jpg" alt="The launcher's main menu, ready to play" width="70%"></p>
+
 You do not need to know anything technical to play. The launcher and the game are one program and one window; it speaks **five languages** and works with a **controller, keyboard or mouse**.
 
 - **Your disc**: you choose it once; the launcher recognises the edition and prepares the game from it.
@@ -150,6 +164,8 @@ The **automatic choices** are right for nearly everybody: you can play without t
 ## Original content, preserved
 
 <p align="center"><img src="docs/assets/readme/original-content.svg" alt="Five glass capsules keep the games of the disc: 1, 2, 3, 5 and DW" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-tekken1.jpg" alt="Tekken 1: Paul against Kazuya" width="32%"> <img src="docs/assets/readme/shot-tekken2.jpg" alt="Tekken 2: Law against Anna" width="32%"> <img src="docs/assets/readme/shot-tekken3.jpg" alt="Tekken 3: Paul against Nina" width="32%"></p>
 
 Everything comes from the same disc and runs natively: **Tekken 5**, **Devil Within**, and **Arcade History** with the arcade versions of **Tekken 1, Tekken 2 and Tekken 3**.
 
@@ -312,7 +328,7 @@ The repository contains no game code. The source published here is that of 1.0.0
 
 ## Licences, credits and legal notice
 
-The project's own code is under the Apache License 2.0 ([LICENSE](LICENSE)). It is built on ps2-web-recomp (MIT), IronGS Core (Apache-2.0 and MIT) and SDL3 (Zlib), and carries Microsoft's DirectX Shader Compiler and Visual C++ runtime, and LLVM's compiler to prepare the game. The `NOTICE` of the download lists every component, and their licences are in the version's `licenses` folder. The pictures of this page were drawn for the project and have nothing of the game.
+The project's own code is under the Apache License 2.0 ([LICENSE](LICENSE)). It is built on ps2-web-recomp (MIT), IronGS Core (Apache-2.0 and MIT) and SDL3 (Zlib), and carries Microsoft's DirectX Shader Compiler and Visual C++ runtime, and LLVM's compiler to prepare the game. The `NOTICE` of the download lists every component, and their licences are in the version's `licenses` folder. The drawings of this page were made for the project. The screenshots show the game running: what is seen in them belongs to Bandai Namco Entertainment, and no licence of this project covers it.
 
 The translated program that your PC makes is derived from the game's original program. It is not covered by this project's licence or by any free licence: keep it for yourself.
 

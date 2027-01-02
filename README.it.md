@@ -27,7 +27,7 @@ Non è un emulatore e non è un remake: il tuo PC traduce il programma stesso de
 
 ## Indice
 
-- **Che cosa offre:** [Che cos'è una recomp](#che-cosè-una-recomp) · [Dual Edition](#dual-edition-due-versioni-unesperienza) · [IronCheats](#ironcheats-gioca-a-modo-tuo) · [IronNet](#ironnet-una-nuova-dimensione-multigiocatore) · [Come giocare online](#come-giocare-online) · [Integrated Launcher](#integrated-launcher-tutto-in-un-unico-posto) · [Contenuto originale](#contenuto-originale-preservato) · [Novità](#novità-della-101)
+- **Che cosa offre:** [Che cos'è una recomp](#che-cosè-una-recomp) · [Schermate](#schermate) · [Dual Edition](#dual-edition-due-versioni-unesperienza) · [IronCheats](#ironcheats-gioca-a-modo-tuo) · [IronNet](#ironnet-una-nuova-dimensione-multigiocatore) · [Come giocare online](#come-giocare-online) · [Integrated Launcher](#integrated-launcher-tutto-in-un-unico-posto) · [Contenuto originale](#contenuto-originale-preservato) · [Novità](#novità-della-101)
 - **Installare e giocare:** [Piattaforme e requisiti](#piattaforme-e-requisiti) · [Linux Preview](#linux-preview-1-sperimentale) · [Android Preview](#android-arm64-preview-1-sperimentale) · [Installazione](#installazione-e-configurazione) · [Aggiornamento](#aggiornamento-dalle-versioni-precedenti) · [Immagine e comandi](#impostazioni-dellimmagine-e-comandi) · [Soluzione dei problemi](#soluzione-dei-problemi-più-comuni) · [Limiti noti](#limiti-noti)
 - **Altro:** [Compilare](#compilare-dal-codice-sorgente) · [Licenze e avviso legale](#licenze-crediti-e-avviso-legale)
 
@@ -39,6 +39,14 @@ Una recomp (da «ricompilazione») prende il programma originale di un gioco per
 - **Si traduce una sola volta**, prima di giocare. Da quel momento si apre e si gioca come qualsiasi altro gioco per Windows.
 - **Aggiunge ciò che un PC può dare**: più risoluzione, schermo panoramico, i controller di oggi, trucchi e gioco online.
 - **Viene dal tuo disco**: senza la tua copia di Tekken 5 non c'è gioco.
+
+## Schermate
+
+<p align="center"><img src="docs/assets/readme/shot-fight.jpg" alt="Asuka colpisce Nina con un calcio accanto a una cascata, in formato panoramico" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-king.jpg" alt="King colpisce Jin con un calcio sul ghiaccio, sotto gli occhi dei pinguini" width="49%"> <img src="docs/assets/readme/shot-xiaoyu.jpg" alt="Xiaoyu, in rosa, sferra un calcio a Steve davanti a un drago di pietra" width="49%"></p>
+
+*La versione 1.0.1 sul nostro PC di prova: risoluzione interna x4; la prima immagine, in 16:9.*
 
 ## Dual Edition: due versioni, un'esperienza
 
@@ -63,6 +71,8 @@ Le [immagini disco esatte](#piattaforme-e-requisiti) sono più sotto. Le altre r
 
 <p align="center"><img src="docs/assets/readme/ironcheats.svg" alt="Un pannello di controllo collegato a uno scudo che protegge una memory card" width="100%"></p>
 
+<p align="center"><img src="docs/assets/readme/shot-cheats.jpg" alt="La pagina Trucchi del launcher" width="49%"> <img src="docs/assets/readme/shot-fighters.jpg" alt="La selezione del personaggio con tutti i lottatori aperti" width="49%"></p>
+
 Trucchi fatti per questo gioco e integrati nel prodotto, senza strumenti esterni. Sono nel launcher e nel menu che F1 apre mentre giochi.
 
 - **Vita infinita**, per il giocatore 1, il giocatore 2 o entrambi.
@@ -78,6 +88,8 @@ Tutto è spento finché non lo accendi tu. I trucchi agiscono solo in Tekken 5, 
 ## IronNet: una nuova dimensione multigiocatore
 
 <p align="center"><img src="docs/assets/readme/ironnet.svg" alt="Due computer si scambiano i pulsanti dei giocatori e tengono la stessa ora" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-online.jpg" alt="La pagina Online del launcher, con partita veloce e stanze" width="70%"></p>
 
 Combatti contro un'altra persona, ognuno sul proprio PC. **Non serve nessun account.**
 
@@ -135,6 +147,8 @@ Vuoi ospitare un servizio d'incontro per la tua comunità? [Ecco come si fa](htt
 
 <p align="center"><img src="docs/assets/readme/integrated-launcher.svg" alt="Un pulsante centrale per giocare, collegato al disco, all'immagine, al benchmark, alla protezione, alla rete, alla memory card, agli aggiornamenti e alle impostazioni" width="100%"></p>
 
+<p align="center"><img src="docs/assets/readme/shot-launcher.jpg" alt="Il menu principale del launcher, pronto per giocare" width="70%"></p>
+
 Per giocare non servono conoscenze tecniche. Il launcher e il gioco sono un solo programma e una sola finestra; parla **cinque lingue** e si usa con **controller, tastiera o mouse**.
 
 - **Il tuo disco**: lo scegli una volta; il launcher riconosce l'edizione e da lì prepara il gioco.
@@ -150,6 +164,8 @@ Le **scelte automatiche** vanno bene per quasi tutti: puoi giocare senza toccare
 ## Contenuto originale, preservato
 
 <p align="center"><img src="docs/assets/readme/original-content.svg" alt="Cinque capsule di vetro conservano i giochi del disco: 1, 2, 3, 5 e DW" width="100%"></p>
+
+<p align="center"><img src="docs/assets/readme/shot-tekken1.jpg" alt="Tekken 1: Paul contro Kazuya" width="32%"> <img src="docs/assets/readme/shot-tekken2.jpg" alt="Tekken 2: Law contro Anna" width="32%"> <img src="docs/assets/readme/shot-tekken3.jpg" alt="Tekken 3: Paul contro Nina" width="32%"></p>
 
 Tutto viene dallo stesso disco e funziona in modo nativo: **Tekken 5**, **Devil Within** e **Arcade History**, con le versioni arcade di **Tekken 1, Tekken 2 e Tekken 3**.
 
@@ -312,7 +328,7 @@ Il repository non contiene codice del gioco. Il codice pubblicato qui è quello 
 
 ## Licenze, crediti e avviso legale
 
-Il codice proprio del progetto è sotto la licenza Apache 2.0 ([LICENSE](LICENSE)). Si basa su ps2-web-recomp (MIT), IronGS Core (Apache-2.0 e MIT) e SDL3 (Zlib), e include il DirectX Shader Compiler e il runtime di Visual C++ di Microsoft, e il compilatore di LLVM per preparare il gioco. Il `NOTICE` del download elenca tutti i componenti, e le loro licenze sono nella cartella `licenses` della versione. Le illustrazioni di questa pagina sono state disegnate per il progetto e non contengono nulla del gioco.
+Il codice proprio del progetto è sotto la licenza Apache 2.0 ([LICENSE](LICENSE)). Si basa su ps2-web-recomp (MIT), IronGS Core (Apache-2.0 e MIT) e SDL3 (Zlib), e include il DirectX Shader Compiler e il runtime di Visual C++ di Microsoft, e il compilatore di LLVM per preparare il gioco. Il `NOTICE` del download elenca tutti i componenti, e le loro licenze sono nella cartella `licenses` della versione. I disegni di questa pagina sono stati fatti per il progetto. Le schermate mostrano il gioco in funzione: ciò che vi si vede appartiene a Bandai Namco Entertainment, e nessuna licenza di questo progetto lo copre.
 
 Il programma tradotto che crea il tuo PC deriva dal programma originale del gioco. Non lo copre la licenza di questo progetto né alcuna licenza libera: tienilo per te.
 
