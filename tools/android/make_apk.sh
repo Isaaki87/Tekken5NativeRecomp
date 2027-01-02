@@ -25,7 +25,7 @@ T5_EXT=${T5_EXT:-$repo/../t5ext-android}
 JAR=$T5A/platform/android-35/android.jar
 R8=$T5A/dl/r8-8.7.18.jar
 BT=/usr/lib/android-sdk/build-tools/debian
-out=${1:-$T5A/out/Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.3.apk}
+out=${1:-$T5A/out/Tekken5NativeRecomp-v1.0.1-Android-ARM64-beta.1.apk}
 work=$T5A/apk
 start=$(date +%s)
 
@@ -45,7 +45,7 @@ cat > "$work/gen/org/tekken5nativerecomp/BuildInfo.java" <<EOF
 package org.tekken5nativerecomp;
 
 final class BuildInfo {
-    static final String VERSION = "1.0.0-android-preview.3";
+    static final String VERSION = "1.0.1-android-beta.1";
     static final String SOURCE = "$source_id";
 }
 EOF
