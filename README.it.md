@@ -232,7 +232,7 @@ La tua immagine disco dev'essere completa e non modificata. Questo è lo SHA-256
 > [!WARNING]
 > **Beta sperimentale, non è una versione stabile.** Le prestazioni **non sono ancora ottimizzate** e il funzionamento **dipende da ogni dispositivo**: è stata provata su un solo telefono (Snapdragon 695) e **nessun dispositivo è certificato**. Non sostituisce la versione per Windows, che resta il download principale.
 
-<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1-android-beta.1"><img src="docs/assets/readme/download-android.svg" alt="Scarica Android ARM64 Beta 1 (v1.0.1), sperimentale" width="420"></a>
+<a href="https://github.com/Isaaki87/Tekken5NativeRecomp/releases/tag/v1.0.1"><img src="docs/assets/readme/download-android.svg" alt="Scarica Android ARM64 Beta 1 (v1.0.1), sperimentale" width="420"></a>
 
 `Tekken5NativeRecomp-v1.0.1-Android-ARM64-beta.1.apk` e il suo `.sha256`. Un'unica app per le due edizioni, PAL e NTSC-U, con il gioco come codice ARM64 nativo: senza emulatore PS2, senza Wine e senza traduzione x86.
 
