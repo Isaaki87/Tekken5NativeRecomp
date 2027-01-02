@@ -13,6 +13,9 @@
 #            its password is in $T5_KEY.pass (never printed, never committed)
 #   T5_EXT   folder with SDL3 (its Java classes)  [<repo>/../t5ext-android]
 #   T5_SOURCE the source identification shown in the app  [from git]
+#   T5_LIBDIR the native libraries                  [$T5A/out/lib/arm64-v8a]
+#   T5_ASSETS_EXTRA a folder copied into assets/ (model B: modelb/, the kit)   [none]
+#   T5_COMPRESS_LIBS=1 compressed libraries (model B: extractNativeLibs)       [stored, aligned]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -22,7 +25,7 @@ T5_EXT=${T5_EXT:-$repo/../t5ext-android}
 JAR=$T5A/platform/android-35/android.jar
 R8=$T5A/dl/r8-8.7.18.jar
 BT=/usr/lib/android-sdk/build-tools/debian
-out=${1:-$T5A/out/Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.2.apk}
+out=${1:-$T5A/out/Tekken5NativeRecomp-v1.0.0-Android-ARM64-preview.3.apk}
 work=$T5A/apk
 start=$(date +%s)
 
@@ -42,7 +45,7 @@ cat > "$work/gen/org/tekken5nativerecomp/BuildInfo.java" <<EOF
 package org.tekken5nativerecomp;
 
 final class BuildInfo {
-    static final String VERSION = "1.0.0-android-preview.2";
+    static final String VERSION = "1.0.0-android-preview.3";
     static final String SOURCE = "$source_id";
 }
 EOF
@@ -59,9 +62,10 @@ python3 "$here/resources.py" "$repo/android/AndroidManifest.xml" "$repo/android/
 
 # Licences for the About screen.
 cp "$repo/LICENSE" "$repo/NOTICE" "$work/assets/"
+[ -n "${T5_ASSETS_EXTRA:-}" ] && cp -r "$T5_ASSETS_EXTRA"/. "$work/assets/"
 cp "$repo/licenses/SDL3-Zlib.txt" "$repo/licenses/ps2-web-recomp-MIT.txt" "$repo/licenses/ps2-web-recomp-ipu-tables-BSD-2-Clause.txt" "$work/assets/licenses/"
 
-python3 "$here/apkzip.py" "$work/base.apk" "$work/unsigned.apk" --dex "$work/dex/classes.dex" --lib "$T5A/out/lib/arm64-v8a" --assets "$work/assets"
+python3 "$here/apkzip.py" "$work/base.apk" "$work/unsigned.apk" --dex "$work/dex/classes.dex" --lib "${T5_LIBDIR:-$T5A/out/lib/arm64-v8a}" --assets "$work/assets" ${T5_COMPRESS_LIBS:+--compress-libs}
 
 # The signing key: made once, kept out of every repository; the same key must sign every later update.
 if [ ! -f "$T5_KEY" ]; then

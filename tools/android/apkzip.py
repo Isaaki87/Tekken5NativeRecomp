@@ -20,10 +20,12 @@ import sys
 import zipfile
 
 SO_ALIGN = 16384
+# Model B (extractNativeLibs="true"): the system unpacks the libraries at install time, so they are compressed like the rest.
+COMPRESS_LIBS = False
 
 
 def alignment(name):
-    if name.startswith("lib/") and name.endswith(".so"):
+    if name.startswith("lib/") and name.endswith(".so") and not COMPRESS_LIBS:
         return SO_ALIGN
     if name == "resources.arsc":
         return 4
@@ -41,6 +43,8 @@ def add(z, name, data, fixed_time=(2026, 12, 15, 0, 0, 0)):
         base = offset + 30 + len(name.encode("utf-8"))
         pad = (-(base + 6)) % a
         info.extra = struct.pack("<HHH", 0xD935, 2 + pad, a) + b"\0" * pad
+    elif name.endswith(".zip"):  # already compressed (the model B kit)
+        info.compress_type = zipfile.ZIP_STORED
     else:
         info.compress_type = zipfile.ZIP_DEFLATED
     z.writestr(info, data, compresslevel=9 if not a else None)
@@ -71,7 +75,10 @@ def main():
     p.add_argument("--lib")
     p.add_argument("--assets")
     p.add_argument("--check", action="store_true")
+    p.add_argument("--compress-libs", action="store_true")
     a = p.parse_args()
+    global COMPRESS_LIBS
+    COMPRESS_LIBS = a.compress_libs
     if a.check:
         sys.exit(1 if check(a.out) else 0)
     with zipfile.ZipFile(a.base) as base, zipfile.ZipFile(a.out + ".tmp", "w") as z:

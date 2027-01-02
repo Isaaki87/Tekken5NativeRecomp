@@ -36,6 +36,7 @@ FLAGS = {
     "configChanges": {"mcc": 0x1, "mnc": 0x2, "locale": 0x4, "touchscreen": 0x8, "keyboard": 0x10, "keyboardHidden": 0x20, "navigation": 0x40,
                       "orientation": 0x80, "screenLayout": 0x100, "uiMode": 0x200, "screenSize": 0x400, "smallestScreenSize": 0x800, "density": 0x1000,
                       "layoutDirection": 0x2000, "fontScale": 0x40000000},
+    "foregroundServiceType": {"dataSync": 0x1},
 }
 INTS = {"versionCode", "minSdkVersion", "targetSdkVersion", "version"}
 

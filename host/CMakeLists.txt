@@ -187,7 +187,7 @@ if(T5_PLAY)
         # Android Preview 1: no IronNet (OpenSSL is not part of Android); online.hpp gives the same interface with nothing behind it.
         # The game is a shared library that SDLActivity opens: libtekken5pal.so or libtekken5us.so, chosen by the launcher.
         add_library(tekken5 SHARED ${T5_PLAY_SOURCES} play/android.cpp play/layout.cpp ${T5_VU1_UNITS} ${T5_VU0_UNITS})
-        set(T5_ANDROID_VERSION "1.0.0-android-preview.2" CACHE STRING "Version the Android library reports")
+        set(T5_ANDROID_VERSION "1.0.0-android-preview.3" CACHE STRING "Version the Android library reports")
         target_compile_definitions(tekken5 PRIVATE T5_NO_ONLINE=1 T5_ANDROID_VERSION="${T5_ANDROID_VERSION}")
         target_link_libraries(tekken5 PRIVATE ps2game ps2runtime coregs SDL3::SDL3-shared Threads::Threads android log)
     else()

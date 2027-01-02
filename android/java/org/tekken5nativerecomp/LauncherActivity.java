@@ -26,6 +26,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
@@ -196,6 +197,8 @@ public class LauncherActivity extends Activity {
         s.append(Texts.get("edition")).append(": ").append(Store.editionName(e)).append("\n");
         if (store.disc(e) == null) s.append(Texts.get("no_disc"));
         else s.append(Texts.get("disc_ok")).append(": ").append(store.discName(e));
+        if (GenService.state.running) s.append("\n").append(Texts.get("gen_title")).append(": ").append(GenService.stepText(GenService.state));
+        else if (Generator.bundled(this, e) == null && !Generator.ready(this, e)) s.append("\n").append(Texts.get("gen_needed"));
         if (!Diagnostics.hasVulkan11(this)) s.append("\n\n").append(Texts.get("vulkan_missing"));
         status.setText(s.toString());
     }
@@ -224,11 +227,79 @@ public class LauncherActivity extends Activity {
             return;
         }
         store.setEdition(edition);
+        // Model B: the game is built here from the disc the first time (an APK with the game inside, model A, needs nothing)
+        if (Generator.bundled(this, edition) == null && !Generator.ready(this, edition)) {
+            generate(edition, setup);
+            return;
+        }
         getSharedPreferences("tekken5", MODE_PRIVATE).edit().putLong("started", System.currentTimeMillis()).apply();
         Intent i = new Intent(this, GameActivity.class);
         i.putExtra(GameActivity.EXTRA_EDITION, edition);
         i.putExtra(GameActivity.EXTRA_SETUP, setup);
         startActivity(i);
+    }
+
+    // ---- model B: building the game from the disc
+
+    private void generate(String edition, boolean setup) {
+        if (GenService.state.running) {
+            progress(edition, setup);
+            return;
+        }
+        int cores = Runtime.getRuntime().availableProcessors();
+        final int[] jobs = {Math.min(4, cores), Math.max(1, cores), Math.min(2, cores)};
+        String[] speeds = {Texts.get("gen_normal") + " (" + jobs[0] + ")", Texts.get("gen_fast") + " (" + jobs[1] + ")", Texts.get("gen_gentle") + " (" + jobs[2] + ")"};
+        final int[] pick = {0};
+        dialog(Texts.get("gen_title")).setSingleChoiceItems(speeds, 0, (d, w) -> pick[0] = w)
+            .setMessage(null).setPositiveButton(Texts.get("gen_start"), (d, w) -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 7);  // the generation goes on without it
+                GenService.start(this, edition, jobs[pick[0]]);
+                progress(edition, setup);
+            }).setNegativeButton(Texts.get("cancel"), null).show();
+        toast(Texts.get("gen_explain"));
+    }
+
+    private void progress(String edition, boolean setup) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(this, 20);
+        box.setPadding(pad, pad, pad, pad);
+        TextView text = new TextView(this);
+        text.setText(Texts.get("gen_explain"));
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        TextView step = new TextView(this);
+        box.addView(text);
+        box.addView(bar);
+        box.addView(step);
+        AlertDialog d = dialog(Texts.get("gen_title")).setView(box).setCancelable(false)
+            .setPositiveButton(Texts.get("gen_background"), null)
+            .setNegativeButton(Texts.get("cancel"), (x, w) -> GenService.cancel(this)).create();
+        GenService.Watcher watch = s -> {
+            bar.setProgress((int) (1000L * s.done / Math.max(1, s.total)));
+            long min = (android.os.SystemClock.elapsedRealtime() - s.started) / 60000;
+            step.setText(GenService.stepText(s) + "\n" + min + " min");
+            if (s.finished) {
+                GenService.watcher = null;
+                if (d.isShowing()) d.dismiss();
+                refresh();
+                if (s.ok) {
+                    toast(Texts.get("gen_done"));
+                    start(edition, setup);
+                } else if (!"cancelled".equals(s.error)) {
+                    dialog(Texts.get("gen_failed")).setMessage(s.error).setPositiveButton(Texts.get("diagnostics"), (x, w) -> exportDiagnostics())
+                        .setNegativeButton(Texts.get("close"), null).show();
+                }
+            }
+        };
+        d.setOnDismissListener(x -> {
+            if (GenService.watcher == watch) GenService.watcher = null;
+            refresh();
+        });
+        GenService.watcher = watch;
+        d.show();
+        watch.changed(GenService.state);
     }
 
     private void chooseEdition() {

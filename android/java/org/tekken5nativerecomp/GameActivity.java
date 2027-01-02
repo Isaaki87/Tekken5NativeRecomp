@@ -109,6 +109,21 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
         return a.toArray(new String[0]);
     }
 
+    /** The game's library: inside the APK (model A) or built on this device from the disc (model B, Generator). */
+    private String gameLibrary() {
+        File inside = Generator.bundled(this, edition);
+        return inside != null ? inside.getAbsolutePath() : Generator.library(this, edition).getAbsolutePath();
+    }
+
+    @Override
+    public void loadLibraries() {
+        System.loadLibrary("SDL3");
+        System.load(gameLibrary());
+    }
+
+    @Override
+    protected String getMainSharedObject() { return gameLibrary(); }
+
     @Override
     protected String[] getLibraries() {
         return new String[] {"SDL3", Store.US.equals(edition) ? "tekken5us" : "tekken5pal"};

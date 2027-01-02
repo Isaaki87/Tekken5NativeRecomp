@@ -3,13 +3,19 @@
      the touch controls. The disc is read through the storage access framework, so no storage permission either. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.tekken5nativerecomp"
-    android:versionCode="10000002"
-    android:versionName="1.0.0-android-preview.2"
+    android:versionCode="10000003"
+    android:versionName="1.0.0-android-preview.3"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Model B (Preview 3): the game is built on the device from the player's disc, in a foreground service that keeps the
+         processor awake and shows its progress in a notification. Still no Internet, no accounts, no telemetry. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- IronGS needs Vulkan 1.1 on Android; declared as not required so that the launcher can say so on a device without it. -->
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="false" />
@@ -23,7 +29,7 @@
         android:label="Tekken 5 Native Recomp"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:extractNativeLibs="false"
+        android:extractNativeLibs="true"
         android:hardwareAccelerated="true"
         android:isGame="true"
         android:appCategory="game"
@@ -56,5 +62,12 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
+
+        <!-- Model B: the translators and the compiler are run from the libraries folder (the only place an app may run
+             programs from), so the system unpacks them at install time. -->
+        <service
+            android:name=".GenService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>
