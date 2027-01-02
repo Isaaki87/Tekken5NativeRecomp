@@ -30,7 +30,7 @@ NDK = pathlib.Path.home() / "t4-android/android-ndk-r30/toolchains/llvm/prebuilt
 CLANG23 = pathlib.Path.home() / "t5-android/clang23"
 STRIP = NDK / "bin/llvm-strip"
 LINK_SYSTEM = ["29/crtbegin_so.o", "29/crtend_so.o", "29/libandroid.so", "29/libc.so", "29/libdl.so", "29/liblog.so",
-               "29/libm.so", "libc++_static.a", "libc++abi.a"]
+               "29/libm.so", "29/libc++.a", "libc++_static.a", "libc++abi.a"]  # 29/libc++.a: the script behind -lc++
 
 
 def ninja(build, *args):
@@ -67,7 +67,7 @@ def main():
         p = pathlib.Path(path)
         if not p.is_absolute():
             p = (build / p)
-        p = pathlib.Path(os.path.normpath(p))
+        p = pathlib.Path(os.path.realpath(p))  # the clang 23 build sees the NDK through links
         for base, to in ((gen, "gen"), (runtime_inc, "kit/include"), (sysroot, "kit/sysroot")):
             if p == base or base in p.parents:
                 return to + ("/" + p.relative_to(base).as_posix() if p != base else "")
@@ -183,7 +183,7 @@ def main():
         p = pathlib.Path(h)
         if not p.is_absolute():
             p = build / p
-        p = pathlib.Path(os.path.normpath(p))
+        p = pathlib.Path(os.path.realpath(p))
         if sysroot in p.parents:
             dst = common / "kit/sysroot" / p.relative_to(sysroot)
         elif "/lib/clang/" in str(p):
@@ -197,7 +197,7 @@ def main():
         dst = common / "kit/sysroot/usr/lib/aarch64-linux-android" / f
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(sysroot / "usr/lib/aarch64-linux-android" / f, dst)
-        if dst.suffix == ".a":
+        if dst.suffix == ".a" and not dst.read_bytes().startswith(b"INPUT"):
             subprocess.run([str(STRIP), "--strip-debug", str(dst)], check=True)
     # compiler-rt builtins, libunwind and libatomic (-latomic must resolve even though nothing of it is used), in the
     # folder clang 23 looks in first (copies, not links: the kit is a zip)

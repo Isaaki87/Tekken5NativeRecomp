@@ -34,13 +34,17 @@ def main():
     plan = json.loads(plan_path.read_text())
     if tree_list(gen) != (kit / ed / "gen.sha256").read_text():
         sys.exit("the generated code is not the one of gen.sha256")
-    shutil.rmtree(work, ignore_errors=True)
+    reuse = "--reuse" in sys.argv  # as the device after an interruption: objects already built are kept
+    if not reuse:
+        shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(work / "kit", ignore_errors=True)
     (work / "kit").mkdir(parents=True)
     for e in (kit / "common/kit").iterdir():
         os.symlink(e, work / "kit" / e.name)
     os.symlink(kit / ed, work / "kit" / ed)
     shutil.copyfile(sdl, work / "kit/libSDL3.so")
-    os.symlink(gen, work / "gen")
+    if not (work / "gen").exists():
+        os.symlink(gen, work / "gen")
 
     def run(args, out=None):
         if out:  # as Generator.java: written under another name, then renamed
@@ -55,8 +59,9 @@ def main():
     for j in plan["compile"]:
         (work / j["out"]).parent.mkdir(parents=True, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(jobs_n) as pool:
-        list(pool.map(lambda j: run(j["args"], j["out"]), plan["compile"]))
+        list(pool.map(lambda j: run(j["args"], j["out"]), [j for j in plan["compile"] if not (work / j["out"]).is_file()]))
     t1 = time.time()
+    (work / "obj/libps2game.a").unlink(missing_ok=True)  # llvm-ar qc appends
     run(plan["archive"])
     run(plan["link"])
     run(plan["strip"])
